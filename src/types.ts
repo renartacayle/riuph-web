@@ -4,7 +4,8 @@ export type DivisionCategory =
   | 'FinTech Quant'
   | 'EdTech AI'
   | 'HRTech'
-  | 'Cloud & Media';
+  | 'Cloud & Media'
+  | 'Knowledge Vault';
 
 export type BranchStatus = 'Operational' | 'Active Live' | 'Calibrated' | 'Standby';
 
@@ -34,6 +35,7 @@ export interface Headquarters {
   codename: string;
   category: DivisionCategory;
   tagline: string;
+  shortTag: string;
   description: string;
   leadArchitect: string;
   version: string;
@@ -42,6 +44,8 @@ export interface Headquarters {
   obsidianPath: string;
   accentColor: string; // Tailwind color name like cyan, emerald, amber, violet
   badgeText: string;
+  iconName: string;
+  gradient: string;
   stats: {
     label: string;
     value: string;

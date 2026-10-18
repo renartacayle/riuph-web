@@ -1,27 +1,20 @@
 import React, { useState } from 'react';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
-import { HeadquartersExplorer } from './components/HeadquartersExplorer';
+import { ProjectGrid } from './components/ProjectGrid';
+import { ProjectDetailView } from './components/ProjectDetailView';
 import { BranchSwitcherMatrix } from './components/BranchSwitcherMatrix';
-import { LiveWebPortals } from './components/LiveWebPortals';
 import { LiveSimulator } from './components/LiveSimulator';
 import { ObsidianKnowledgeSync } from './components/ObsidianKnowledgeSync';
 import { LeadershipSection } from './components/LeadershipSection';
 import { Footer } from './components/Footer';
-import { BranchDetailModal } from './components/BranchDetailModal';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
-import { Branch, Headquarters } from './types';
+import { Headquarters } from './types';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [terminalOpen, setTerminalOpen] = useState<boolean>(false);
-  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
-  const [selectedHq, setSelectedHq] = useState<Headquarters | null>(null);
-
-  const handleSelectBranch = (branch: Branch, hq: Headquarters) => {
-    setSelectedBranch(branch);
-    setSelectedHq(hq);
-  };
+  const [selectedProject, setSelectedProject] = useState<Headquarters | null>(null);
 
   const scrollToSection = (sectionId: string) => {
     setActiveTab(sectionId);
@@ -51,23 +44,18 @@ export const App: React.FC = () => {
       <main className="flex-1">
         {/* Hero Section */}
         <HeroSection
-          onExploreHQ={() => scrollToSection('headquarters')}
+          onExploreHQ={() => scrollToSection('projects-grid')}
           onExploreBranches={() => scrollToSection('branches')}
-          onViewPortals={() => scrollToSection('portals')}
+          onViewPortals={() => scrollToSection('simulator')}
         />
 
-        {/* 6 Divisions & Headquarters Directory */}
-        <HeadquartersExplorer
-          onSelectBranch={handleSelectBranch}
+        {/* The Project Logos Grid (Main Requested Feature!) */}
+        <ProjectGrid
+          onSelectProject={(hq) => setSelectedProject(hq)}
         />
 
         {/* Multi-Cabang Live Telemetry & Switcher Matrix */}
         <BranchSwitcherMatrix />
-
-        {/* Live Cloud Web Applications Showcase */}
-        <LiveWebPortals
-          onOpenSimulator={() => scrollToSection('simulator')}
-        />
 
         {/* Live Engine Interactive Simulator */}
         <LiveSimulator />
@@ -92,14 +80,10 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Branch Detail Modal */}
-      <BranchDetailModal
-        branch={selectedBranch}
-        hq={selectedHq}
-        onClose={() => {
-          setSelectedBranch(null);
-          setSelectedHq(null);
-        }}
+      {/* Project Detail Modal / View (Opens when any Project Logo is clicked) */}
+      <ProjectDetailView
+        project={selectedProject}
+        onClose={() => setSelectedProject(null)}
       />
 
       {/* Interactive CLI Console Terminal */}

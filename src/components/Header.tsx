@@ -26,12 +26,11 @@ export const Header: React.FC<HeaderProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = [
-    { id: 'overview', label: 'Ringkasan Eksekutif' },
-    { id: 'headquarters', label: 'Divisi & HQ' },
-    { id: 'branches', label: 'Multi-Cabang Matrix' },
-    { id: 'portals', label: 'Web Portofolio' },
-    { id: 'simulator', label: 'Live Telemetry' },
-    { id: 'governance', label: 'Obsidian MOC' },
+    { id: 'overview', label: 'Ringkasan' },
+    { id: 'projects-grid', label: 'Logo Proyek' },
+    { id: 'branches', label: 'Multi-Cabang' },
+    { id: 'simulator', label: 'Simulator' },
+    { id: 'governance', label: 'Obsidian Vault' },
     { id: 'executive', label: 'About RIUPH' },
   ];
 

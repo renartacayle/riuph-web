@@ -76,7 +76,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             onClick={onExploreHQ}
             className="flex items-center gap-2 px-5 py-3 rounded-xl font-medium text-sm sm:text-base bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 shadow-lg shadow-cyan-500/25 transition-all hover:scale-[1.02]"
           >
-            <span>Jelajahi 6 Divisi HQ</span>
+            <span>Pilih Logo Proyek</span>
             <ArrowRight className="w-4 h-4 text-obsidian-950" />
           </button>
 
@@ -85,15 +85,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             className="flex items-center gap-2 px-5 py-3 rounded-xl font-medium text-sm sm:text-base bg-obsidian-900 hover:bg-obsidian-850 text-slate-200 border border-slate-700/80 hover:border-cyan-500/50 transition-all"
           >
             <Network className="w-4 h-4 text-cyan-400" />
-            <span>Peta & Matriks 16 Cabang</span>
+            <span>Peta 18 Cabang & Desk</span>
           </button>
 
           <button
             onClick={onViewPortals}
             className="flex items-center gap-2 px-5 py-3 rounded-xl font-medium text-sm sm:text-base bg-slate-900/60 hover:bg-slate-800/80 text-slate-300 border border-slate-800 transition-all"
           >
-            <ExternalLink className="w-4 h-4 text-slate-400" />
-            <span>Aplikasi Web Publik</span>
+            <Cpu className="w-4 h-4 text-slate-400" />
+            <span>Engine & Simulator</span>
           </button>
         </div>
 

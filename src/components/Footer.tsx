@@ -79,7 +79,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, setActiveTab }) 
                 </a>
               </li>
               <li>
-                <a href="https://kostku-kohl.vercel.app/" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
+                <a href="https://kostku.riuph.me" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
                   <span>KostKu Spatial Living</span>
                   <ExternalLink className="w-3 h-3 text-slate-600" />
                 </a>

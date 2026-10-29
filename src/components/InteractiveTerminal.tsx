@@ -127,7 +127,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
             <div>Git Remote: git@github.com:renartacayle/laundryhub.git & kostku.git</div>
             <div>Live Vercel Apps:</div>
             <div>• LaundryHub: https://laundryhub-rho.vercel.app/</div>
-            <div>• KostKu: https://kostku-kohl.vercel.app/</div>
+            <div>• KostKu: https://kostku.riuph.me</div>
             <div>• Vault Garden: https://antigravity-vault-sand.vercel.app/</div>
           </div>
         );

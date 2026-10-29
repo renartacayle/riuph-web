@@ -117,7 +117,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <a
-              href="https://antigravity-vault-sand.vercel.app"
+              href="https://vault.riuph.me"
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-cyan-500 to-brand-600 hover:from-cyan-400 hover:to-brand-500 text-obsidian-950 shadow-md shadow-cyan-500/20 transition-all hover:scale-[1.02]"
@@ -169,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
           <div className="pt-4 border-t border-slate-800 flex flex-col gap-2">
             <a
-              href="https://antigravity-vault-sand.vercel.app"
+              href="https://vault.riuph.me"
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-center gap-2 w-full py-2.5 text-xs font-semibold rounded-lg bg-cyan-500 text-obsidian-950"

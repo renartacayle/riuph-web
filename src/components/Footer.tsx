@@ -73,7 +73,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, setActiveTab }) 
             </div>
             <ul className="space-y-1.5">
               <li>
-                <a href="https://laundryhub-rho.vercel.app/" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
+                <a href="https://laundryhub.riuph.me" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
                   <span>LaundryHub POS Cloud</span>
                   <ExternalLink className="w-3 h-3 text-slate-600" />
                 </a>
@@ -85,7 +85,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, setActiveTab }) 
                 </a>
               </li>
               <li>
-                <a href="https://antigravity-vault-sand.vercel.app" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
+                <a href="https://vault.riuph.me" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
                   <span>Obsidian Vault Garden (Quartz)</span>
                   <ExternalLink className="w-3 h-3 text-slate-600" />
                 </a>

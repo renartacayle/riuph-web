@@ -112,7 +112,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
       case 'vault':
         res = (
           <div className="space-y-1 text-xs text-slate-300">
-            <div>Obsidian Knowledge Garden URL: <a href="https://antigravity-vault-sand.vercel.app" target="_blank" rel="noreferrer" className="text-cyan-400 underline">https://antigravity-vault-sand.vercel.app</a></div>
+            <div>Obsidian Knowledge Garden URL: <a href="https://vault.riuph.me" target="_blank" rel="noreferrer" className="text-cyan-400 underline">https://vault.riuph.me</a></div>
             <div>Total Dokumen: 680+ Catatan Markdown terkurasi</div>
             <div>Percakapan Sinkron: 505 Dialog komprehensif</div>
             <div>Engine Publikasi: Quartz 4.0 Interactive Bi-Directional Graph</div>
@@ -125,10 +125,10 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
           <div className="space-y-1 text-xs text-cyan-300 font-mono">
             <div>Deployment Target: Vercel Production Cloud</div>
             <div>Git Remote: git@github.com:renartacayle/laundryhub.git & kostku.git</div>
-            <div>Live Vercel Apps:</div>
-            <div>• LaundryHub: https://laundryhub-rho.vercel.app/</div>
+            <div>Live Ecosystem Apps:</div>
+            <div>• LaundryHub: https://laundryhub.riuph.me</div>
             <div>• KostKu: https://kostku.riuph.me</div>
-            <div>• Vault Garden: https://antigravity-vault-sand.vercel.app/</div>
+            <div>• Vault Garden: https://vault.riuph.me</div>
           </div>
         );
         break;

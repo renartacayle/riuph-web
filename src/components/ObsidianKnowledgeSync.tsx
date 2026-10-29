@@ -78,7 +78,7 @@ export const ObsidianKnowledgeSync: React.FC = () => {
           </div>
 
           <a
-            href="https://antigravity-vault-sand.vercel.app"
+            href="https://vault.riuph.me"
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-obsidian-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all shrink-0"
@@ -137,7 +137,7 @@ export const ObsidianKnowledgeSync: React.FC = () => {
               <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-400">
                 <span className="truncate max-w-[200px] text-slate-500">{doc.path}</span>
                 <a
-                  href={`https://antigravity-vault-sand.vercel.app`}
+                  href={`https://vault.riuph.me`}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-1 text-cyan-400 hover:underline shrink-0"

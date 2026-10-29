@@ -268,10 +268,10 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
     description: 'Pusat riset dan eksekusi komputasi kuantitatif berfrekuensi tinggi. Menggabungkan arsitektur neural Dilated TCN, MicroTransformer, Mixture of Experts (MoE), dan Fractional Differentiation (d=0.38) dengan audit empiris 363.810 candle M1.',
     leadArchitect: 'Oscar Herdian Wijaya (Quantitative AI Researcher)',
     version: 'Gen-34 Pyramid Net & Tri-Session Specialist',
-    liveUrl: 'https://antigravity-vault-sand.vercel.app',
+    liveUrl: 'https://vault.riuph.me',
     obsidianPath: 'AI Trading - XAUUSD Generations/00 - MASTER MOC (Evolution of Gen-16 to Gen-23).md',
     accentColor: 'amber',
-    badgeText: 'Sharpe 4.93 | RF 33x',
+    badgeText: 'Proprietary & Private IP',
     stats: [
       { label: 'Sharpe Ratio 1 Tahun', value: '4.93' },
       { label: 'Recovery Factor', value: '33.09x' },

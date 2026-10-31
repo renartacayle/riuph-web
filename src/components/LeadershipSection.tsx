@@ -158,7 +158,7 @@ export const LeadershipSection: React.FC = () => {
               </div>
               <p>
                 <strong>RIUPH</strong> terdaftar secara sah sebagai entitas akun developer Google Play Console dan 
-                organisasi holding teknologi terpusat. Mengelola hak cipta, distribusi biner APK/PWA/Electron, 
+                organisasi holding teknologi terpusat. Mengelola hak cipta, distribusi arsitektur Web PWA & Cloud Services, 
                 serta relasi tenant multi-cabang terdistribusi.
               </p>
             </div>

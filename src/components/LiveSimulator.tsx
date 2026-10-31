@@ -148,7 +148,7 @@ export const LiveSimulator: React.FC = () => {
             }`}
           >
             <FileCheck2 className="w-4 h-4" />
-            <span>DinusLib 4S Humanizer (Turnitin Replicator)</span>
+            <span>DinusLib 4S Humanizer (Academic Similarity Replicator)</span>
           </button>
 
           <button
@@ -315,7 +315,7 @@ export const LiveSimulator: React.FC = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
               <div>
                 <div className="text-xs font-mono text-indigo-400 font-bold uppercase tracking-wider">
-                  DinusLib UDINUS Turnitin Replicator & 4S Paraphrase Engine
+                  DinusLib UDINUS Academic Similarity Replicator & 4S Paraphrase Engine
                 </div>
                 <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">
                   Uji Orisinalitas & Humanisasi Naskah Akademik

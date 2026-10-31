@@ -187,7 +187,7 @@ export const HeadquartersExplorer: React.FC<HeadquartersExplorerProps> = ({
                         className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl bg-obsidian-900 hover:bg-obsidian-850 text-slate-200 border border-slate-700/80 transition-all text-center"
                       >
                         <Download className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Unduh Aplikasi (.APK)</span>
+                        <span>Akses Web App (PWA)</span>
                       </a>
                     )}
                   </div>

@@ -39,7 +39,7 @@ export const RIUPH_METRICS: EcosystemMetric[] = [
   {
     title: 'Distribusi Klien Multi-Platform',
     value: '4 Platform',
-    subtext: 'Web PWA, Android Native APK, Windows .exe, MT5 Live',
+    subtext: 'Web PWA Cloud, Multi-Platform Services, MT5 Live',
     iconName: 'Layers',
     changePositive: true,
   },
@@ -164,14 +164,14 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
     leadArchitect: 'RIUPH Developer Entity (Oscar Herdian Wijaya)',
     version: 'v2.1.0 Cloud & Android Native',
     liveUrl: 'https://laundryhub.riuph.me',
-    downloadUrl: 'https://laundryhub.riuph.me/laundryhub.apk',
+    downloadUrl: 'https://laundryhub.riuph.me/',
     obsidianPath: 'Conversations/2026-10-03 - kamu tau aplikasi smarttlink di playstore coba aalyys secara (0bd9cb).md',
     accentColor: 'cyan',
     badgeText: 'Google Play & Web Live',
     stats: [
       { label: 'Total Transaksi Bulanan', value: '3.420 Order' },
       { label: 'Throughput Cucian Harian', value: '850+ Kg / hari' },
-      { label: 'Paket Android APK', value: '4.0 MB Native' },
+      { label: 'Progressive Web App', value: 'Resmi Terverifikasi' },
       { label: 'Pertumbuhan YoY', value: '+40.2% CAGR' },
     ],
     techStack: ['React 19', 'TypeScript', 'Tailwind CSS', 'Vite', 'Capacitor Android', 'Web Bluetooth ESC/POS', 'Supabase PostgreSQL'],
@@ -361,14 +361,14 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
   },
   {
     id: 'dinuslib-ai',
-    name: 'RIUPH Checker — Academic Integrity & Turnitin Engine',
+    name: 'RIUPH Checker — Academic Integrity & Similarity Engine',
     codename: 'RIUPH-CHECKER-AI',
     category: 'EdTech AI',
-    tagline: 'Sistem Pengujian Plagiarisme Universal (Standar Turnitin) & Deteksi AI Karya Ilmiah Mandiri',
-    shortTag: 'Turnitin & AI Checker',
+    tagline: 'Sistem Pengujian Plagiarisme Universal (Standar Similarity Akademik) & Deteksi AI Karya Ilmiah Mandiri',
+    shortTag: 'Similarity & AI Checker',
     iconName: 'GraduationCap',
     gradient: 'from-indigo-500 via-violet-600 to-purple-700',
-    description: 'Divisi riset integritas akademik dan pemrosesan bahasa alami (NLP) di ekosistem RIUPH. Memvalidasi orisinalitas naskah karya ilmiah, mendeteksi AI generatif, serta mereplikasi standar Turnitin Similarity secara presisi.',
+    description: 'Divisi riset integritas akademik dan pemrosesan bahasa alami (NLP) di ekosistem RIUPH. Memvalidasi orisinalitas naskah karya ilmiah, mendeteksi AI generatif, serta mereplikasi standar Academic Similarity secara presisi.',
     leadArchitect: 'RIUPH Academic AI Engineering Unit',
     version: 'Engine v2.4 Universal Parser',
     liveUrl: 'https://checker.riuph.me',
@@ -383,7 +383,7 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
     ],
     techStack: ['Node.js', 'Python NLTK', 'PDF-Parse', 'Mammoth.js', 'TF-IDF & N-Gram', 'Metode 4S NLP', 'React'],
     keyInnovations: [
-      'Replikasi mode Turnitin resmi: No Repository, Exclude Quotes & Bibliography, 4-Word Match Limit',
+      'Replikasi mode uji similarity resmi: No Repository, Exclude Quotes & Bibliography, 4-Word Match Limit',
       'Metode 4S Parafrase Ilmiah: Struktur Kalimat, Sinonim Konseptual, Sudut Pandang, Sintesis Multi-Sumber',
       'Dukungan ambang batas dan aturan kelulusan kustom untuk seluruh perguruan tinggi',
       'Detektor pola bahasa AI generatif berbasis perplexity & burstiness n-gram',
@@ -405,8 +405,8 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
           { label: 'Rata-rata Skor Lolos', value: '9.4% Sim' },
           { label: 'Status Mesin', value: '100% Online' },
         ],
-        activeUnitsOrDevices: 'Batch Document Scanner, Turnitin Parameter Validator',
-        telemetrySummary: 'Seluruh parameter pengujian Turnitin Similarity dan AI detector tersinkronisasi 24/7.',
+        activeUnitsOrDevices: 'Batch Document Scanner, Similarity Parameter Validator',
+        telemetrySummary: 'Seluruh parameter pengujian Academic Similarity dan AI detector tersinkronisasi 24/7.',
         features: [
           'Standarisasi format Bab 1 s/d Bab 5 seluruh perguruan tinggi',
           'Pemeriksaan kepatuhan penulisan kutipan APA Style 7th',
@@ -686,7 +686,7 @@ export const LIVE_PORTALS: LivePortal[] = [
     statusText: 'Live Production',
     badge: 'Developer: RIUPH',
     description: 'Aplikasi kasir laundry pintar dengan dukungan cetak printer thermal Bluetooth ESC/POS, monitoring mesin cuci/dryer berbasis timer IoT, dropship deterjen pabrik B2B, dan QRIS otomatis.',
-    highlights: ['Multi-Cabang Kemang, Bintaro, Tebet', 'Android Native APK (4.0 MB)', 'Dynamic QRIS & WhatsApp Receipt']
+    highlights: ['Multi-Cabang Kemang, Bintaro, Tebet', 'PWA Responsif Multi-Platform', 'Dynamic QRIS & WhatsApp Receipt']
   },
   {
     id: 'kostku',
@@ -727,7 +727,7 @@ export const LIVE_PORTALS: LivePortal[] = [
   {
     id: 'dinuslib-engine',
     title: 'DinusLib 4S Scientific Humanizer',
-    subtitle: 'Engine Replikasi Turnitin & Parafrase Akademik UDINUS',
+    subtitle: 'Engine Simulasi Kemiripan Naskah & Parafrase Akademik UDINUS',
     category: 'EdTech AI & NLP',
     liveUrl: 'https://checker.riuph.me',
     external: true,

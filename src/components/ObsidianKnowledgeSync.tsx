@@ -31,7 +31,7 @@ export const ObsidianKnowledgeSync: React.FC = () => {
       title: 'Sistem Uji Plagiarisme & Deteksi AI Skripsi UDINUS',
       type: 'Academic Integrity Research',
       path: 'Sistem Uji Plagiarisme & Deteksi AI Skripsi UDINUS.md',
-      desc: 'Replikasi resmi algoritma Turnitin DinusLib UDINUS dengan Metode 4S (Struktur, Sinonim, Perspektif, Sintesis) dan kalibrasi 30 skripsi.',
+      desc: 'Replikasi resmi algoritma DinusLib UDINUS dengan Metode 4S (Struktur, Sinonim, Perspektif, Sintesis) dan kalibrasi 30 skripsi.',
       badge: 'Similarity < 15%'
     },
     {

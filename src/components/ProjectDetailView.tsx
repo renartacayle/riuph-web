@@ -139,7 +139,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-obsidian-900 hover:bg-obsidian-850 text-slate-200 border border-slate-700 transition-all"
               >
                 <Download className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Unduh APK</span>
+                <span>Akses Web PWA</span>
               </a>
             )}
           </div>
@@ -521,7 +521,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 <div className="glass-panel p-6 rounded-2xl border border-indigo-500/30 space-y-4">
                   <div className="pb-3 border-b border-slate-800">
                     <div className="text-xs font-mono text-indigo-400 font-bold uppercase">DinusLib 4S Paraphrase Engine</div>
-                    <h4 className="text-lg font-bold text-white">Replikasi Standar Turnitin UDINUS (Target &lt; 15%)</h4>
+                    <h4 className="text-lg font-bold text-white">Replikasi Standar Similarity Akademik UDINUS (Target &lt; 15%)</h4>
                   </div>
 
                   <div className="space-y-3">

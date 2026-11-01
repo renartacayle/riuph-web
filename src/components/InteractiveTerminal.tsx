@@ -192,7 +192,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
           {history.map((item, idx) => (
             <div key={idx} className="space-y-1">
               <div className="flex items-center gap-2 text-cyan-400">
-                <span className="text-emerald-400 font-bold">oscar@riuph-hq:~$</span>
+                <span className="text-emerald-400 font-bold">renarta@riuph-hq:~$</span>
                 <span className="text-white">{item.command}</span>
               </div>
               <div className="pl-4 text-slate-300">{item.output}</div>
@@ -204,7 +204,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
 
         {/* Command Input Prompt */}
         <div className="p-3 bg-obsidian-900 border-t border-slate-800 flex items-center gap-2">
-          <span className="font-mono text-xs text-emerald-400 font-bold">oscar@riuph-hq:~$</span>
+          <span className="font-mono text-xs text-emerald-400 font-bold">renarta@riuph-hq:~$</span>
           <input
             type="text"
             value={inputVal}

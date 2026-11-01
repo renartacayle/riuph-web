@@ -56,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-3">
           <span className="text-slate-400">ENTITY: <strong className="text-cyan-400">RIUPH HOLDING CORP</strong></span>
           <span className="text-slate-600">|</span>
-          <span className="text-slate-400">DEV LEAD: <strong className="text-slate-200">OSCAR H. WIJAYA</strong></span>
+          <span className="text-slate-400">DEV LEAD: <strong className="text-slate-200">RENARTA CAYLEN</strong></span>
         </div>
       </div>
 

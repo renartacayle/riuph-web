@@ -52,7 +52,7 @@ export const ObsidianKnowledgeSync: React.FC = () => {
       title: 'Makalah PKn: Harmoni Hak & Kewajiban di Era Digital',
       type: 'Academic Publication',
       path: 'Makalah PKn - Harmoni Hak dan Kewajiban Warga Negara di Era Digital.md',
-      desc: 'Kajian kritis 11 halaman tugas individu PKn UDINUS (Oscar H. Wijaya - A11.2025.16309), analisis UU ITE, doxxing, dan UUD NRI 1945.',
+      desc: 'Kajian kritis 11 halaman tugas individu PKn UDINUS (Renarta Caylen - A11.2025.16309), analisis UU ITE, doxxing, dan UUD NRI 1945.',
       badge: 'UDINUS FIK'
     }
   ];

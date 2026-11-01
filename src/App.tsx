@@ -62,6 +62,7 @@ export const App: React.FC = () => {
           {/* Navigation Links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
             <a href="#ecosystem" className="hover:text-cyan-400 transition-colors">Ekosistem Produk</a>
+            <a href="#skills" className="hover:text-cyan-400 transition-colors">Daftar Keahlian</a>
             <a href="#pillars" className="hover:text-cyan-400 transition-colors">Keunggulan Teknologi</a>
             <a href="#about" className="hover:text-cyan-400 transition-colors">Tentang Entitas</a>
           </nav>
@@ -547,7 +548,180 @@ export const App: React.FC = () => {
       </section>
 
       {/* ======================================================== */}
-      {/* 5. ABOUT THE ENTITY & LEADERSHIP */}
+      {/* 5. TECHNICAL SKILLS & STACK COMPETENCIES */}
+      {/* ======================================================== */}
+      <section id="skills" className="py-20 sm:py-28 bg-[#070b14] border-b border-slate-800/80 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-4">
+            <div>
+              <div className="text-xs font-mono uppercase tracking-widest text-cyan-400 mb-2 font-semibold">ARSITEKTUR & STACK TEKNOLOGI</div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Daftar Keahlian & Kompetensi Rekayasa</h2>
+            </div>
+            <p className="text-sm text-slate-400 max-w-md">
+              Keahlian teknis multi-disiplin yang menjadi pondasi operasional seluruh platform holding RIUPH — dari perangkat keras hingga kecerdasan kuantitatif.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+            {/* SKILL 1: FULLSTACK & SYSTEMS */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-cyan-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center">
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold">
+                    ENTERPRISE WEB
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">Full-Stack & Systems Architecture</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Perancangan sistem web multi-tenant dengan isolasi data tingkat tinggi, performa Edge terdistribusi, dan arsitektur modular.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['React 19', 'TypeScript', 'Next.js', 'Vite', 'Tailwind CSS', 'Node.js Express', 'REST & GraphQL', 'WebSocket', 'Vercel Edge', 'Microfrontends'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* SKILL 2: PROPTECH & 3D SPATIAL */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-emerald-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                    <Home className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                    SPATIAL GRAPHICS
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">PropTech & 3D Spatial Computing</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Visualisasi tata ruang presisi, denah arsitektural skala 1:50 berbasis vektor ultra-ringan, serta rendering cutaway 3D di browser.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['SVG 1:50 Blueprinting', 'Three.js / WebGL', '3D Isometric Cutaways', 'Spatial AI Vision', 'kWh Utility Logic', 'Capacitor Hybrid', 'Room Telemetry'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* SKILL 3: IOT & HARDWARE POS */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-blue-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                    <Cpu className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold">
+                    HARDWARE IOT
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">IoT, Hardware & POS Engineering</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Menjembatani web langsung ke perangkat keras fisik nyata: controller mesin cuci komersial, thermal printer struk, dan trigger relay.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['ESP32 / NodeMCU', 'Arduino C++', 'MQTT Protocol', 'Optocoupler Relays', 'ESC/POS Bluetooth', 'Thermal Printing', 'Serial Communication'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* SKILL 4: QUANTITATIVE AI & FINTECH */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-amber-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
+                    <Zap className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-semibold">
+                    FINTECH QUANT
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">Quantitative AI & FinTech Systems</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Riset dan automasi perdagangan berfrekuensi tinggi dengan Deep Reinforcement Learning (PPO), Fractional Differentiation, dan order flow.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['MQL5 Expert Advisors', 'Python (NumPy/Pandas)', 'Deep RL (PPO)', 'FracDiff (Stationary)', 'Order Flow / Footprint', 'MT5 Architecture', 'Statistical Backtesting'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* SKILL 5: EDTECH & NLP INTEGRITY */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-purple-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
+                    <FileCheck2 className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 font-semibold">
+                    TEXT & NLP
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">EdTech, NLP & Document Integrity</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Penyaringan naskah ilmiah, verifikasi similaritas karya akademik, dan deteksi probabilitas teks hasil AI generasi modern.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['Text Similarity Matcher', 'AI Writing Probability', 'Turnitin/DinusLib Calibration', 'Client-Side PDF Parsing', 'TF-IDF Keyword Density', 'N-gram Analysis'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* SKILL 6: PRIVACY & INFRASTRUCTURE */}
+            <div className="bg-[#0b101f] border border-slate-800 rounded-2xl p-6 hover:border-rose-500/40 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-semibold">
+                    ZERO-TRUST & CLOUD
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white">Security, Privacy & Infrastructure</h3>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Standar privasi lokal murni tanpa penyimpanan berkas di server, pengerasan SSL/TLS & HSTS, serta jaringan privat terenkripsi.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-1.5">
+                  {['Zero-Storage Architecture', 'HSTS & TLS Hardening', 'Anti-Bot & NIK Regex', 'Tailscale Mesh VPN', 'Linux Tuning (cgroups)', 'Quartz 4.0 Garden', 'Obsidian Sync'].map((s, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-900 border border-slate-800 text-slate-300">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* ======================================================== */}
+      {/* 6. ABOUT THE ENTITY & LEADERSHIP */}
       {/* ======================================================== */}
       <section id="about" className="py-20 sm:py-28 bg-[#090e1c] border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -561,7 +735,7 @@ export const App: React.FC = () => {
                 </div>
                 
                 <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Oscar Herdian Wijaya <span className="text-slate-400 text-lg font-normal font-mono">(Renarta Caylen)</span>
+                  Renarta Caylen
                 </h2>
                 
                 <p className="text-sm text-slate-300 leading-relaxed">

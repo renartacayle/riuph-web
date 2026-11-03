@@ -17,7 +17,8 @@ import {
   FileCheck2,
   FileSearch,
   BookOpen,
-  Boxes
+  Boxes,
+  AlertTriangle
 } from 'lucide-react';
 import { HEADQUARTERS_DATA } from './data/ecosystemData';
 import { Headquarters } from './types';
@@ -242,12 +243,26 @@ export const App: React.FC = () => {
                   <span className="text-xs font-mono text-slate-500">laundryhub.riuph.me</span>
                 </div>
 
-                <h3 className="text-xl font-bold text-white group-hover:text-cyan-400 transition-colors">
-                  LAUNDRYHUB POS
-                </h3>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-xl font-bold text-white group-hover:text-cyan-400 transition-colors">
+                    LAUNDRYHUB POS
+                  </h3>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    Masih Dalam Pengembangan
+                  </span>
+                </div>
                 <p className="text-xs text-slate-300 font-medium mt-1">Aplikasi Kasir Laundry #1 Tanpa Abonemen</p>
                 
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
+                {/* Status Notice: Masih dalam pengembangan */}
+                <div className="mt-3 p-3 rounded-xl bg-amber-950/30 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200/90 leading-relaxed">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-semibold text-amber-300">Status Pengembangan:</span> Modul POS & integrasi mesin IoT LaundryHub saat ini masih dalam tahap pengerjaan & pengujian aktif.
+                  </div>
+                </div>
+
+                <p className="mt-3 text-xs text-slate-400 leading-relaxed">
                   Operasional ritel laundry modern dengan biaya cuma Rp 25/nota tanpa biaya bulanan. Terhubung ke printer thermal Bluetooth ESC/POS dan trigger relay IoT mesin cuci komersial.
                 </p>
 
@@ -274,7 +289,7 @@ export const App: React.FC = () => {
                   rel="noopener noreferrer" 
                   className="flex-1 py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-950"
                 >
-                  <span>Buka LaundryHub</span>
+                  <span>Buka LaundryHub (Dalam Pengembangan)</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 <button
@@ -638,7 +653,10 @@ export const App: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-6 font-mono text-[11px]">
             <a href="https://kostku.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">KostKu</a>
-            <a href="https://laundryhub.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">LaundryHub</a>
+            <a href="https://laundryhub.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors flex items-center gap-1">
+              <span>LaundryHub</span>
+              <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Dev</span>
+            </a>
             <a href="https://ats.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">ATS Master</a>
             <a href="https://checker.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">RIUPH Checker</a>
             <a href="https://vault.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">Vault</a>

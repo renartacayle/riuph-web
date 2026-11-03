@@ -114,8 +114,16 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({ onSelectProject }) => 
                       <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">
                         {hq.category}
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 font-semibold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                      <span className={`text-[10px] font-mono flex items-center gap-1 font-semibold ${
+                        hq.badgeText.toLowerCase().includes('pengembangan')
+                          ? 'text-amber-300'
+                          : 'text-emerald-400'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          hq.badgeText.toLowerCase().includes('pengembangan')
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
+                        } animate-pulse`}></span>
                         {hq.badgeText}
                       </span>
                     </div>

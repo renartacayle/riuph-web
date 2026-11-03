@@ -135,8 +135,16 @@ export const HeadquartersExplorer: React.FC<HeadquartersExplorerProps> = ({
                       <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400">
                         CODE: {hq.codename}
                       </span>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-800 text-emerald-400 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                      <span className={`text-xs font-mono px-2 py-0.5 rounded border flex items-center gap-1 ${
+                        hq.badgeText.toLowerCase().includes('pengembangan')
+                          ? 'bg-amber-950/70 border-amber-800 text-amber-300 font-semibold'
+                          : 'bg-emerald-950/70 border-emerald-800 text-emerald-400'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          hq.badgeText.toLowerCase().includes('pengembangan')
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
+                        } animate-pulse`}></span>
                         {hq.badgeText}
                       </span>
                     </div>

@@ -73,8 +73,9 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, setActiveTab }) 
             </div>
             <ul className="space-y-1.5">
               <li>
-                <a href="https://laundryhub.riuph.me" target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-cyan-400">
+                <a href="https://laundryhub.riuph.me" target="_blank" rel="noreferrer" className="flex items-center gap-1.5 hover:text-cyan-400">
                   <span>LaundryHub POS Cloud</span>
+                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Dev</span>
                   <ExternalLink className="w-3 h-3 text-slate-600" />
                 </a>
               </li>

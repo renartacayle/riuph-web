@@ -57,8 +57,16 @@ export const LiveWebPortals: React.FC<LiveWebPortalsProps> = ({ onOpenSimulator 
                   <span className="text-[11px] font-mono font-bold text-cyan-400 px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/60">
                     {portal.badge}
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  <span className={`text-[10px] font-mono flex items-center gap-1 ${
+                    portal.statusText.toLowerCase().includes('pengembangan')
+                      ? 'text-amber-400 font-semibold'
+                      : 'text-emerald-400'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${
+                      portal.statusText.toLowerCase().includes('pengembangan')
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-emerald-400'
+                    }`}></span>
                     {portal.statusText}
                   </span>
                 </div>

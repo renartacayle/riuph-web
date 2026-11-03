@@ -60,7 +60,7 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
           <div className="space-y-1 text-emerald-400 font-mono text-xs">
             <div>[OK] RIUPH Holding Core: OPERATIONAL (99.98% Uptime)</div>
             <div>[OK] KostKu Spatial Living (Tembalang, Pleburan, Sekaran): ONLINE (184 Rooms)</div>
-            <div>[OK] LaundryHub Multi-Outlet (Kemang, Bintaro, Tebet): ONLINE (24 Mesin IoT)</div>
+            <div className="text-amber-300">[DEV] LaundryHub Multi-Outlet (Kemang, Bintaro, Tebet): DALAM PENGEMBANGAN (24 Mesin IoT)</div>
             <div>[OK] Ares DRL Quant Lab (London, NY, Tokyo): ONLINE (Sharpe 4.93, RF 33.09x)</div>
             <div>[OK] DinusLib Academic 4S Engine (FIK & Library Hub): CALIBRATED (Sim &lt; 15%)</div>
             <div>[OK] HRD ATS Candidate Screener: ACTIVE (7 Core Engines)</div>

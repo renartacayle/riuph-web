@@ -17,7 +17,8 @@ import {
   Play,
   Sparkles,
   ShieldCheck,
-  Radio
+  Radio,
+  AlertTriangle
 } from 'lucide-react';
 import { Headquarters, Branch } from '../types';
 import { ProjectLogo } from './ProjectLogo';
@@ -103,8 +104,16 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 <span className="text-[10px] font-mono text-slate-400">
                   CODE: {project.codename}
                 </span>
-                <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className={`text-[10px] font-mono flex items-center gap-1 font-semibold ${
+                  project.badgeText.toLowerCase().includes('pengembangan')
+                    ? 'text-amber-300'
+                    : 'text-emerald-400'
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    project.badgeText.toLowerCase().includes('pengembangan')
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                  } animate-pulse`}></span>
                   {project.badgeText}
                 </span>
               </div>
@@ -127,7 +136,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 rel="noreferrer"
                 className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 shadow-md shadow-cyan-500/20 transition-all"
               >
-                <span>Buka Web Aplikasi</span>
+                <span>{project.id === 'laundryhub' ? 'Buka LaundryHub (Dalam Pengembangan)' : 'Buka Web Aplikasi'}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
@@ -191,6 +200,20 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           {/* TAB 1: OVERVIEW & ARCHITECTURE */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+              {project.id === 'laundryhub' && (
+                <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200">
+                  <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-amber-300 font-bold block text-sm mb-1">
+                      Status: Modul Masih Dalam Pengembangan Aktif
+                    </strong>
+                    <p className="text-amber-200/90 leading-relaxed">
+                      Sistem LaundryHub POS, integrasi mesin cuci IoT ESC/POS thermal printer, dan sinkronisasi rantai pasok dropship B2B saat ini masih dalam fase pengujian internal & pengembangan intensif oleh tim RIUPH.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <h4 className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider mb-2">
                   Deskripsi Sistem & Ruang Lingkup:

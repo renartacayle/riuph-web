@@ -167,7 +167,7 @@ export const HEADQUARTERS_DATA: Headquarters[] = [
     downloadUrl: 'https://laundryhub.riuph.me/',
     obsidianPath: 'Conversations/2026-10-03 - kamu tau aplikasi smarttlink di playstore coba aalyys secara (0bd9cb).md',
     accentColor: 'cyan',
-    badgeText: 'Google Play & Web Live',
+    badgeText: 'Masih Dalam Pengembangan',
     stats: [
       { label: 'Total Transaksi Bulanan', value: '3.420 Order' },
       { label: 'Throughput Cucian Harian', value: '850+ Kg / hari' },
@@ -683,7 +683,7 @@ export const LIVE_PORTALS: LivePortal[] = [
     category: 'Commercial IoT & POS',
     liveUrl: 'https://laundryhub.riuph.me',
     external: true,
-    statusText: 'Live Production',
+    statusText: 'Masih Dalam Pengembangan',
     badge: 'Developer: RIUPH',
     description: 'Aplikasi kasir laundry pintar dengan dukungan cetak printer thermal Bluetooth ESC/POS, monitoring mesin cuci/dryer berbasis timer IoT, dropship deterjen pabrik B2B, dan QRIS otomatis.',
     highlights: ['Multi-Cabang Kemang, Bintaro, Tebet', 'PWA Responsif Multi-Platform', 'Dynamic QRIS & WhatsApp Receipt']

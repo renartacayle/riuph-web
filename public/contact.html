@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="index, follow">
+  <title>Hubungi Kami (Contact Us) — RIUPH Master Holding</title>
+  <meta name="description" content="Saluran komunikasi dan kontak resmi pengembang ekosistem teknologi RIUPH Master Holding.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'></polygon><polyline points='2 17 12 22 22 17'></polyline><polyline points='2 12 12 17 22 12'></polyline></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.7;
+      color: #cbd5e1;
+      background-color: #070b14;
+      background-image: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 45%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+    .brand-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(6, 182, 212, 0.15);
+      color: #22d3ee;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 0.4rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid #1e293b;
+      background: #0d1427;
+      transition: all 0.2s ease;
+    }
+    .back-btn:hover {
+      color: #22d3ee;
+      border-color: rgba(6, 182, 212, 0.4);
+    }
+    .card {
+      background: #0d1427;
+      border: 1px solid #1e293b;
+      border-radius: 1.25rem;
+      padding: 2.5rem;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 640px) {
+      .card { padding: 1.5rem; }
+    }
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      font-size: 0.85rem;
+      color: #64748b;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #1e293b;
+    }
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-top: 2rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    p, li {
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      margin-bottom: 1rem;
+    }
+    ul {
+      padding-left: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    li {
+      margin-bottom: 0.6rem;
+    }
+    a {
+      color: #38bdf8;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.4);
+      transition: color 0.15s ease;
+    }
+    a:hover {
+      color: #7dd3fc;
+      border-bottom-style: solid;
+    }
+    .contact-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+      margin: 2rem 0;
+    }
+    .contact-item {
+      background: #111a33;
+      border: 1px solid #1e293b;
+      border-radius: 0.85rem;
+      padding: 1.25rem;
+    }
+    .contact-item-title {
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: #06b6d4;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+    .contact-item-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      word-break: break-all;
+    }
+    .cta-btn {
+      display: inline-block;
+      margin-top: 1rem;
+      padding: 0.75rem 1.5rem;
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      color: #070b14;
+      font-weight: 700;
+      font-size: 0.9rem;
+      border-radius: 0.65rem;
+      text-decoration: none;
+      border: none;
+      box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cta-btn:hover {
+      color: #070b14;
+      transform: translateY(-2px);
+      box-shadow: 0 15px 30px -5px rgba(6, 182, 212, 0.5);
+    }
+    .footer-note {
+      margin-top: 3rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #64748b;
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-nav">
+      <a href="/" class="brand">
+        <span>RIUPH</span>
+        <span class="brand-badge">HOLDING</span>
+      </a>
+      <a href="/" class="back-btn">&larr; Beranda Utama</a>
+    </div>
+
+    <div class="card">
+      <h1>Hubungi Kami (Contact Us)</h1>
+      <div class="meta">
+        Saluran Komunikasi Resmi &bull; Respon Cepat 1x24 Jam Kerja
+      </div>
+
+      <p>
+        Terima kasih atas minat Anda pada ekosistem teknologi <strong>RIUPH Master Holding &amp; Central Technology Command</strong>. Kami menyambut baik pertanyaan, masukan teknis, kolaborasi riset, kerjasama bisnis, maupun konsultasi implementasi perangkat lunak kami.
+      </p>
+
+      <div class="contact-grid">
+        <div class="contact-item">
+          <div class="contact-item-title">Surat Elektronik (Email)</div>
+          <div class="contact-item-value">
+            <a href="mailto:contact@riuph.me">contact@riuph.me</a>
+          </div>
+          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Alternatif: fox.renart.56@gmail.com</div>
+        </div>
+
+        <div class="contact-item">
+          <div class="contact-item-title">Principal Systems Architect</div>
+          <div class="contact-item-value">Renarta Caylen</div>
+          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Founder &amp; Lead Engineer</div>
+        </div>
+
+        <div class="contact-item">
+          <div class="contact-item-title">Pusat Operasional</div>
+          <div class="contact-item-value">Semarang &amp; Yogyakarta</div>
+          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Jawa Tengah, Indonesia</div>
+        </div>
+
+        <div class="contact-item">
+          <div class="contact-item-title">Repositori &amp; Kode Sumber</div>
+          <div class="contact-item-value">
+            <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer">@renartacayle</a>
+          </div>
+          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">GitHub Organization &amp; Open Source</div>
+        </div>
+      </div>
+
+      <h2>Layanan &amp; Divisi Terpadu</h2>
+      <p>Anda dapat mengarahkan pertanyaan sesuai dengan kebutuhan divisi operasional kami:</p>
+      <ul>
+        <li><strong>Divisi Point of Sale &amp; Ritel:</strong> Layanan ekosistem POS Multi-Outlet &amp; LaundryHub Cloud.</li>
+        <li><strong>Divisi Manajemen Properti &amp; Hunian:</strong> Layanan platform spasial KostKu dan otomasi tagihan sewa.</li>
+        <li><strong>Divisi Perangkat Keras &amp; IoT:</strong> Integrasi firmware ESP32, telemetri sensor, dan relay kontrol mesin.</li>
+        <li><strong>Divisi Integritas Dokumen &amp; Akademik:</strong> Alat evaluasi kesamaan teks dan asistensi riset digital (RIUPH Checker &amp; ATS Master).</li>
+        <li><strong>Kepatuhan Media &amp; Iklan:</strong> Pertanyaan seputar integrasi jaringan iklan Google AdSense dan transparansi pelaporan.</li>
+      </ul>
+
+      <p style="margin-top: 1.5rem;">
+        Kirimkan pesan langsung ke email kami untuk memulai diskusi:
+      </p>
+      <a href="mailto:contact@riuph.me?subject=Inquiry%20from%20RIUPH%20Portal" class="cta-btn">Kirim Pesan via Email &rarr;</a>
+    </div>
+
+    <div class="footer-note">
+      &copy; 2026 RIUPH Holding &bull; Central Technology Ecosystem &bull; <a href="/privacy">Kebijakan Privasi</a> &bull; <a href="/terms">Syarat &amp; Ketentuan</a>
+    </div>
+  </div>
+</body>
+</html>

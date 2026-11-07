@@ -1,24 +1,245 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kebijakan Privasi - RIUPH Technology Command</title>
+  <meta name="robots" content="index, follow">
+  <title>Kebijakan Privasi (Privacy Policy) — RIUPH Master Holding</title>
+  <meta name="description" content="Kebijakan Privasi resmi portal RIUPH Technology Command dan seluruh ekosistem aplikasi terpadu.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'></polygon><polyline points='2 17 12 22 22 17'></polyline><polyline points='2 12 12 17 22 12'></polyline></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #334155; background: #0f172a; padding: 2rem 1rem; }
-    .card { background: #1e293b; color: #e2e8f0; padding: 2.5rem; border-radius: 1rem; max-width: 800px; margin: 0 auto; border: 1px solid #334155; }
-    h1, h2 { color: #38bdf8; }
-    a { color: #38bdf8; text-decoration: none; }
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.7;
+      color: #cbd5e1;
+      background-color: #070b14;
+      background-image: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 45%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+    .brand-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(6, 182, 212, 0.15);
+      color: #22d3ee;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-decoration: none;
+      padding: 0.4rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid #1e293b;
+      background: #0d1427;
+      transition: all 0.2s ease;
+    }
+    .back-btn:hover {
+      color: #22d3ee;
+      border-color: rgba(6, 182, 212, 0.4);
+    }
+    .card {
+      background: #0d1427;
+      border: 1px solid #1e293b;
+      border-radius: 1.25rem;
+      padding: 2.5rem;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 640px) {
+      .card { padding: 1.5rem; }
+    }
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      font-size: 0.85rem;
+      color: #64748b;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #1e293b;
+    }
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-top: 2rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+    p, li {
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      margin-bottom: 1rem;
+    }
+    ul, ol {
+      padding-left: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    li {
+      margin-bottom: 0.5rem;
+    }
+    a {
+      color: #38bdf8;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.4);
+      transition: color 0.15s ease;
+    }
+    a:hover {
+      color: #7dd3fc;
+      border-bottom-style: solid;
+    }
+    .highlight-box {
+      background: rgba(6, 182, 212, 0.08);
+      border-left: 4px solid #06b6d4;
+      padding: 1.25rem;
+      border-radius: 0.5rem;
+      margin: 1.5rem 0;
+    }
+    .highlight-box p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+    }
+    .footer-note {
+      margin-top: 3rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #64748b;
+      font-family: 'JetBrains Mono', monospace;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Kebijakan Privasi (Privacy Policy)</h1>
-    <p>Terakhir Diperbarui: 18 Oktober 2026</p>
-    <p>Portal RIUPH berkomitmen melindungi privasi pengunjung. Situs ini menampilkan informasi ekosistem teknologi dan menggunakan layanan Google AdSense untuk menampilkan iklan.</p>
-    <h2>Penggunaan Cookie Pihak Ketiga & Google AdSense</h2>
-    <p>Google sebagai vendor pihak ketiga menggunakan cookie DART untuk menayangkan iklan kepada pengguna berdasarkan kunjungan mereka ke situs ini. Pengguna dapat memilih untuk menolak penggunaan cookie DART dengan mengunjungi Kebijakan Privasi Jaringan Iklan dan Konten Google di <a href="https://policies.google.com/technologies/ads">policies.google.com/technologies/ads</a>.</p>
-    <p><a href="/">&larr; Kembali ke Beranda RIUPH</a></p>
+  <div class="container">
+    <div class="header-nav">
+      <a href="/" class="brand">
+        <span>RIUPH</span>
+        <span class="brand-badge">HOLDING</span>
+      </a>
+      <a href="/" class="back-btn">&larr; Beranda Utama</a>
+    </div>
+
+    <div class="card">
+      <h1>Kebijakan Privasi (Privacy Policy)</h1>
+      <div class="meta">
+        Status Dokumen: Resmi &amp; Berlaku &bull; Terakhir Diperbarui: 7 November 2026
+      </div>
+
+      <p>
+        Selamat datang di <strong>RIUPH Master Holding &amp; Central Technology Command</strong> (dapat diakses melalui domain utama <a href="https://riuph.me">https://riuph.me</a> serta jaringan subdomain terkait). Kami sangat menghargai privasi setiap pengguna, pengunjung, dan mitra ekosistem teknologi kami. Dokumen Kebijakan Privasi ini menguraikan jenis informasi yang kami kumpulkan dan catat, serta bagaimana kami menggunakannya secara transparan, akuntabel, dan aman.
+      </p>
+
+      <h2>1. Ruang Lingkup Ekosistem</h2>
+      <p>
+        Kebijakan ini berlaku untuk portal pusat <strong>RIUPH Holding</strong> dan layanan teknologi yang dinaunginya, mencakup manajemen sistem terdistribusi, peranti lunak berbasis cloud, sistem Point of Sale, telemetri IoT, portal analitik, dan repositori pengetahuan digital.
+      </p>
+
+      <h2>2. Informasi yang Kami Kumpulkan</h2>
+      <p>Kami mengumpulkan data secara terbatas semata-mata untuk menjaga keandalan operasional, keamanan siber, dan optimalisasi performa server:</p>
+      <ul>
+        <li><strong>Berkas Log Standar (Log Files):</strong> Mengikuti prosedur baku web server, kami mencatat aktivitas pengunjung dalam bentuk berkas log. Informasi ini mencakup alamat Internet Protocol (IP address), tipe peramban (browser), penyedia layanan internet (ISP), penanda waktu/tanggal (timestamp), halaman perujuk/keluar (referring/exit pages), dan jumlah klik untuk menganalisis tren, mengelola sistem, dan melacak pergerakan bot/crawler di web.</li>
+        <li><strong>Data Komunikasi Sukarela:</strong> Jika Anda menghubungi pengembang atau tim operasional RIUPH secara langsung melalui email atau saluran resmi, kami dapat menyimpan korespondensi Anda untuk menindaklanjuti bantuan atau kerjasama teknis.</li>
+      </ul>
+
+      <div class="highlight-box">
+        <p><strong>Pernyataan Kepatuhan Privasi:</strong> RIUPH tidak pernah memperjualbelikan, menyewakan, atau mendistribusikan data pribadi pengunjung kepada pihak ketiga yang tidak berwenang.</p>
+      </div>
+
+      <h2>3. Kebijakan Cookie &amp; Google AdSense</h2>
+      <p>
+        Situs web kami dapat menggunakan <em>cookies</em> untuk menyimpan preferensi pengunjung dan mengoptimalkan antarmuka pengguna.
+      </p>
+      <h3>Penggunaan Google AdSense &amp; Cookie DoubleClick DART</h3>
+      <p>
+        Google adalah salah satu vendor pihak ketiga di situs kami. Google menggunakan cookie yang dikenal sebagai cookie DART untuk menayangkan iklan kepada pengunjung situs kami berdasarkan kunjungan mereka ke <a href="https://riuph.me">riuph.me</a> dan situs lainnya di internet.
+      </p>
+      <ul>
+        <li>Vendor pihak ketiga, termasuk Google, menggunakan cookie untuk menayangkan iklan berdasarkan kunjungan pengguna sebelumnya ke situs web kami atau situs web lain.</li>
+        <li>Penggunaan cookie periklanan oleh Google memungkinkan Google dan mitranya menayangkan iklan kepada pengguna kami berdasarkan kunjungan mereka ke situs kami dan/atau situs lain di internet.</li>
+        <li>Pengguna dapat memilih keluar dari iklan yang dipersonalisasi dengan mengunjungi <strong>Pengaturan Iklan Google</strong> di tautan: <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">https://adssettings.google.com</a>.</li>
+        <li>Atau, pengguna dapat memilih keluar dari penggunaan cookie vendor pihak ketiga untuk iklan yang dipersonalisasi dengan mengunjungi situs inisiatif transparansi iklan digital di <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">www.aboutads.info</a> atau kebijakan privasi Google AdSense di <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">https://policies.google.com/technologies/ads</a>.</li>
+      </ul>
+
+      <h2>4. Hak Privasi Pengguna (UU PDP &amp; Regulasi Global)</h2>
+      <p>
+        Sesuai dengan <strong>Undang-Undang Perlindungan Data Pribadi (UU PDP No. 27 Tahun 2022)</strong> Republik Indonesia, serta prinsip umum <strong>General Data Protection Regulation (GDPR)</strong> dan <strong>California Consumer Privacy Act (CCPA)</strong>:
+      </p>
+      <ul>
+        <li><strong>Hak Akses &amp; Transparansi:</strong> Anda berhak mengetahui kategori data apa yang dikumpulkan saat mengakses infrastruktur kami.</li>
+        <li><strong>Hak Penghapusan &amp; Koreksi:</strong> Anda berhak mengajukan penghapusan catatan interaksi atau data kontak yang pernah dikirimkan kepada kami.</li>
+        <li><strong>Hak Menolak Pemrosesan:</strong> Anda bebas menonaktifkan cookie melalui pengaturan peramban web masing-masing tanpa kehilangan hak akses mendasar ke informasi publik ekosistem kami.</li>
+      </ul>
+
+      <h2>5. Keamanan &amp; Perlindungan Siber</h2>
+      <p>
+        Seluruh jalur lalu lintas pada ekosistem RIUPH dilindungi dengan enkripsi mutakhir (TLS 1.3 / HTTPS), perlindungan Cloudflare Edge Security, pembatasan ketat terhadap eksfiltrasi data, dan audit berkelanjutan untuk memastikan integritas lingkungan komputasi kami.
+      </p>
+
+      <h2>6. Kontak Penanggung Jawab Privasi</h2>
+      <p>
+        Jika Anda memiliki pertanyaan, klarifikasi, atau permohonan terkait kepatuhan privasi data di lingkungan teknologi RIUPH, silakan hubungi kontak resmi arsitek dan pengembang:
+      </p>
+      <ul>
+        <li><strong>Entitas:</strong> RIUPH Master Holding &amp; Central Technology Command</li>
+        <li><strong>Lead Architect &amp; Developer:</strong> Renarta Caylen</li>
+        <li><strong>Email Resmi:</strong> <a href="mailto:contact@riuph.me">contact@riuph.me</a></li>
+        <li><strong>Pusat Operasional:</strong> Semarang &amp; Yogyakarta, Indonesia</li>
+        <li><strong>Kanal Kode &amp; Portofolio:</strong> <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer">github.com/renartacayle</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-note">
+      &copy; 2026 RIUPH Holding &bull; Central Technology Ecosystem &bull; <a href="/terms">Syarat &amp; Ketentuan</a> &bull; <a href="/contact">Kontak</a>
+    </div>
   </div>
 </body>
 </html>

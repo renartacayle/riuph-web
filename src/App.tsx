@@ -62,11 +62,12 @@ export const App: React.FC = () => {
           </a>
 
           {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <a href="#ecosystem" className="hover:text-cyan-400 transition-colors">Ekosistem Produk</a>
             <a href="#skills" className="hover:text-cyan-400 transition-colors">Katalog Skill AGY</a>
             <a href="#pillars" className="hover:text-cyan-400 transition-colors">Keunggulan Teknologi</a>
             <a href="#about" className="hover:text-cyan-400 transition-colors">Tentang Entitas</a>
+            <a href="/contact" className="hover:text-cyan-400 transition-colors">Kontak</a>
           </nav>
 
           {/* Quick CTA Actions */}
@@ -634,37 +635,174 @@ export const App: React.FC = () => {
       {/* ======================================================== */}
       {/* 6. ENTERPRISE FOOTER */}
       {/* ======================================================== */}
-      <footer className="bg-[#05080f] py-12 text-xs text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+      <footer className="bg-[#05080f] border-t border-slate-800/80 pt-16 pb-12 text-xs text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                <polyline points="2 17 12 22 22 17"></polyline>
-                <polyline points="2 12 12 17 22 12"></polyline>
-              </svg>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-slate-800/60">
+            
+            {/* Col 1: Brand & Holding Mission */}
+            <div className="lg:col-span-4 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-sm shadow-cyan-950">
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                  </svg>
+                </div>
+                <div>
+                  <span className="font-extrabold text-white text-base tracking-wider font-mono">RIUPH</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 ml-2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold uppercase">
+                    MASTER HOLDING
+                  </span>
+                </div>
+              </div>
+              
+              <p className="text-slate-400 leading-relaxed text-xs">
+                Master Holding &amp; Central Technology Command. Mengembangkan infrastruktur web multi-tenant terpadu, sistem automasi POS cloud, otomasi properti hunian, telemetri IoT, dan sistem evaluasi teks akademik.
+              </p>
+
+              <div className="pt-1 text-[11px] font-mono text-slate-500 space-y-1">
+                <div>Lead Architect: <span className="text-slate-300 font-semibold">Renarta Caylen</span></div>
+                <div>Pusat Operasional: <span className="text-slate-300">Semarang &amp; Yogyakarta, Indonesia</span></div>
+              </div>
             </div>
-            <div>
-              <span className="font-bold text-slate-200 tracking-wider font-mono">RIUPH</span>
-              <span className="text-slate-500 ml-2">&copy; 2026 RIUPH Holding. All rights reserved.</span>
+
+            {/* Col 2: Ekosistem Produk */}
+            <div className="lg:col-span-3 space-y-3">
+              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                Ekosistem Produk
+              </div>
+              <ul className="space-y-2 text-slate-400 font-mono text-[11px]">
+                <li>
+                  <a href="https://kostku.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                    <span>KostKu Spatial Living</span>
+                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://laundryhub.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                    <span className="flex items-center gap-1.5">
+                      <span>LaundryHub Cloud POS</span>
+                      <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Dev</span>
+                    </span>
+                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://ats.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                    <span>ATS Master Gateway</span>
+                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://checker.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                    <span>RIUPH Checker Suite</span>
+                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                  </a>
+                </li>
+                <li>
+                  <a href="https://vault.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                    <span>Obsidian Vault Knowledge</span>
+                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                  </a>
+                </li>
+              </ul>
             </div>
+
+            {/* Col 3: Kepatuhan & Legalitas (AdSense Mandatory) */}
+            <div className="lg:col-span-3 space-y-3">
+              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                Kepatuhan &amp; Legal
+              </div>
+              <ul className="space-y-2 text-slate-400 font-sans text-xs">
+                <li>
+                  <a href="/privacy" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Kebijakan Privasi (Privacy Policy)</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="/terms" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Syarat &amp; Ketentuan (Terms of Service)</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="/contact" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Hubungi Kami (Contact Official)</span>
+                  </a>
+                </li>
+                <li className="pt-1 text-[11px] font-mono text-slate-500">
+                  <a href="/ads.txt" target="_blank" className="hover:text-slate-300 transition-colors">
+                    &bull; Verifikasi ads.txt (Authorized Digital Sellers)
+                  </a>
+                </li>
+                <li className="text-[11px] font-mono text-slate-500">
+                  <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="hover:text-slate-300 transition-colors">
+                    &bull; Kemitraan Google AdSense &amp; Cookie
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Col 4: Navigasi Teknis & Akses */}
+            <div className="lg:col-span-2 space-y-3">
+              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                Kanal Developer
+              </div>
+              <ul className="space-y-2 text-slate-400 font-mono text-[11px]">
+                <li>
+                  <a href="#about" className="hover:text-cyan-400 transition-colors">
+                    Tentang Entitas
+                  </a>
+                </li>
+                <li>
+                  <a href="#skills" className="hover:text-cyan-400 transition-colors">
+                    Katalog Skill AGY
+                  </a>
+                </li>
+                <li>
+                  <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center gap-1">
+                    <span>GitHub Profile</span>
+                    <ExternalLink className="w-3 h-3 text-slate-600" />
+                  </a>
+                </li>
+                <li className="pt-1">
+                  <button 
+                    onClick={() => setTerminalOpen(true)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700/80 hover:border-cyan-500/40 text-cyan-400 text-xs transition-colors"
+                  >
+                    <Terminal className="w-3 h-3" />
+                    <span>Buka CLI</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 font-mono text-[11px]">
-            <a href="https://kostku.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">KostKu</a>
-            <a href="https://laundryhub.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors flex items-center gap-1">
-              <span>LaundryHub</span>
-              <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Dev</span>
-            </a>
-            <a href="https://ats.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">ATS Master</a>
-            <a href="https://checker.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">RIUPH Checker</a>
-            <a href="https://vault.riuph.me" target="_blank" className="hover:text-cyan-400 transition-colors">Vault</a>
-            <a href="https://github.com/renartacayle" target="_blank" className="hover:text-cyan-400 transition-colors">GitHub</a>
-            <button onClick={() => setTerminalOpen(true)} className="hover:text-cyan-400 transition-colors flex items-center gap-1">
-              <Terminal className="w-3 h-3 text-cyan-400" />
-              <span>CLI Terminal</span>
-            </button>
+          {/* Bottom Bar */}
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500 font-mono">
+            <div>
+              &copy; 2026 <strong className="text-slate-300">RIUPH Holding</strong>. All rights reserved.
+            </div>
+            <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+              <a href="/privacy" className="hover:text-cyan-400 transition-colors">Privasi</a>
+              <span className="text-slate-800">&bull;</span>
+              <a href="/terms" className="hover:text-cyan-400 transition-colors">Ketentuan</a>
+              <span className="text-slate-800">&bull;</span>
+              <a href="/contact" className="hover:text-cyan-400 transition-colors">Kontak</a>
+              <span className="text-slate-800">&bull;</span>
+              <span className="text-emerald-500/80 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Sistem Online 99.98%
+              </span>
+            </div>
           </div>
 
         </div>

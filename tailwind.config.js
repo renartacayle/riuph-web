@@ -9,39 +9,45 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: '#ecfeff',
-          100: '#cffafe',
-          200: '#a5f3fc',
-          300: '#67e8f9',
-          400: '#22d3ee',
-          500: '#06b6d4',
-          600: '#0891b2',
-          700: '#0e7490',
-          800: '#155e75',
-          900: '#164e63',
-          950: '#083344',
+          50: '#f0fdfa',
+          100: '#ccfbf1',
+          200: '#99f6e4',
+          300: '#5eead4',
+          400: '#2dd4bf',
+          500: '#22d3ee',
+          600: '#0d9488',
+          700: '#0f766e',
+          800: '#115e59',
+          900: '#134e4a',
+          950: '#042f2e',
         },
         obsidian: {
-          950: '#05070a',
-          900: '#0b0f17',
-          850: '#101622',
-          800: '#151d2d',
-          700: '#1e293b',
-          600: '#334155',
+          950: '#06070A',
+          900: '#0C0F14',
+          850: '#121720',
+          800: '#171E2A',
+          700: '#232C3D',
+          600: '#374357',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace']
       },
       animation: {
         'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'glow': 'glow 2s ease-in-out infinite alternate',
+        'fade-up': 'fadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'modal-in': 'modalIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both',
       },
       keyframes: {
-        glow: {
-          '0%': { boxShadow: '0 0 15px rgba(6, 182, 212, 0.2)' },
-          '100%': { boxShadow: '0 0 30px rgba(6, 182, 212, 0.6)' },
+        fadeUp: {
+          '0%': { opacity: '0', transform: 'translate3d(0, 16px, 0)' },
+          '100%': { opacity: '1', transform: 'translate3d(0, 0, 0)' },
+        },
+        modalIn: {
+          '0%': { opacity: '0', transform: 'scale(0.97) translate3d(0, 8px, 0)' },
+          '100%': { opacity: '1', transform: 'scale(1) translate3d(0, 0, 0)' },
         }
       }
     },

@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'></polygon><polyline points='2 17 12 22 22 17'></polyline><polyline points='2 12 12 17 22 12'></polyline></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: dark;
@@ -17,12 +17,16 @@
     body {
       margin: 0;
       padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.7;
-      color: #cbd5e1;
-      background-color: #070b14;
-      background-image: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 45%);
-      min-height: 100vh;
+      color: #c8d2df;
+      background-color: #06070A;
+      background-image:
+        radial-gradient(65% 45% at 50% 0%, rgba(45, 212, 191, 0.08), transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: auto, 40px 40px, 40px 40px;
+      min-height: 100dvh;
     }
     .container {
       max-width: 860px;
@@ -34,74 +38,84 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 2.5rem;
-      padding-bottom: 1.5rem;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      padding: 0.9rem 1.25rem;
+      border-radius: 9999px;
+      background: rgba(12, 15, 20, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 0.75rem;
       text-decoration: none;
-      color: #fff;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 800;
-      letter-spacing: 0.05em;
+      color: #f4f6f9;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      border-bottom: none;
     }
     .brand-badge {
+      font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(6, 182, 212, 0.15);
-      color: #22d3ee;
-      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      color: #5eead4;
+      border: 1px solid rgba(255, 255, 255, 0.09);
     }
     .back-btn {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      font-size: 0.85rem;
-      color: #94a3b8;
+      font-size: 0.82rem;
+      color: #d0dae6;
       text-decoration: none;
-      padding: 0.4rem 0.85rem;
-      border-radius: 0.5rem;
-      border: 1px solid #1e293b;
-      background: #0d1427;
-      transition: all 0.2s ease;
+      padding: 0.45rem 0.95rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #121720;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .back-btn:hover {
-      color: #22d3ee;
-      border-color: rgba(6, 182, 212, 0.4);
+      color: #5eead4;
+      border-color: rgba(45, 212, 191, 0.4);
+      border-bottom-style: solid;
     }
     .card {
-      background: #0d1427;
-      border: 1px solid #1e293b;
-      border-radius: 1.25rem;
+      background: #0C0F14;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 1.5rem;
       padding: 2.5rem;
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     @media (max-width: 640px) {
       .card { padding: 1.5rem; }
     }
+    h1, h2 {
+      font-family: 'Space Grotesk', sans-serif;
+    }
     h1 {
       font-size: 2rem;
-      font-weight: 800;
-      color: #f8fafc;
+      font-weight: 700;
+      color: #f4f6f9;
       margin-top: 0;
       margin-bottom: 0.5rem;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
     }
     .meta {
       font-size: 0.85rem;
-      color: #64748b;
+      color: #7f8b9e;
       font-family: 'JetBrains Mono', monospace;
       margin-bottom: 2rem;
       padding-bottom: 1rem;
-      border-bottom: 1px solid #1e293b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     h2 {
       font-size: 1.25rem;
       font-weight: 700;
-      color: #38bdf8;
+      color: #5eead4;
       margin-top: 2rem;
       margin-bottom: 0.75rem;
       display: flex;
@@ -110,7 +124,7 @@
     }
     p, li {
       font-size: 0.95rem;
-      color: #cbd5e1;
+      color: #b8c1ce;
       margin-bottom: 1rem;
     }
     ul {
@@ -121,13 +135,13 @@
       margin-bottom: 0.6rem;
     }
     a {
-      color: #38bdf8;
+      color: #2dd4bf;
       text-decoration: none;
-      border-bottom: 1px dashed rgba(56, 189, 248, 0.4);
+      border-bottom: 1px dashed rgba(45, 212, 191, 0.4);
       transition: color 0.15s ease;
     }
     a:hover {
-      color: #7dd3fc;
+      color: #99f6e4;
       border-bottom-style: solid;
     }
     .contact-grid {
@@ -137,15 +151,16 @@
       margin: 2rem 0;
     }
     .contact-item {
-      background: #111a33;
-      border: 1px solid #1e293b;
-      border-radius: 0.85rem;
+      background: #121720;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 1rem;
       padding: 1.25rem;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .contact-item-title {
       font-size: 0.75rem;
       font-family: 'JetBrains Mono', monospace;
-      color: #06b6d4;
+      color: #2dd4bf;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       margin-bottom: 0.4rem;
@@ -153,33 +168,33 @@
     .contact-item-value {
       font-size: 1rem;
       font-weight: 600;
-      color: #f1f5f9;
+      color: #f4f6f9;
       word-break: break-all;
     }
     .cta-btn {
       display: inline-block;
       margin-top: 1rem;
       padding: 0.75rem 1.5rem;
-      background: linear-gradient(135deg, #06b6d4, #0284c7);
-      color: #070b14;
+      background: #2dd4bf;
+      color: #06070A;
       font-weight: 700;
       font-size: 0.9rem;
-      border-radius: 0.65rem;
+      border-radius: 9999px;
       text-decoration: none;
       border: none;
-      box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.3);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
     }
     .cta-btn:hover {
-      color: #070b14;
+      color: #06070A;
+      background: #5eead4;
       transform: translateY(-2px);
-      box-shadow: 0 15px 30px -5px rgba(6, 182, 212, 0.5);
+      border-bottom: none;
     }
     .footer-note {
       margin-top: 3rem;
       text-align: center;
       font-size: 0.8rem;
-      color: #64748b;
+      color: #7f8b9e;
       font-family: 'JetBrains Mono', monospace;
     }
   </style>
@@ -194,7 +209,7 @@
       <a href="/" class="back-btn">&larr; Beranda Utama</a>
     </div>
 
-    <div class="card">
+    <main class="card">
       <h1>Hubungi Kami (Contact Us)</h1>
       <div class="meta">
         Saluran Komunikasi Resmi &bull; Respon Cepat 1x24 Jam Kerja
@@ -210,19 +225,19 @@
           <div class="contact-item-value">
             <a href="mailto:contact@riuph.me">contact@riuph.me</a>
           </div>
-          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Alternatif: fox.renart.56@gmail.com</div>
+          <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.25rem;">Alternatif: fox.renart.56@gmail.com</div>
         </div>
 
         <div class="contact-item">
           <div class="contact-item-title">Principal Systems Architect</div>
           <div class="contact-item-value">Renarta Caylen</div>
-          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Founder &amp; Lead Engineer</div>
+          <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.25rem;">Founder &amp; Lead Engineer</div>
         </div>
 
         <div class="contact-item">
           <div class="contact-item-title">Pusat Operasional</div>
           <div class="contact-item-value">Semarang &amp; Yogyakarta</div>
-          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">Jawa Tengah, Indonesia</div>
+          <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.25rem;">Jawa Tengah, Indonesia</div>
         </div>
 
         <div class="contact-item">
@@ -230,7 +245,7 @@
           <div class="contact-item-value">
             <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer">@renartacayle</a>
           </div>
-          <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">GitHub Organization &amp; Open Source</div>
+          <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.25rem;">GitHub Organization &amp; Open Source</div>
         </div>
       </div>
 
@@ -248,11 +263,19 @@
         Kirimkan pesan langsung ke email kami untuk memulai diskusi:
       </p>
       <a href="mailto:contact@riuph.me?subject=Inquiry%20from%20RIUPH%20Portal" class="cta-btn">Kirim Pesan via Email &rarr;</a>
-    </div>
+    </main>
 
     <div class="footer-note">
       &copy; 2026 RIUPH Holding &bull; Central Technology Ecosystem &bull; <a href="/privacy">Kebijakan Privasi</a> &bull; <a href="/terms">Syarat &amp; Ketentuan</a>
     </div>
   </div>
+  <script>
+    window.FOX_PET_CONFIG = {
+      edgeSelector: '.card, .footer-note, [data-fox-surface], [data-fox-edge]',
+      textSelector: 'h1, h2, h3, [data-fox-text]',
+      notifSelector: '.back-btn, .meta, [data-fox-notif], [data-fox-quick-action]',
+    };
+  </script>
+  <script defer src="/fox-fish-pet.js"></script>
 </body>
 </html>

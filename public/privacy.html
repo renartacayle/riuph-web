@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'></polygon><polyline points='2 17 12 22 22 17'></polyline><polyline points='2 12 12 17 22 12'></polyline></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: dark;
@@ -17,12 +17,16 @@
     body {
       margin: 0;
       padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.7;
-      color: #cbd5e1;
-      background-color: #070b14;
-      background-image: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 45%);
-      min-height: 100vh;
+      color: #c8d2df;
+      background-color: #06070A;
+      background-image:
+        radial-gradient(65% 45% at 50% 0%, rgba(45, 212, 191, 0.08), transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: auto, 40px 40px, 40px 40px;
+      min-height: 100dvh;
     }
     .container {
       max-width: 860px;
@@ -34,74 +38,84 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 2.5rem;
-      padding-bottom: 1.5rem;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      padding: 0.9rem 1.25rem;
+      border-radius: 9999px;
+      background: rgba(12, 15, 20, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 0.75rem;
       text-decoration: none;
-      color: #fff;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 800;
-      letter-spacing: 0.05em;
+      color: #f4f6f9;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      border-bottom: none;
     }
     .brand-badge {
+      font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(6, 182, 212, 0.15);
-      color: #22d3ee;
-      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      color: #5eead4;
+      border: 1px solid rgba(255, 255, 255, 0.09);
     }
     .back-btn {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      font-size: 0.85rem;
-      color: #94a3b8;
+      font-size: 0.82rem;
+      color: #d0dae6;
       text-decoration: none;
-      padding: 0.4rem 0.85rem;
-      border-radius: 0.5rem;
-      border: 1px solid #1e293b;
-      background: #0d1427;
-      transition: all 0.2s ease;
+      padding: 0.45rem 0.95rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #121720;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .back-btn:hover {
-      color: #22d3ee;
-      border-color: rgba(6, 182, 212, 0.4);
+      color: #5eead4;
+      border-color: rgba(45, 212, 191, 0.4);
+      border-bottom-style: solid;
     }
     .card {
-      background: #0d1427;
-      border: 1px solid #1e293b;
-      border-radius: 1.25rem;
+      background: #0C0F14;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 1.5rem;
       padding: 2.5rem;
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     @media (max-width: 640px) {
       .card { padding: 1.5rem; }
     }
+    h1, h2, h3 {
+      font-family: 'Space Grotesk', sans-serif;
+    }
     h1 {
       font-size: 2rem;
-      font-weight: 800;
-      color: #f8fafc;
+      font-weight: 700;
+      color: #f4f6f9;
       margin-top: 0;
       margin-bottom: 0.5rem;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
     }
     .meta {
       font-size: 0.85rem;
-      color: #64748b;
+      color: #7f8b9e;
       font-family: 'JetBrains Mono', monospace;
       margin-bottom: 2rem;
       padding-bottom: 1rem;
-      border-bottom: 1px solid #1e293b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     h2 {
       font-size: 1.25rem;
       font-weight: 700;
-      color: #38bdf8;
+      color: #5eead4;
       margin-top: 2rem;
       margin-bottom: 0.75rem;
       display: flex;
@@ -111,13 +125,13 @@
     h3 {
       font-size: 1.05rem;
       font-weight: 600;
-      color: #e2e8f0;
+      color: #e6ecf5;
       margin-top: 1.5rem;
       margin-bottom: 0.5rem;
     }
     p, li {
       font-size: 0.95rem;
-      color: #cbd5e1;
+      color: #b8c1ce;
       margin-bottom: 1rem;
     }
     ul, ol {
@@ -128,32 +142,32 @@
       margin-bottom: 0.5rem;
     }
     a {
-      color: #38bdf8;
+      color: #2dd4bf;
       text-decoration: none;
-      border-bottom: 1px dashed rgba(56, 189, 248, 0.4);
+      border-bottom: 1px dashed rgba(45, 212, 191, 0.4);
       transition: color 0.15s ease;
     }
     a:hover {
-      color: #7dd3fc;
+      color: #99f6e4;
       border-bottom-style: solid;
     }
     .highlight-box {
-      background: rgba(6, 182, 212, 0.08);
-      border-left: 4px solid #06b6d4;
+      background: rgba(45, 212, 191, 0.07);
+      border-left: 4px solid #2dd4bf;
       padding: 1.25rem;
-      border-radius: 0.5rem;
+      border-radius: 0.75rem;
       margin: 1.5rem 0;
     }
     .highlight-box p {
       margin: 0;
       font-size: 0.9rem;
-      color: #e2e8f0;
+      color: #e6ecf5;
     }
     .footer-note {
       margin-top: 3rem;
       text-align: center;
       font-size: 0.8rem;
-      color: #64748b;
+      color: #7f8b9e;
       font-family: 'JetBrains Mono', monospace;
     }
   </style>
@@ -168,7 +182,7 @@
       <a href="/" class="back-btn">&larr; Beranda Utama</a>
     </div>
 
-    <div class="card">
+    <main class="card">
       <h1>Kebijakan Privasi (Privacy Policy)</h1>
       <div class="meta">
         Status Dokumen: Resmi &amp; Berlaku &bull; Terakhir Diperbarui: 7 November 2026
@@ -235,11 +249,19 @@
         <li><strong>Pusat Operasional:</strong> Semarang &amp; Yogyakarta, Indonesia</li>
         <li><strong>Kanal Kode &amp; Portofolio:</strong> <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer">github.com/renartacayle</a></li>
       </ul>
-    </div>
+    </main>
 
     <div class="footer-note">
       &copy; 2026 RIUPH Holding &bull; Central Technology Ecosystem &bull; <a href="/terms">Syarat &amp; Ketentuan</a> &bull; <a href="/contact">Kontak</a>
     </div>
   </div>
+  <script>
+    window.FOX_PET_CONFIG = {
+      edgeSelector: '.card, .footer-note, [data-fox-surface], [data-fox-edge]',
+      textSelector: 'h1, h2, h3, [data-fox-text]',
+      notifSelector: '.back-btn, .meta, [data-fox-notif], [data-fox-quick-action]',
+    };
+  </script>
+  <script defer src="/fox-fish-pet.js"></script>
 </body>
 </html>

@@ -14,9 +14,9 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-obsidian-950 text-slate-100 antialiased selection:bg-brand-500 selection:text-obsidian-950 min-h-screen">
+  <body class="bg-[#06070A] text-[#E6ECF5] antialiased selection:bg-teal-400 selection:text-[#06070A] min-h-[100dvh]">
     <div id="root">
       <!-- Semantic Crawlable Fallback & Prerender for Search Engines & Google AdSense Review -->
       <header style="padding: 1.25rem 1.5rem; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; max-width: 1200px; margin: 0 auto;">
@@ -109,6 +109,16 @@
         </div>
       </footer>
     </div>
+    <script>
+      window.FOX_PET_CONFIG = {
+        edgeSelector:
+          '.glass-panel, [class*="rounded-2xl"][class*="border"]:not(a):not(button), [class*="rounded-3xl"][class*="border"]:not(a):not(button), [class*="rounded-xl"][class*="border"]:not(a):not(button), .card, [role="dialog"], [data-fox-surface], [data-fox-edge]',
+        textSelector: 'h1, h2, h3, .eyebrow, [data-fox-text]',
+        notifSelector:
+          '[data-fox-notif], [data-fox-quick-action], .notif, .notification, .toast, [role="alert"], [role="status"], a[href="#ecosystem"], button[title*="CLI"], button[title*="Terminal"], div[class*="bg-amber-950"], span[class*="border-amber-500"], span[class*="border-cyan-500"], span[class*="border-emerald-800"], div[class*="rounded-full"][class*="border-slate-700"]',
+      };
+    </script>
+    <script defer src="/fox-fish-pet.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

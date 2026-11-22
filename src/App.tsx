@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
-import { 
-  Building2, 
-  ArrowRight, 
-  ExternalLink, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Layers, 
-  Cpu, 
-  Zap, 
-  MapPin, 
-  Terminal, 
-  Sparkles,
+import React, { useEffect, useState } from 'react';
+import {
+  Building2,
+  ArrowRight,
+  ArrowUpRight,
+  ExternalLink,
+  ShieldCheck,
+  CheckCircle2,
+  Cpu,
+  Zap,
+  MapPin,
+  Terminal,
   ChevronRight,
   Home,
   Shirt,
@@ -18,694 +17,1265 @@ import {
   FileSearch,
   BookOpen,
   Boxes,
-  AlertTriangle
+  AlertTriangle,
 } from 'lucide-react';
 import { HEADQUARTERS_DATA } from './data/ecosystemData';
 import { Headquarters } from './types';
 import { ProjectDetailView } from './components/ProjectDetailView';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { AgySkillsHub } from './components/AgySkillsHub';
+import { Reveal, SpotlightCard } from './components/Reveal';
+
+interface EcosystemTopologyItem {
+  id: string;
+  hqId: string;
+  title: string;
+  domain: string;
+  url: string;
+  category: string;
+  status: 'online' | 'dev';
+  badge?: string;
+}
+
+const TOPOLOGY_ITEMS: EcosystemTopologyItem[] = [
+  {
+    id: 'kostku',
+    hqId: 'kostku',
+    title: 'KostKu Enterprise',
+    domain: 'kostku.riuph.me',
+    url: 'https://kostku.riuph.me',
+    category: 'PropTech 2D/3D',
+    status: 'online',
+  },
+  {
+    id: 'laundryhub',
+    hqId: 'laundryhub',
+    title: 'LaundryHub POS',
+    domain: 'laundryhub.riuph.me',
+    url: 'https://laundryhub.riuph.me',
+    category: 'Retail POS & IoT',
+    status: 'dev',
+    badge: 'Dev',
+  },
+  {
+    id: 'ats',
+    hqId: 'hrd-ats',
+    title: 'ATS Master HRD',
+    domain: 'ats.riuph.me',
+    url: 'https://ats.riuph.me',
+    category: 'HRTech Zero-Storage',
+    status: 'online',
+  },
+  {
+    id: 'checker',
+    hqId: 'dinuslib-ai',
+    title: 'RIUPH Checker Suite',
+    domain: 'checker.riuph.me',
+    url: 'https://checker.riuph.me',
+    category: 'EdTech Integrity',
+    status: 'online',
+  },
+  {
+    id: 'vault',
+    hqId: 'vault-garden',
+    title: 'Antigravity Vault & Quant',
+    domain: 'vault.riuph.me',
+    url: 'https://vault.riuph.me',
+    category: 'Quartz & DRL Lab',
+    status: 'online',
+  },
+];
+
+const ARCHITECTURAL_PILLARS = [
+  {
+    index: '01',
+    tag: 'MODEL EKONOMI MIKRO',
+    metric: 'Rp 25 / nota',
+    title: 'Zero-Abonemen & Demokratisasi Akses',
+    description:
+      'Menghapus beban langganan bulanan yang mencekik pelaku usaha mikro. Melalui skema bayar per transaksi riil pada LaundryHub dan 0% komisi pemilik di KostKu, UMKM dapat langsung bertumbuh tanpa biaya tetap awal.',
+    icon: Zap,
+  },
+  {
+    index: '02',
+    tag: 'TELEMETRI & PERANGKAT KERAS',
+    metric: 'ESP32 · ESC/POS',
+    title: 'Konvergensi Hardware IoT & Software',
+    description:
+      'Aplikasi web tidak terisolasi di layar kaca. Ekosistem RIUPH menjembatani komputasi awan ke perangkat fisik nyata: relay mesin cuci komersial, sensor listrik kWh kamar, dan printer struk thermal Bluetooth.',
+    icon: Cpu,
+  },
+  {
+    index: '03',
+    tag: 'KEAMANAN & PRIVASI DATA',
+    metric: '100% Client-Side',
+    title: 'Privasi Berbasis Client-Side First',
+    description:
+      'Kepercayaan pengguna adalah prasyarat utama. Utilitas publik seperti ATS Master HRD memproses parsing PDF/DOCX dan pembobotan kata kunci langsung di memori browser pengguna tanpa mengunggah salinan ke server.',
+    icon: ShieldCheck,
+  },
+];
+
+const NAV_SECTIONS = [
+  { id: 'ecosystem', label: 'Ekosistem' },
+  { id: 'pillars', label: 'Arsitektur' },
+  { id: 'skills', label: 'Skills AGY' },
+  { id: 'about', label: 'Entitas' },
+];
 
 export const App: React.FC = () => {
   const [selectedProject, setSelectedProject] = useState<Headquarters | null>(null);
   const [terminalOpen, setTerminalOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [activeSection, setActiveSection] = useState<string>('ecosystem');
 
-  const getHqById = (id: string) => HEADQUARTERS_DATA.find(h => h.id === id);
+  const getHqById = (id: string) => HEADQUARTERS_DATA.find((h) => h.id === id);
+
+  // Global Cmd/Ctrl + K shortcut to toggle CLI terminal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setTerminalOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Active section spy for floating nav pill
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const sectionIds = NAV_SECTIONS.map((s) => s.id);
+    const elements = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.35] }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const handleMobileNavClick = () => {
+    setMobileMenuOpen(false);
+  };
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-slate-950 bg-grid-pattern">
-      
+    <div className="min-h-[100dvh] bg-[#06070A] text-[#E6ECF5] flex flex-col font-sans selection:bg-teal-400 selection:text-[#06070A] bg-architectural-grid relative">
+      {/* Subtle fixed noise grain overlay */}
+      <div className="noise-overlay" aria-hidden="true" />
+
+      {/* Accessible Skip-to-Content Link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-teal-400 focus:text-[#06070A] focus:font-semibold focus:text-xs"
+      >
+        Langsung ke konten utama
+      </a>
+
       {/* ======================================================== */}
-      {/* 1. PUBLIC NAVIGATION HEADER */}
+      {/* 1. FLOATING FLUID ISLAND HEADER */}
       {/* ======================================================== */}
-      <header className="sticky top-0 z-50 bg-[#070b14]/90 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 sm:h-20 flex items-center justify-between">
-          
-          {/* Logo & Brand Identity */}
-          <a href="#" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:border-cyan-400 transition-all duration-300 shadow-sm shadow-cyan-950">
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:scale-105" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                <polyline points="2 17 12 22 22 17"></polyline>
-                <polyline points="2 12 12 17 22 12"></polyline>
-              </svg>
-            </div>
-            <div>
+      <header className="sticky top-3 z-40 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="rounded-2xl md:rounded-full bg-[#0C0F14]/85 backdrop-blur-xl border border-white/[0.09] shadow-[0_14px_40px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] px-4 sm:px-5 h-16 flex items-center justify-between gap-4">
+            {/* Brand Mark */}
+            <a
+              href="#"
+              className="flex items-center gap-3 group cursor-pointer shrink-0"
+              aria-label="RIUPH HOLDING — Beranda"
+            >
+              <div className="w-9 h-9 rounded-xl bg-[#121720] border border-white/[0.1] flex items-center justify-center text-teal-400 group-hover:border-teal-400/40 transition-colors duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <svg
+                  className="w-4 h-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
+              </div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold tracking-wider text-base sm:text-lg text-white font-mono">RIUPH</span>
-                <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold">
-                  MASTER HOLDING
+                <span className="font-display font-bold tracking-tight text-base text-[#F4F6F9]">
+                  RIUPH
+                </span>
+                <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-[0.16em] px-2 py-0.5 rounded-md bg-white/[0.04] text-[#9FB0C4] border border-white/[0.08]">
+                  HOLDING
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 tracking-tight">Central Technology Ecosystem</p>
-            </div>
-          </a>
-
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
-            <a href="#ecosystem" className="hover:text-cyan-400 transition-colors">Ekosistem Produk</a>
-            <a href="#skills" className="hover:text-cyan-400 transition-colors">Katalog Skill AGY</a>
-            <a href="#pillars" className="hover:text-cyan-400 transition-colors">Keunggulan Teknologi</a>
-            <a href="#about" className="hover:text-cyan-400 transition-colors">Tentang Entitas</a>
-            <a href="/contact" className="hover:text-cyan-400 transition-colors">Kontak</a>
-          </nav>
-
-          {/* Quick CTA Actions */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setTerminalOpen(true)}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 hover:border-cyan-500/40 text-slate-300 text-xs font-mono transition-all"
-              title="Buka Terminal CLI RIUPH"
-            >
-              <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-              <span>CLI</span>
-            </button>
-            <a 
-              href="#ecosystem" 
-              className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-teal-300 text-slate-950 font-bold text-xs tracking-wide transition-all shadow-lg shadow-cyan-500/20 flex items-center gap-2"
-            >
-              <span>Jelajahi Produk</span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </a>
+
+            {/* Desktop Navigation Links */}
+            <nav
+              aria-label="Navigasi utama"
+              className="hidden md:flex items-center gap-1 text-[13px] font-medium"
+            >
+              {NAV_SECTIONS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`px-3.5 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                      isActive
+                        ? 'bg-white/[0.08] text-[#F4F6F9] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-[#9FB0C4] hover:text-[#F4F6F9] hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+              <a
+                href="/contact"
+                className="px-3.5 py-1.5 rounded-full text-[#9FB0C4] hover:text-[#F4F6F9] hover:bg-white/[0.04] transition-all duration-200 cursor-pointer"
+              >
+                Kontak
+              </a>
+            </nav>
+
+            {/* Right Actions + Mobile Toggle */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTerminalOpen(true)}
+                data-fox-notif="true"
+                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#121720] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-[#F4F6F9] text-xs font-mono transition-all duration-200 cursor-pointer active:scale-[0.98]"
+                title="Buka Terminal CLI RIUPH (Ctrl+K)"
+              >
+                <Terminal className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                <span>CLI</span>
+                <kbd className="hidden lg:inline-block text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-[#8E9CB0] border border-white/[0.07]">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <a
+                href="#ecosystem"
+                className="group hidden sm:inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs tracking-wide transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer active:scale-[0.98]"
+              >
+                <span>Jelajahi</span>
+                <span className="w-6 h-6 rounded-full bg-[#06070A]/12 flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                  <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
+                </span>
+              </a>
+
+              {/* Morphing 2-bar Hamburger Button (< md) */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-expanded={mobileMenuOpen}
+                aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+                className="md:hidden relative w-10 h-10 rounded-full bg-[#121720] border border-white/[0.1] flex items-center justify-center text-[#E6ECF5] hover:border-teal-400/40 transition-colors cursor-pointer"
+              >
+                <span className="sr-only">Menu</span>
+                <span
+                  className={`absolute w-4 h-[1.5px] bg-current rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    mobileMenuOpen ? 'rotate-45 translate-y-0' : '-translate-y-1.5'
+                  }`}
+                />
+                <span
+                  className={`absolute w-4 h-[1.5px] bg-current rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    mobileMenuOpen ? '-rotate-45 translate-y-0' : 'translate-y-1.5'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
+          {/* Mobile Drawer Panel */}
+          {mobileMenuOpen && (
+            <div className="md:hidden mt-2 rounded-2xl bg-[#0C0F14]/95 backdrop-blur-xl border border-white/[0.1] shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3 space-y-1 animate-modal-in">
+              {NAV_SECTIONS.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={handleMobileNavClick}
+                  className={`block px-4 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    activeSection === item.id
+                      ? 'bg-teal-400/10 text-teal-300 border border-teal-400/20'
+                      : 'text-[#B8C1CE] hover:bg-white/[0.05] hover:text-[#F4F6F9]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              ))}
+              <a
+                href="/contact"
+                onClick={handleMobileNavClick}
+                className="block px-4 py-2.5 rounded-xl text-sm font-medium text-[#B8C1CE] hover:bg-white/[0.05] hover:text-[#F4F6F9] transition-colors cursor-pointer"
+              >
+                Kontak
+              </a>
+              <div className="pt-2 mt-2 border-t border-white/[0.08] flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setTerminalOpen(true);
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#121720] border border-white/[0.1] text-[#E6ECF5] font-mono text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Terminal className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                  <span>Buka Terminal CLI</span>
+                </button>
+                <a
+                  href="#ecosystem"
+                  onClick={handleMobileNavClick}
+                  className="py-2.5 px-4 rounded-xl bg-teal-400 text-[#06070A] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>Produk</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+                </a>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
-      {/* ======================================================== */}
-      {/* 2. PUBLIC HERO SECTION */}
-      {/* ======================================================== */}
-      <section className="relative pt-12 pb-20 sm:pt-20 sm:pb-28 overflow-hidden bg-radial-glow border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
-          
-          {/* Top Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs text-slate-300 mb-8 shadow-inner">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="font-mono text-slate-400">RIUPH CENTRAL COMMAND:</span>
-            <span className="text-cyan-300 font-medium">Ekosistem Teknologi Web & Solusi Multi-Tenant</span>
-          </div>
-
-          {/* Main Headline */}
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-[1.15] max-w-4xl mx-auto">
-            Membangun Masa Depan <br className="hidden sm:inline" />
-            <span className="bg-gradient-to-r from-cyan-400 via-teal-300 to-indigo-400 bg-clip-text text-transparent">
-              Otomasi Digital & Solusi Bisnis Riil
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="mt-6 text-sm sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            <strong>RIUPH</strong> adalah payung induk rekayasa teknologi mandiri yang menghubungkan inovasi perangkat lunak SaaS, integrasi perangkat keras IoT ritel, serta utilitas digital publik berstandar industri.
-          </p>
-
-          {/* CTA Group */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <a 
-              href="#ecosystem" 
-              className="px-6 py-3.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm tracking-wide transition-all shadow-xl shadow-cyan-500/25 flex items-center gap-2"
-            >
-              <span>Akses Seluruh Produk</span>
-              <ArrowRight className="w-4 h-4" />
-            </a>
-            <a 
-              href="#about" 
-              className="px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 font-medium text-sm transition-all flex items-center gap-2"
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Profil Entitas & Pengembang</span>
-            </a>
-          </div>
-
-          {/* Trust Highlights Strip */}
-          <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto pt-8 border-t border-slate-800/80">
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/60 text-left">
-              <div className="text-2xl font-bold font-mono text-cyan-400">5+</div>
-              <div className="text-xs text-slate-400 mt-1">Platform Vertikal Aktif</div>
-            </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/60 text-left">
-              <div className="text-2xl font-bold font-mono text-emerald-400">Rp 25</div>
-              <div className="text-xs text-slate-400 mt-1">POS Transaksi Termurah</div>
-            </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/60 text-left">
-              <div className="text-2xl font-bold font-mono text-cyan-400">1:50</div>
-              <div className="text-xs text-slate-400 mt-1">Skala Denah PropTech SVG</div>
-            </div>
-            <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/60 text-left">
-              <div className="text-2xl font-bold font-mono text-emerald-400">100%</div>
-              <div className="text-xs text-slate-400 mt-1">Client-Side Zero Storage</div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 3. FLAGSHIP PRODUCTS SHOWCASE */}
-      {/* ======================================================== */}
-      <section id="ecosystem" className="py-20 sm:py-28 bg-[#090e1c] border-b border-slate-800/80 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-4">
-            <div>
-              <div className="text-xs font-mono uppercase tracking-widest text-cyan-400 mb-2 font-semibold">PORTOFOLIO SOLUSI RIUPH</div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Ekosistem Produk & Layanan Terpadu</h2>
-            </div>
-            <p className="text-sm text-slate-400 max-w-md">
-              Dibangun khusus untuk memecahkan hambatan operasional nyata di sektor kos, ritel laundry, seleksi kerja, dan integritas akademik.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-
-            {/* PRODUCT 1: KOSTKU */}
-            <div className="group bg-[#0d1427] border border-slate-800 rounded-2xl p-6 hover:border-emerald-500/50 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-emerald-950/20">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
-                    <Home className="w-3.5 h-3.5" />
-                    PROPTECH & PROPERTY
+      <main id="main-content" className="flex-1">
+        {/* ======================================================== */}
+        {/* 2. EDITORIAL ASYMMETRIC SPLIT HERO */}
+        {/* ======================================================== */}
+        <section className="relative pt-14 pb-20 sm:pt-20 sm:pb-28 lg:min-h-[84dvh] lg:flex lg:items-center overflow-hidden bg-ambient-glow border-b border-white/[0.07]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full relative z-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              {/* Left 7 Cols: Editorial Typography & Inline Telemetry */}
+              <div className="lg:col-span-7 space-y-7 animate-fade-up">
+                {/* Status Eyebrow */}
+                <div
+                  data-fox-notif="true"
+                  className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#0C0F14] border border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] text-[11px] font-mono"
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
                   </span>
-                  <span className="text-xs font-mono text-slate-500">kostku.riuph.me</span>
+                  <span className="text-[#8E9CB0] tracking-wider uppercase">
+                    RIUPH CENTRAL COMMAND
+                  </span>
+                  <span className="text-white/20">·</span>
+                  <span className="text-teal-300 font-medium">
+                    Multi-Tenant Web &amp; IoT Systems
+                  </span>
                 </div>
 
-                <h3 className="text-xl font-bold text-white group-hover:text-emerald-400 transition-colors">
-                  KostKu Enterprise
-                </h3>
-                <p className="text-xs text-slate-300 font-medium mt-1">Platform Manajemen Hunian & Kos Pintar</p>
-                
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
-                  Pusat kendali hunian modern dengan denah arsitektur interaktif SVG 1:50, cutaway 3D Three.js, kalkulasi pembagian kWh utilitas listrik presisi, dan pengiriman invoice via WhatsApp.
+                {/* Display H1 */}
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold tracking-[-0.035em] leading-[1.06] text-[#F4F6F9] [text-wrap:balance]">
+                  Arsitektur Induk untuk{' '}
+                  <span className="bg-gradient-to-r from-[#F4F6F9] via-[#99F6E4] to-[#2DD4BF] bg-clip-text text-transparent">
+                    Otomasi Digital &amp; Sistem Bisnis Riil.
+                  </span>
+                </h1>
+
+                {/* Value Proposition */}
+                <p className="text-base sm:text-lg text-[#B8C1CE] max-w-[54ch] leading-relaxed">
+                  <strong className="text-[#F4F6F9] font-semibold">RIUPH</strong> menyatukan
+                  rekayasa perangkat lunak SaaS, telemetri perangkat keras IoT ritel, mesin
+                  analisis dokumen client-side, dan riset kuantitatif ke dalam satu infrastruktur
+                  operasional terukur.
                 </p>
 
-                <div className="mt-6 space-y-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Visual denah kamar interaktif real-time</span>
+                {/* Primary CTA Cluster */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <a
+                    href="#ecosystem"
+                    className="group inline-flex items-center gap-3 pl-6 pr-2 py-2.5 rounded-full bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-sm tracking-wide transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer active:scale-[0.98]"
+                  >
+                    <span>Akses Ekosistem Produk</span>
+                    <span className="w-8 h-8 rounded-full bg-[#06070A]/12 flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                      <ArrowUpRight className="w-4 h-4" strokeWidth={2} />
+                    </span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => setTerminalOpen(true)}
+                    className="inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#0C0F14] hover:bg-[#121720] text-[#E6ECF5] border border-white/[0.11] hover:border-teal-400/40 font-medium text-sm transition-all duration-300 cursor-pointer active:scale-[0.98]"
+                  >
+                    <Terminal className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+                    <span>Buka CLI</span>
+                    <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-[#8E9CB0] border border-white/[0.08]">
+                      ⌘K
+                    </kbd>
+                  </button>
+
+                  <a
+                    href="#about"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#9FB0C4] hover:text-teal-300 transition-colors cursor-pointer"
+                  >
+                    <span>Profil Entitas</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </a>
+                </div>
+
+                {/* Inline Tabular Telemetry Strip */}
+                <div className="pt-8 mt-4 border-t border-white/[0.08] grid grid-cols-2 sm:grid-cols-4 gap-y-5 sm:gap-y-0 sm:divide-x sm:divide-white/[0.08]">
+                  <div className="sm:pr-5">
+                    <div className="font-mono text-2xl font-bold text-[#F4F6F9] tabular-nums">
+                      5+
+                    </div>
+                    <div className="text-xs text-[#8E9CB0] mt-1">Platform Vertikal Aktif</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Automated WhatsApp invoice dispatcher</span>
+                  <div className="sm:px-5">
+                    <div className="font-mono text-2xl font-bold text-teal-300 tabular-nums">
+                      Rp 25
+                    </div>
+                    <div className="text-xs text-[#8E9CB0] mt-1">POS Transaksi / Nota</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Multi-cabang: Tembalang, Pleburan, Sekaran</span>
+                  <div className="sm:px-5">
+                    <div className="font-mono text-2xl font-bold text-[#F4F6F9] tabular-nums">
+                      1:50
+                    </div>
+                    <div className="text-xs text-[#8E9CB0] mt-1">Skala Denah PropTech SVG</div>
+                  </div>
+                  <div className="sm:pl-5">
+                    <div className="font-mono text-2xl font-bold text-teal-300 tabular-nums">
+                      100%
+                    </div>
+                    <div className="text-xs text-[#8E9CB0] mt-1">Client-Side Zero Storage</div>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                <a 
-                  href="https://kostku.riuph.me" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950"
-                >
-                  <span>Buka Portal KostKu</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={() => setSelectedProject(getHqById('kostku') || null)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-                  title="Lihat Blueprint Arsitektur"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* PRODUCT 2: LAUNDRYHUB */}
-            <div className="group bg-[#0d1427] border border-slate-800 rounded-2xl p-6 hover:border-cyan-500/50 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-cyan-950/20">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center gap-1.5">
-                    <Shirt className="w-3.5 h-3.5" />
-                    RETAIL POS & IOT
-                  </span>
-                  <span className="text-xs font-mono text-slate-500">laundryhub.riuph.me</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h3 className="text-xl font-bold text-white group-hover:text-cyan-400 transition-colors">
-                    LAUNDRYHUB POS
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                    Masih Dalam Pengembangan
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 font-medium mt-1">Aplikasi Kasir Laundry #1 Tanpa Abonemen</p>
-                
-                {/* Status Notice: Masih dalam pengembangan */}
-                <div className="mt-3 p-3 rounded-xl bg-amber-950/30 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200/90 leading-relaxed">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-amber-300">Status Pengembangan:</span> Modul POS & integrasi mesin IoT LaundryHub saat ini masih dalam tahap pengerjaan & pengujian aktif.
-                  </div>
-                </div>
-
-                <p className="mt-3 text-xs text-slate-400 leading-relaxed">
-                  Operasional ritel laundry modern dengan biaya cuma Rp 25/nota tanpa biaya bulanan. Terhubung ke printer thermal Bluetooth ESC/POS dan trigger relay IoT mesin cuci komersial.
-                </p>
-
-                <div className="mt-6 space-y-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Hanya Rp 25/nota (Bebas biaya bulanan)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Dukungan cetak thermal ESC/POS Bluetooth</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Integrasi Hardware IoT Washer Controller</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                <a 
-                  href="https://laundryhub.riuph.me" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-950"
-                >
-                  <span>Buka LaundryHub (Dalam Pengembangan)</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={() => setSelectedProject(getHqById('laundryhub') || null)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-                  title="Lihat Blueprint Arsitektur"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* PRODUCT 3: ATS MASTER HRD */}
-            <div className="group bg-[#0d1427] border border-slate-800 rounded-2xl p-6 hover:border-purple-500/50 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-purple-950/20">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1.5">
-                    <FileSearch className="w-3.5 h-3.5" />
-                    HRTECH & RECRUITMENT
-                  </span>
-                  <span className="text-xs font-mono text-slate-500">ats.riuph.me</span>
-                </div>
-
-                <h3 className="text-xl font-bold text-white group-hover:text-purple-400 transition-colors">
-                  ATS Master HRD
-                </h3>
-                <p className="text-xs text-slate-300 font-medium mt-1">Simulator Skor CV ATS Berstandar Global</p>
-                
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
-                  Simulasi kelolosan screening resume terhadap algoritma ATS modern (Workday, Greenhouse, Taleo, Glints) dengan jaminan privasi 100% lokal tanpa upload ke database mana pun.
-                </p>
-
-                <div className="mt-6 space-y-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-                    <span>Zero Storage Guarantee (Privasi 100% lokal)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-                    <span>Audit kata kunci & layout resume seketika</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-                    <span>Akses gratis untuk seluruh pencari kerja</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                <a 
-                  href="https://ats.riuph.me" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-950"
-                >
-                  <span>Uji Skor CV Gratis</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={() => setSelectedProject(getHqById('hrd-ats') || null)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-                  title="Lihat Blueprint Arsitektur"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* PRODUCT 4: CHECKER */}
-            <div className="group bg-[#0d1427] border border-slate-800 rounded-2xl p-6 hover:border-amber-500/50 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-amber-950/20">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1.5">
-                    <FileCheck2 className="w-3.5 h-3.5" />
-                    EDTECH & INTEGRITY
-                  </span>
-                  <span className="text-xs font-mono text-slate-500">checker.riuph.me</span>
-                </div>
-
-                <h3 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
-                  RIUPH Checker
-                </h3>
-                <p className="text-xs text-slate-300 font-medium mt-1">Universal Academic & AI Integrity Engine</p>
-                
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
-                  Engine verifikasi orisinalitas naskah skripsi dan karya ilmiah. Dilengkapi replikasi standar similarity Turnitin/DinusLib serta detektor AI generatif dengan ambang batas kustom.
-                </p>
-
-                <div className="mt-6 space-y-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Kalibrasi ambang batas kampus Indonesia</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Deteksi probabilitas teks hasil AI</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Solusi pra-sidang mandiri mahasiswa</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                <a 
-                  href="https://checker.riuph.me" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-950"
-                >
-                  <span>Buka RIUPH Checker</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={() => setSelectedProject(getHqById('dinuslib-ai') || null)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-                  title="Lihat Blueprint Arsitektur"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* PRODUCT 5: VAULT */}
-            <div className="group bg-[#0d1427] border border-slate-800 rounded-2xl p-6 hover:border-pink-500/50 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-pink-950/20">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-pink-500/10 text-pink-400 border border-pink-500/20 flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5" />
-                    RESEARCH & QUANT
-                  </span>
-                  <span className="text-xs font-mono text-slate-500">vault.riuph.me</span>
-                </div>
-
-                <h3 className="text-xl font-bold text-white group-hover:text-pink-400 transition-colors">
-                  Antigravity Vault & Quant
-                </h3>
-                <p className="text-xs text-slate-300 font-medium mt-1">Obsidian Digital Garden & Riset FinTech</p>
-                
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
-                  Repositori pengetahuan terbuka dan arsitektur sistem berbasis Quartz 4.0. Memuat dokumentasi Master MOC serta catatan riset komputasi kuantitatif AI Trading (XAUUSD Generations).
-                </p>
-
-                <div className="mt-6 space-y-2 border-t border-slate-800/80 pt-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-pink-400 shrink-0" />
-                    <span>Jejaring graf pengetahuan dua arah</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-pink-400 shrink-0" />
-                    <span>Dokumentasi transparan riset algoritmik</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-pink-400 shrink-0" />
-                    <span>Sinkronisasi otomatis basis data Obsidian</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center gap-2">
-                <a 
-                  href="https://vault.riuph.me" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-pink-950"
-                >
-                  <span>Buka Digital Garden</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  onClick={() => setSelectedProject(getHqById('vault-garden') || null)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-                  title="Lihat Blueprint Arsitektur"
-                >
-                  <Cpu className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* PRODUCT 6: CUSTOM ENTERPRISE */}
-            <div className="group bg-gradient-to-br from-[#0d1427] to-[#131d3d] border border-cyan-500/30 rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between hover:shadow-xl hover:shadow-cyan-950/30">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5">
-                    <Boxes className="w-3.5 h-3.5" />
-                    CUSTOM SOLUTIONS
-                  </span>
-                  <span className="text-xs font-mono text-cyan-400">RIUPH LABS</span>
-                </div>
-
-                <h3 className="text-xl font-bold text-white group-hover:text-cyan-400 transition-colors">
-                  Enterprise Engineering
-                </h3>
-                <p className="text-xs text-slate-300 font-medium mt-1">Sistem Kustom Berkinerja Tinggi</p>
-                
-                <p className="mt-4 text-xs text-slate-400 leading-relaxed">
-                  Membutuhkan arsitektur terdistribusi, integrasi perangkat keras IoT khusus, atau sistem manajemen multi-cabang skala besar untuk organisasi Anda?
-                </p>
-
-                <div className="mt-6 p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-1.5">
-                  <p className="font-semibold text-white">Konsultasi Arsitektur:</p>
-                  <p className="text-slate-400">Hubungi tim pengembang inti untuk diskusi blueprint arsitektur dan estimasi waktu eksekusi.</p>
-                </div>
-              </div>
-
-              <div className="mt-8 pt-4 border-t border-slate-800/80">
-                <a 
-                  href="https://github.com/renartacayle" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
-                >
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                  <span>Hubungi Pengembang (GitHub)</span>
-                </a>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 4. ARCHITECTURAL PILLARS */}
-      {/* ======================================================== */}
-      <section id="pillars" className="py-20 sm:py-28 bg-[#070b14] border-b border-slate-800/80 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="text-xs font-mono uppercase tracking-widest text-cyan-400 mb-2 font-semibold">STANDAR REKAYASA KAMI</div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Fondasi Teknologi Tanpa Kompromi</h2>
-            <p className="mt-4 text-sm text-slate-400">Mengapa sistem di dalam ekosistem RIUPH andal, hemat sumber daya, dan cepat diadopsi.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            
-            <div className="bg-[#0b101f] border border-slate-800/90 rounded-2xl p-6 relative overflow-hidden">
-              <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center mb-6">
-                <Zap className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2">Zero-Abonemen & Demokratisasi Akses</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Menghapus beban langganan bulanan yang mencekik pelaku usaha mikro. Dengan model bayar per transaksi riil (seperti Rp 25/nota di LaundryHub), UMKM dapat langsung bertumbuh tanpa risiko finansial awal.
-              </p>
-            </div>
-
-            <div className="bg-[#0b101f] border border-slate-800/90 rounded-2xl p-6 relative overflow-hidden">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mb-6">
-                <Cpu className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2">Konvergensi Hardware IoT & Software</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Aplikasi web tidak terisolasi di layar kaca. Ekosistem RIUPH menjembatani komputasi awan ke perangkat fisik nyata: relay mesin cuci komersial, sensor listrik kWh, dan printer struk thermal ESC/POS.
-              </p>
-            </div>
-
-            <div className="bg-[#0b101f] border border-slate-800/90 rounded-2xl p-6 relative overflow-hidden">
-              <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mb-6">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2">Privasi Berbasis Client-Side First</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Kepercayaan pengguna adalah prioritas mutlak. Tool publik seperti ATS Master HRD dirancang memproses berkas sensitif langsung di memori browser pengguna, tanpa menyimpan salinan dokumen apa pun di server.
-              </p>
-            </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 5. ANTIGRAVITY (AGY) SKILLS SUITE */}
-      {/* ======================================================== */}
-      <AgySkillsHub />
-
-      {/* ======================================================== */}
-      {/* 6. ABOUT THE ENTITY & LEADERSHIP */}
-      {/* ======================================================== */}
-      <section id="about" className="py-20 sm:py-28 bg-[#090e1c] border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="bg-gradient-to-r from-[#0d1427] via-[#0f172e] to-[#0d1427] border border-slate-800 rounded-3xl p-8 sm:p-12 relative overflow-hidden">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              
-              <div className="lg:col-span-8 space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs font-mono">
-                  IDENTITAS ENTITAS PENGEMBANG
-                </div>
-                
-                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Renarta Caylen
-                </h2>
-                
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  Founder & Principal Systems Architect di balik ekosistem <strong>RIUPH</strong>. Berfokus pada perancangan arsitektur perangkat lunak terdistribusi, automasi bisnis multi-cabang, integrasi perangkat keras IoT, dan sistem komputasi berkinerja tinggi.
-                </p>
-
-                <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono text-slate-400">
-                  <span className="flex items-center gap-1.5 text-emerald-400">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Google Play Registered Developer: RIUPH
-                  </span>
-                  <span className="flex items-center gap-1.5 text-cyan-400">
-                    <Building2 className="w-4 h-4" />
-                    Master Holding Architecture
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-4 flex flex-col gap-3">
-                <a 
-                  href="https://github.com/renartacayle" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="p-4 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-cyan-500/50 flex items-center justify-between text-xs transition-all group"
-                >
-                  <div className="flex items-center gap-3">
-                    <svg className="w-5 h-5 fill-current text-slate-300 group-hover:text-cyan-400" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+              {/* Right 5 Cols: Machined Double-Bezel Live Ecosystem Console */}
+              <div className="lg:col-span-5">
+                <SpotlightCard hoverLift={false} innerClassName="p-5 sm:p-6">
+                  {/* Console Header */}
+                  <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
                     <div>
-                      <div className="font-bold text-white">GitHub Profile</div>
-                      <div className="text-slate-400 font-mono">@renartacayle</div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#8E9CB0]">
+                        ECOSYSTEM TOPOLOGY
+                      </div>
+                      <div className="text-sm font-display font-semibold text-[#F4F6F9] mt-0.5">
+                        Portal Aktif &amp; Status Layanan
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[11px] text-emerald-300 tabular-nums">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      99.98%
+                    </span>
+                  </div>
+
+                  {/* Interactive Portal Rows */}
+                  <div className="divide-y divide-white/[0.06] my-2">
+                    {TOPOLOGY_ITEMS.map((item) => {
+                      const hq = getHqById(item.hqId);
+                      return (
+                        <div
+                          key={item.id}
+                          className="py-3 flex items-center justify-between gap-3 group"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProject(hq || null)}
+                            className="flex-1 text-left flex items-center gap-3 min-w-0 cursor-pointer rounded-lg py-1 -mx-1.5 px-1.5 hover:bg-white/[0.03] transition-colors"
+                            title={`Inspeksi arsitektur ${item.title}`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                item.status === 'dev'
+                                  ? 'bg-amber-400'
+                                  : 'bg-emerald-400'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-[#F4F6F9] group-hover:text-teal-300 transition-colors truncate">
+                                  {item.title}
+                                </span>
+                                {item.badge && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-amber-500/15 text-amber-300 border border-amber-400/30 shrink-0">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] font-mono text-[#7F8B9E] truncate">
+                                {item.domain} · {item.category}
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProject(hq || null)}
+                              className="px-2.5 py-1 rounded-lg bg-[#121720] hover:bg-[#171E2A] border border-white/[0.08] hover:border-teal-400/35 text-[11px] font-mono text-[#B8C1CE] hover:text-teal-300 transition-colors cursor-pointer"
+                            >
+                              Spec
+                            </button>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Buka ${item.title}`}
+                              className="p-1.5 rounded-lg bg-[#121720] hover:bg-teal-400 border border-white/[0.08] hover:border-teal-400 text-[#9FB0C4] hover:text-[#06070A] transition-colors cursor-pointer"
+                            >
+                              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Console Footer */}
+                  <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#7F8B9E]">
+                    <span>Lead: Renarta Caylen</span>
+                    <button
+                      type="button"
+                      onClick={() => setTerminalOpen(true)}
+                      className="text-teal-400 hover:text-teal-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <span>riuph --status</span>
+                      <ChevronRight className="w-3 h-3" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ======================================================== */}
+        {/* 3. ASYMMETRICAL BENTO PRODUCT ECOSYSTEM */}
+        {/* ======================================================== */}
+        <section
+          id="ecosystem"
+          className="py-24 sm:py-32 bg-[#080A0F] border-b border-white/[0.07] relative"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <Reveal className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-teal-400 mb-3 font-medium">
+                  PORTOFOLIO SOLUSI RIUPH
+                </div>
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold text-[#F4F6F9] tracking-[-0.03em] leading-[1.12] [text-wrap:balance]">
+                  Ekosistem Produk &amp; Layanan Terpadu
+                </h2>
+              </div>
+              <p className="text-sm text-[#9FB0C4] max-w-md leading-relaxed">
+                Dibangun khusus untuk memecahkan hambatan operasional nyata di sektor hunian kos,
+                ritel laundry, seleksi kerja ATS, hingga verifikasi naskah akademik.
+              </p>
+            </Reveal>
+
+            {/* 12-Column Asymmetrical Bento Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              {/* PRODUCT 1: KOSTKU (Featured 7 cols) */}
+              <Reveal className="md:col-span-7 flex">
+                <SpotlightCard className="w-full" innerClassName="p-6 sm:p-8">
+                  {/* Decorative Blueprint Vector Accent (1:50 schematic nod) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-6 -right-6 w-52 h-52 opacity-[0.07] text-teal-300"
+                  >
+                    <svg viewBox="0 0 160 160" fill="none" stroke="currentColor" strokeWidth="1">
+                      <rect x="16" y="16" width="128" height="128" rx="4" />
+                      <line x1="16" y1="68" x2="96" y2="68" />
+                      <line x1="96" y1="16" x2="96" y2="144" />
+                      <rect x="28" y="28" width="44" height="24" rx="2" />
+                      <rect x="108" y="28" width="24" height="56" rx="2" />
+                      <circle cx="58" cy="106" r="18" strokeDasharray="3 3" />
+                    </svg>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 mb-5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-white/[0.04] text-[#D0DAE6] border border-white/[0.08]">
+                      <Home className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      PROPTECH &amp; PROPERTY
+                    </span>
+                    <span className="text-xs font-mono text-[#7F8B9E]">kostku.riuph.me</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-display text-2xl font-bold text-[#F4F6F9] tracking-tight">
+                      KostKu Enterprise
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      Live Production
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#D0DAE6] font-medium mt-1">
+                    Platform Manajemen Hunian &amp; Kos Pintar (0% Komisi Pemilik)
+                  </p>
+
+                  <p className="mt-4 text-sm text-[#9FB0C4] leading-relaxed max-w-[58ch]">
+                    Pusat kendali hunian modern dengan denah arsitektur interaktif Pure SVG skala
+                    1:50 (&lt; 15 KB), visualisasi cutaway 3D Three.js, kalkulasi pembagian kWh
+                    utilitas listrik presisi, dan pengiriman invoice via WhatsApp.
+                  </p>
+
+                  <div className="mt-6 pt-5 border-t border-white/[0.07] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#C8D2DF]">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="w-4 h-4 text-teal-400 shrink-0 mt-0.5"
+                        strokeWidth={1.75}
+                      />
+                      <span>Denah kamar SVG 1:50 interaktif</span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="w-4 h-4 text-teal-400 shrink-0 mt-0.5"
+                        strokeWidth={1.75}
+                      />
+                      <span>Automated WhatsApp invoice</span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="w-4 h-4 text-teal-400 shrink-0 mt-0.5"
+                        strokeWidth={1.75}
+                      />
+                      <span>Tembalang, Pleburan, Sekaran</span>
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400" />
-                </a>
 
-                <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-xs font-mono text-slate-400">
-                  <span className="text-slate-500 block mb-1">PUSAT OPERASI:</span>
-                  <span className="text-slate-200">Semarang & Yogyakarta, Indonesia</span>
-                </div>
-              </div>
+                  {/* Bottom-Aligned CTA Row */}
+                  <div className="mt-auto pt-7 flex flex-wrap items-center gap-2.5">
+                    <a
+                      href="https://kostku.riuph.me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 pl-5 pr-2 py-2 rounded-full bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs transition-all duration-300 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Buka Portal KostKu</span>
+                      <span className="w-6 h-6 rounded-full bg-[#06070A]/12 flex items-center justify-center transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        <ExternalLink className="w-3 h-3" strokeWidth={2} />
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(getHqById('kostku') || null)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-[#F4F6F9] text-xs font-mono transition-colors cursor-pointer active:scale-[0.98]"
+                      title="Lihat Blueprint Arsitektur"
+                    >
+                      <Cpu className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      <span>Arsitektur</span>
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
 
+              {/* PRODUCT 2: LAUNDRYHUB (5 cols, preserving Dev Status) */}
+              <Reveal delayMs={60} className="md:col-span-5 flex">
+                <SpotlightCard className="w-full" innerClassName="p-6 sm:p-7">
+                  <div className="flex items-center justify-between gap-3 mb-5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-white/[0.04] text-[#D0DAE6] border border-white/[0.08]">
+                      <Shirt className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      RETAIL POS &amp; IOT
+                    </span>
+                    <span className="text-xs font-mono text-[#7F8B9E]">laundryhub.riuph.me</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 className="font-display text-xl font-bold text-[#F4F6F9] tracking-tight">
+                      LAUNDRYHUB POS
+                    </h3>
+                    <span
+                      data-fox-notif="true"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                      Masih Dalam Pengembangan
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#D0DAE6] font-medium mt-1">
+                    Aplikasi Kasir Laundry #1 Tanpa Abonemen
+                  </p>
+
+                  {/* Preserved Development Status Notice */}
+                  <div className="mt-4 p-3 rounded-xl bg-amber-500/[0.07] border border-amber-400/25 flex items-start gap-2.5 text-xs text-amber-200/90 leading-relaxed">
+                    <AlertTriangle
+                      className="w-4 h-4 text-amber-400 shrink-0 mt-0.5"
+                      strokeWidth={1.75}
+                    />
+                    <div>
+                      <span className="font-semibold text-amber-300">Status Pengembangan:</span>{' '}
+                      Modul POS &amp; integrasi mesin IoT LaundryHub saat ini masih dalam tahap
+                      pengerjaan &amp; pengujian aktif.
+                    </div>
+                  </div>
+
+                  <p className="mt-3.5 text-xs sm:text-sm text-[#9FB0C4] leading-relaxed">
+                    Operasional ritel laundry modern hanya{' '}
+                    <span className="font-mono text-[#F4F6F9] tabular-nums">Rp 25/nota</span>{' '}
+                    tanpa biaya bulanan. Terhubung ke printer thermal Bluetooth ESC/POS dan relay
+                    IoT mesin cuci.
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2 text-xs text-[#C8D2DF]">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Rp 25/nota (Bebas biaya bulanan)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Cetak thermal ESC/POS Bluetooth &amp; Controller IoT</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto pt-6 flex items-center gap-2">
+                    <a
+                      href="https://laundryhub.riuph.me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-amber-400/35 hover:border-amber-300/60 text-amber-200 font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Buka LaundryHub (Dalam Pengembangan)</span>
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(getHqById('laundryhub') || null)}
+                      className="p-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-teal-300 transition-colors cursor-pointer"
+                      title="Lihat Blueprint Arsitektur"
+                      aria-label="Lihat Blueprint Arsitektur LaundryHub"
+                    >
+                      <Cpu className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
+
+              {/* PRODUCT 3: ATS MASTER HRD (4 cols) */}
+              <Reveal delayMs={100} className="md:col-span-4 flex">
+                <SpotlightCard className="w-full" innerClassName="p-6">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-white/[0.04] text-[#D0DAE6] border border-white/[0.08]">
+                      <FileSearch className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      HRTECH
+                    </span>
+                    <span className="text-xs font-mono text-[#7F8B9E]">ats.riuph.me</span>
+                  </div>
+
+                  <h3 className="font-display text-xl font-bold text-[#F4F6F9] tracking-tight">
+                    ATS Master HRD
+                  </h3>
+                  <p className="text-xs text-[#D0DAE6] font-medium mt-1">
+                    Simulator Skor CV ATS Berstandar Global
+                  </p>
+
+                  <p className="mt-3.5 text-xs sm:text-sm text-[#9FB0C4] leading-relaxed">
+                    Simulasi kelolosan screening resume terhadap parser ATS modern (Workday,
+                    Greenhouse, Taleo, Glints) dengan privasi 100% lokal di browser tanpa database.
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2 text-xs text-[#C8D2DF]">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Zero Storage Guarantee (100% lokal)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Audit kata kunci &amp; Google XYZ seketika</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto pt-6 flex items-center gap-2">
+                    <a
+                      href="https://ats.riuph.me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#121720] hover:bg-teal-400 border border-white/[0.12] hover:border-teal-400 text-[#F4F6F9] hover:text-[#06070A] font-semibold text-xs transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Uji Skor CV Gratis</span>
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(getHqById('hrd-ats') || null)}
+                      className="p-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-teal-300 transition-colors cursor-pointer"
+                      title="Lihat Blueprint Arsitektur"
+                      aria-label="Lihat Blueprint Arsitektur ATS Master HRD"
+                    >
+                      <Cpu className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
+
+              {/* PRODUCT 4: RIUPH CHECKER (4 cols) */}
+              <Reveal delayMs={150} className="md:col-span-4 flex">
+                <SpotlightCard className="w-full" innerClassName="p-6">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-white/[0.04] text-[#D0DAE6] border border-white/[0.08]">
+                      <FileCheck2 className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      EDTECH &amp; INTEGRITY
+                    </span>
+                    <span className="text-xs font-mono text-[#7F8B9E]">checker.riuph.me</span>
+                  </div>
+
+                  <h3 className="font-display text-xl font-bold text-[#F4F6F9] tracking-tight">
+                    RIUPH Checker
+                  </h3>
+                  <p className="text-xs text-[#D0DAE6] font-medium mt-1">
+                    Universal Academic &amp; AI Integrity Engine
+                  </p>
+
+                  <p className="mt-3.5 text-xs sm:text-sm text-[#9FB0C4] leading-relaxed">
+                    Engine verifikasi orisinalitas naskah skripsi dan karya ilmiah dengan replikasi
+                    ambang batas Turnitin/DinusLib serta deteksi teks generatif untuk pra-sidang.
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2 text-xs text-[#C8D2DF]">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Kalibrasi standar kampus Indonesia</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Engine parafrase ilmiah Metode 4S</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto pt-6 flex items-center gap-2">
+                    <a
+                      href="https://checker.riuph.me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#121720] hover:bg-teal-400 border border-white/[0.12] hover:border-teal-400 text-[#F4F6F9] hover:text-[#06070A] font-semibold text-xs transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Buka RIUPH Checker</span>
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(getHqById('dinuslib-ai') || null)}
+                      className="p-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-teal-300 transition-colors cursor-pointer"
+                      title="Lihat Blueprint Arsitektur"
+                      aria-label="Lihat Blueprint Arsitektur RIUPH Checker"
+                    >
+                      <Cpu className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
+
+              {/* PRODUCT 5: ANTIGRAVITY VAULT & QUANT (4 cols) */}
+              <Reveal delayMs={200} className="md:col-span-4 flex">
+                <SpotlightCard className="w-full" innerClassName="p-6">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-white/[0.04] text-[#D0DAE6] border border-white/[0.08]">
+                      <BookOpen className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      RESEARCH &amp; QUANT
+                    </span>
+                    <span className="text-xs font-mono text-[#7F8B9E]">vault.riuph.me</span>
+                  </div>
+
+                  <h3 className="font-display text-xl font-bold text-[#F4F6F9] tracking-tight">
+                    Antigravity Vault &amp; Quant
+                  </h3>
+                  <p className="text-xs text-[#D0DAE6] font-medium mt-1">
+                    Obsidian Digital Garden &amp; Riset FinTech
+                  </p>
+
+                  <p className="mt-3.5 text-xs sm:text-sm text-[#9FB0C4] leading-relaxed">
+                    Repositori pengetahuan berbasis Quartz 4.0 memuat Master MOC serta dokumentasi
+                    empiris riset Deep RL XAUUSD (Gen-16 s/d Gen-34, FracDiff, &amp; MT5 Bridge).
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2 text-xs text-[#C8D2DF]">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Graf pengetahuan dua arah (680+ catatan)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" strokeWidth={1.75} />
+                      <span>Sinkronisasi langsung dari Obsidian Vault</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-auto pt-6 flex items-center gap-2">
+                    <a
+                      href="https://vault.riuph.me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[#121720] hover:bg-teal-400 border border-white/[0.12] hover:border-teal-400 text-[#F4F6F9] hover:text-[#06070A] font-semibold text-xs transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>Buka Digital Garden</span>
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(getHqById('vault-garden') || null)}
+                      className="p-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.1] hover:border-teal-400/40 text-[#D0DAE6] hover:text-teal-300 transition-colors cursor-pointer"
+                      title="Lihat Blueprint Arsitektur"
+                      aria-label="Lihat Blueprint Arsitektur Antigravity Vault"
+                    >
+                      <Cpu className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
+
+              {/* PRODUCT 6: ENTERPRISE ENGINEERING BANNER (12 cols) */}
+              <Reveal delayMs={120} className="md:col-span-12">
+                <SpotlightCard hoverLift={false} innerClassName="p-6 sm:p-8">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div className="space-y-2.5 max-w-2xl">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-teal-400/10 text-teal-300 border border-teal-400/25">
+                          <Boxes className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          RIUPH LABS · CUSTOM SOLUTIONS
+                        </span>
+                        <span className="text-xs font-mono text-[#7F8B9E]">
+                          Distributed &amp; IoT Engineering
+                        </span>
+                      </div>
+                      <h3 className="font-display text-xl sm:text-2xl font-bold text-[#F4F6F9] tracking-tight">
+                        Enterprise Engineering &amp; Konsultasi Arsitektur Kustom
+                      </h3>
+                      <p className="text-sm text-[#9FB0C4] leading-relaxed">
+                        Butuh arsitektur multi-cabang terdistribusi, integrasi perangkat keras IoT
+                        khusus, atau audit sistem berkinerja tinggi? Diskusikan blueprint dan
+                        estimasi eksekusi langsung dengan tim inti.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <a
+                        href="https://github.com/renartacayle"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group inline-flex items-center gap-2.5 pl-5 pr-2 py-2 rounded-full bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs transition-all duration-300 cursor-pointer active:scale-[0.98]"
+                      >
+                        <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                        </svg>
+                        <span>GitHub @renartacayle</span>
+                        <span className="w-6 h-6 rounded-full bg-[#06070A]/12 flex items-center justify-center transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
+                        </span>
+                      </a>
+                      <a
+                        href="/contact"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121720] hover:bg-[#171E2A] border border-white/[0.11] hover:border-teal-400/40 text-[#E6ECF5] text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <span>Hubungi Tim</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      </a>
+                    </div>
+                  </div>
+                </SpotlightCard>
+              </Reveal>
             </div>
           </div>
+        </section>
 
-        </div>
-      </section>
+        {/* ======================================================== */}
+        {/* 4. EDITORIAL ASYMMETRIC ARCHITECTURAL PILLARS */}
+        {/* ======================================================== */}
+        <section
+          id="pillars"
+          className="py-24 sm:py-32 bg-[#06070A] border-b border-white/[0.07] relative"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              {/* Left 4 Cols (Sticky on Desktop) */}
+              <Reveal className="lg:col-span-4 lg:sticky lg:top-28 space-y-4">
+                <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-teal-400 font-medium">
+                  STANDAR REKAYASA KAMI
+                </div>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F9] tracking-[-0.03em] leading-[1.12] [text-wrap:balance]">
+                  Fondasi Teknologi Tanpa Kompromi
+                </h2>
+                <p className="text-sm text-[#9FB0C4] leading-relaxed">
+                  Setiap produk di bawah naungan RIUPH dirancang dengan efisiensi biaya,
+                  integrasi perangkat keras nyata, dan privasi client-side sebagai arsitektur
+                  bawaan—bukan tempelan belakangan.
+                </p>
+              </Reveal>
+
+              {/* Right 8 Cols: Structured Architectural Ledger */}
+              <Reveal delayMs={80} className="lg:col-span-8">
+                <SpotlightCard hoverLift={false} innerClassName="divide-y divide-white/[0.07]">
+                  {ARCHITECTURAL_PILLARS.map((pillar) => {
+                    const Icon = pillar.icon;
+                    return (
+                      <div
+                        key={pillar.index}
+                        className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-start gap-5 hover:bg-white/[0.015] transition-colors"
+                      >
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <span className="font-mono text-xs font-semibold text-teal-400 tabular-nums">
+                            {pillar.index}
+                          </span>
+                          <div className="w-11 h-11 rounded-2xl bg-[#121720] border border-white/[0.09] text-teal-400 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
+                            <Icon className="w-5 h-5" strokeWidth={1.65} />
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#7F8B9E]">
+                              {pillar.tag}
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[11px] text-teal-300 tabular-nums">
+                              {pillar.metric}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-lg sm:text-xl font-bold text-[#F4F6F9] tracking-tight">
+                            {pillar.title}
+                          </h3>
+                          <p className="text-sm text-[#9FB0C4] leading-relaxed max-w-[60ch]">
+                            {pillar.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </SpotlightCard>
+              </Reveal>
+            </div>
+          </div>
+        </section>
+
+        {/* ======================================================== */}
+        {/* 5. ANTIGRAVITY (AGY) SKILLS SUITE */}
+        {/* ======================================================== */}
+        <AgySkillsHub />
+
+        {/* ======================================================== */}
+        {/* 6. ENTITY & LEADERSHIP DOSSIER */}
+        {/* ======================================================== */}
+        <section
+          id="about"
+          className="py-24 sm:py-32 bg-[#080A0F] border-b border-white/[0.07]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <Reveal>
+              <SpotlightCard hoverLift={false} innerClassName="p-7 sm:p-10 lg:p-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                  <div className="lg:col-span-8 space-y-4">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white/[0.04] text-teal-300 border border-white/[0.09] text-[11px] font-mono uppercase tracking-[0.16em]">
+                      IDENTITAS ENTITAS PENGEMBANG
+                    </div>
+
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#F4F6F9] tracking-[-0.025em]">
+                      Renarta Caylen
+                    </h2>
+
+                    <p className="text-sm sm:text-base text-[#B8C1CE] leading-relaxed max-w-[60ch]">
+                      Founder &amp; Principal Systems Architect di balik ekosistem{' '}
+                      <strong className="text-[#F4F6F9]">RIUPH</strong>. Berfokus pada perancangan
+                      arsitektur perangkat lunak terdistribusi, automasi bisnis multi-cabang,
+                      integrasi perangkat keras IoT, dan sistem komputasi berkinerja tinggi.
+                    </p>
+
+                    <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono">
+                      <span
+                        data-fox-notif="true"
+                        className="inline-flex items-center gap-1.5 text-emerald-300"
+                      >
+                        <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                        <span>Google Play Registered Developer: RIUPH</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[#9FB0C4]">
+                        <Building2 className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+                        <span>Master Holding Architecture</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-4 flex flex-col gap-3">
+                    <a
+                      href="https://github.com/renartacayle"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-4 rounded-2xl bg-[#121720] border border-white/[0.09] hover:border-teal-400/40 flex items-center justify-between text-xs transition-colors group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <svg
+                          className="w-5 h-5 fill-current text-[#D0DAE6] group-hover:text-teal-300 transition-colors"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                        </svg>
+                        <div>
+                          <div className="font-semibold text-[#F4F6F9]">GitHub Profile</div>
+                          <div className="text-[#8E9CB0] font-mono">@renartacayle</div>
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-[#7F8B9E] group-hover:text-teal-300 transition-colors"
+                        strokeWidth={1.75}
+                      />
+                    </a>
+
+                    <div className="p-4 rounded-2xl bg-[#121720]/70 border border-white/[0.07] text-xs font-mono flex items-center justify-between gap-3">
+                      <div>
+                        <span className="text-[#7F8B9E] block text-[10px] uppercase tracking-wider mb-0.5">
+                          PUSAT OPERASI
+                        </span>
+                        <span className="text-[#E6ECF5]">Semarang &amp; Yogyakarta, ID</span>
+                      </div>
+                      <a
+                        href="/contact"
+                        className="px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-teal-300 text-[11px] transition-colors cursor-pointer shrink-0"
+                      >
+                        Kontak
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </SpotlightCard>
+            </Reveal>
+          </div>
+        </section>
+      </main>
 
       {/* ======================================================== */}
-      {/* 6. ENTERPRISE FOOTER */}
+      {/* 7. ENTERPRISE LEGAL & COMPLIANCE FOOTER */}
       {/* ======================================================== */}
-      <footer className="bg-[#05080f] border-t border-slate-800/80 pt-16 pb-12 text-xs text-slate-400">
+      <footer className="bg-[#050608] border-t border-white/[0.08] pt-16 pb-12 text-xs text-[#8E9CB0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-slate-800/60">
-            
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/[0.07]">
             {/* Col 1: Brand & Holding Mission */}
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-sm shadow-cyan-950">
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                    <polyline points="2 17 12 22 22 17"></polyline>
-                    <polyline points="2 12 12 17 22 12"></polyline>
+                <div className="w-8 h-8 rounded-lg bg-[#121720] border border-white/[0.1] flex items-center justify-center text-teal-400">
+                  <svg
+                    className="w-4 h-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                    <polyline points="2 17 12 22 22 17" />
+                    <polyline points="2 12 12 17 22 12" />
                   </svg>
                 </div>
-                <div>
-                  <span className="font-extrabold text-white text-base tracking-wider font-mono">RIUPH</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 ml-2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold uppercase">
+                <div className="flex items-center gap-2">
+                  <span className="font-display font-bold text-[#F4F6F9] text-base tracking-tight">
+                    RIUPH
+                  </span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] text-teal-300 border border-white/[0.08] font-medium uppercase tracking-wider">
                     MASTER HOLDING
                   </span>
                 </div>
               </div>
-              
-              <p className="text-slate-400 leading-relaxed text-xs">
-                Master Holding &amp; Central Technology Command. Mengembangkan infrastruktur web multi-tenant terpadu, sistem automasi POS cloud, otomasi properti hunian, telemetri IoT, dan sistem evaluasi teks akademik.
+
+              <p className="text-[#8E9CB0] leading-relaxed text-xs max-w-[40ch]">
+                Master Holding &amp; Central Technology Command. Mengembangkan infrastruktur web
+                multi-tenant terpadu, sistem POS cloud, otomasi properti hunian, telemetri IoT, dan
+                evaluasi teks akademik.
               </p>
 
-              <div className="pt-1 text-[11px] font-mono text-slate-500 space-y-1">
-                <div>Lead Architect: <span className="text-slate-300 font-semibold">Renarta Caylen</span></div>
-                <div>Pusat Operasional: <span className="text-slate-300">Semarang &amp; Yogyakarta, Indonesia</span></div>
+              <div className="pt-1 text-[11px] font-mono text-[#7F8B9E] space-y-1">
+                <div>
+                  Lead Architect:{' '}
+                  <span className="text-[#D0DAE6] font-semibold">Renarta Caylen</span>
+                </div>
+                <div>
+                  Pusat Operasional:{' '}
+                  <span className="text-[#D0DAE6]">Semarang &amp; Yogyakarta, Indonesia</span>
+                </div>
               </div>
             </div>
 
             {/* Col 2: Ekosistem Produk */}
             <div className="lg:col-span-3 space-y-3">
-              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+              <div className="text-xs font-mono font-semibold text-[#F4F6F9] uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
                 Ekosistem Produk
               </div>
-              <ul className="space-y-2 text-slate-400 font-mono text-[11px]">
+              <ul className="space-y-2.5 text-[#9FB0C4] font-mono text-[11px]">
                 <li>
-                  <a href="https://kostku.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                  <a
+                    href="https://kostku.riuph.me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center justify-between group cursor-pointer"
+                  >
                     <span>KostKu Spatial Living</span>
-                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                    <ExternalLink
+                      className="w-3 h-3 text-[#657285] group-hover:text-teal-300"
+                      strokeWidth={1.75}
+                    />
                   </a>
                 </li>
                 <li>
-                  <a href="https://laundryhub.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                  <a
+                    href="https://laundryhub.riuph.me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center justify-between group cursor-pointer"
+                  >
                     <span className="flex items-center gap-1.5">
                       <span>LaundryHub Cloud POS</span>
-                      <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Dev</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                        Dev
+                      </span>
                     </span>
-                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                    <ExternalLink
+                      className="w-3 h-3 text-[#657285] group-hover:text-teal-300"
+                      strokeWidth={1.75}
+                    />
                   </a>
                 </li>
                 <li>
-                  <a href="https://ats.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                  <a
+                    href="https://ats.riuph.me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center justify-between group cursor-pointer"
+                  >
                     <span>ATS Master Gateway</span>
-                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                    <ExternalLink
+                      className="w-3 h-3 text-[#657285] group-hover:text-teal-300"
+                      strokeWidth={1.75}
+                    />
                   </a>
                 </li>
                 <li>
-                  <a href="https://checker.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                  <a
+                    href="https://checker.riuph.me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center justify-between group cursor-pointer"
+                  >
                     <span>RIUPH Checker Suite</span>
-                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                    <ExternalLink
+                      className="w-3 h-3 text-[#657285] group-hover:text-teal-300"
+                      strokeWidth={1.75}
+                    />
                   </a>
                 </li>
                 <li>
-                  <a href="https://vault.riuph.me" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center justify-between group">
+                  <a
+                    href="https://vault.riuph.me"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center justify-between group cursor-pointer"
+                  >
                     <span>Obsidian Vault Knowledge</span>
-                    <ExternalLink className="w-3 h-3 text-slate-600 group-hover:text-cyan-400" />
+                    <ExternalLink
+                      className="w-3 h-3 text-[#657285] group-hover:text-teal-300"
+                      strokeWidth={1.75}
+                    />
                   </a>
                 </li>
               </ul>
@@ -713,114 +1283,136 @@ export const App: React.FC = () => {
 
             {/* Col 3: Kepatuhan & Legalitas (AdSense Mandatory) */}
             <div className="lg:col-span-3 space-y-3">
-              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <div className="text-xs font-mono font-semibold text-[#F4F6F9] uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 Kepatuhan &amp; Legal
               </div>
-              <ul className="space-y-2 text-slate-400 font-sans text-xs">
+              <ul className="space-y-2.5 text-[#9FB0C4] font-sans text-xs">
                 <li>
-                  <a href="/privacy" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <a
+                    href="/privacy"
+                    className="hover:text-teal-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
                     <span>Kebijakan Privasi (Privacy Policy)</span>
                   </a>
                 </li>
                 <li>
-                  <a href="/terms" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-                    <FileCheck2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <a
+                    href="/terms"
+                    className="hover:text-teal-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FileCheck2 className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
                     <span>Syarat &amp; Ketentuan (Terms of Service)</span>
                   </a>
                 </li>
                 <li>
-                  <a href="/contact" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-purple-400" />
+                  <a
+                    href="/contact"
+                    className="hover:text-teal-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
                     <span>Hubungi Kami (Contact Official)</span>
                   </a>
                 </li>
-                <li className="pt-1 text-[11px] font-mono text-slate-500">
-                  <a href="/ads.txt" target="_blank" className="hover:text-slate-300 transition-colors">
+                <li className="pt-1 text-[11px] font-mono text-[#7F8B9E]">
+                  <a
+                    href="/ads.txt"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#D0DAE6] transition-colors cursor-pointer"
+                  >
                     &bull; Verifikasi ads.txt (Authorized Digital Sellers)
                   </a>
                 </li>
-                <li className="text-[11px] font-mono text-slate-500">
-                  <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="hover:text-slate-300 transition-colors">
+                <li className="text-[11px] font-mono text-[#7F8B9E]">
+                  <a
+                    href="https://policies.google.com/technologies/ads"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#D0DAE6] transition-colors cursor-pointer"
+                  >
                     &bull; Kemitraan Google AdSense &amp; Cookie
                   </a>
                 </li>
               </ul>
             </div>
 
-            {/* Col 4: Navigasi Teknis & Akses */}
+            {/* Col 4: Kanal Developer */}
             <div className="lg:col-span-2 space-y-3">
-              <div className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+              <div className="text-xs font-mono font-semibold text-[#F4F6F9] uppercase tracking-wider flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9FB0C4]" />
                 Kanal Developer
               </div>
-              <ul className="space-y-2 text-slate-400 font-mono text-[11px]">
+              <ul className="space-y-2.5 text-[#9FB0C4] font-mono text-[11px]">
                 <li>
-                  <a href="#about" className="hover:text-cyan-400 transition-colors">
+                  <a href="#about" className="hover:text-teal-300 transition-colors cursor-pointer">
                     Tentang Entitas
                   </a>
                 </li>
                 <li>
-                  <a href="#skills" className="hover:text-cyan-400 transition-colors">
+                  <a href="#skills" className="hover:text-teal-300 transition-colors cursor-pointer">
                     Katalog Skill AGY
                   </a>
                 </li>
                 <li>
-                  <a href="https://github.com/renartacayle" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 transition-colors flex items-center gap-1">
+                  <a
+                    href="https://github.com/renartacayle"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-teal-300 transition-colors flex items-center gap-1 cursor-pointer"
+                  >
                     <span>GitHub Profile</span>
-                    <ExternalLink className="w-3 h-3 text-slate-600" />
+                    <ExternalLink className="w-3 h-3 text-[#657285]" strokeWidth={1.75} />
                   </a>
                 </li>
                 <li className="pt-1">
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => setTerminalOpen(true)}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-900 border border-slate-700/80 hover:border-cyan-500/40 text-cyan-400 text-xs transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#121720] border border-white/[0.1] hover:border-teal-400/40 text-teal-300 text-xs transition-colors cursor-pointer"
                   >
-                    <Terminal className="w-3 h-3" />
+                    <Terminal className="w-3 h-3" strokeWidth={1.75} />
                     <span>Buka CLI</span>
                   </button>
                 </li>
               </ul>
             </div>
-
           </div>
 
           {/* Bottom Bar */}
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500 font-mono">
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-[#7F8B9E] font-mono">
             <div>
-              &copy; 2026 <strong className="text-slate-300">RIUPH Holding</strong>. All rights reserved.
+              &copy; 2026 <strong className="text-[#D0DAE6]">RIUPH Holding</strong>. All rights
+              reserved.
             </div>
             <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-              <a href="/privacy" className="hover:text-cyan-400 transition-colors">Privasi</a>
-              <span className="text-slate-800">&bull;</span>
-              <a href="/terms" className="hover:text-cyan-400 transition-colors">Ketentuan</a>
-              <span className="text-slate-800">&bull;</span>
-              <a href="/contact" className="hover:text-cyan-400 transition-colors">Kontak</a>
-              <span className="text-slate-800">&bull;</span>
-              <span className="text-emerald-500/80 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <a href="/privacy" className="hover:text-teal-300 transition-colors cursor-pointer">
+                Privasi
+              </a>
+              <span className="text-white/15">&bull;</span>
+              <a href="/terms" className="hover:text-teal-300 transition-colors cursor-pointer">
+                Ketentuan
+              </a>
+              <span className="text-white/15">&bull;</span>
+              <a href="/contact" className="hover:text-teal-300 transition-colors cursor-pointer">
+                Kontak
+              </a>
+              <span className="text-white/15">&bull;</span>
+              <span className="text-emerald-400/90 flex items-center gap-1.5 tabular-nums">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Sistem Online 99.98%
               </span>
             </div>
           </div>
-
         </div>
       </footer>
 
       {/* ======================================================== */}
-      {/* 7. MODALS: PROJECT DETAIL & TERMINAL */}
+      {/* 8. MODALS: PROJECT DETAIL & INTERACTIVE CLI */}
       {/* ======================================================== */}
-      <ProjectDetailView
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-      />
-
-      <InteractiveTerminal
-        isOpen={terminalOpen}
-        onClose={() => setTerminalOpen(false)}
-      />
-
+      <ProjectDetailView project={selectedProject} onClose={() => setSelectedProject(null)} />
+      <InteractiveTerminal isOpen={terminalOpen} onClose={() => setTerminalOpen(false)} />
     </div>
   );
 };

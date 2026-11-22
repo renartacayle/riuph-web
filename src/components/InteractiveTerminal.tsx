@@ -12,7 +12,7 @@ interface CommandHistoryItem {
   output: string | React.ReactNode;
 }
 
-const QUICK_COMMANDS = ['status', 'hqs', 'branches', 'whoami', 'vault', 'deploy', 'clear'];
+const QUICK_COMMANDS = ['status', 'hqs', 'branches', 'portfolio', 'whoami', 'vault', 'deploy', 'clear'];
 
 export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen, onClose }) => {
   const [inputVal, setInputVal] = useState<string>('');
@@ -64,6 +64,9 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
             <div>
               <strong className="text-teal-300">branches</strong> - Tampilkan seluruh cabang fisik
               &amp; virtual desk
+            </div>
+            <div>
+              <strong className="text-cyan-300">portfolio</strong> - Buka terminal portofolio CRT Renarta di terminal.riuph.me
             </div>
             <div>
               <strong className="text-teal-300">whoami</strong> - Tampilkan profil eksekutif &amp;
@@ -132,6 +135,29 @@ export const InteractiveTerminal: React.FC<InteractiveTerminalProps> = ({ isOpen
                 <span className="text-emerald-300 font-mono">[{b.status}]</span>
               </div>
             ))}
+          </div>
+        );
+        break;
+
+      case 'portfolio':
+      case 'terminal':
+        res = (
+          <div className="space-y-1 text-xs">
+            <div className="text-cyan-300 font-bold">Portofolio Web Terminal Retro CRT Renarta:</div>
+            <div>
+              URL:{' '}
+              <a
+                href="https://terminal.riuph.me"
+                target="_blank"
+                rel="noreferrer"
+                className="underline text-fuchsia-400 font-mono font-bold"
+              >
+                https://terminal.riuph.me
+              </a>
+            </div>
+            <div className="text-slate-400">
+              Dilengkapi Web Audio API mechanical synthesizer, scanline shaders, dan 5 repositori aktif.
+            </div>
           </div>
         );
         break;

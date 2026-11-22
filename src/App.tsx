@@ -25,6 +25,7 @@ import { ProjectDetailView } from './components/ProjectDetailView';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { AgySkillsHub } from './components/AgySkillsHub';
 import { Reveal, SpotlightCard } from './components/Reveal';
+import { playCyberClick, playGlitchZap } from './utils/cyberAudio';
 
 interface EcosystemTopologyItem {
   id: string;
@@ -129,6 +130,35 @@ export const App: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>('ecosystem');
 
+  // Cyberpunk & CRT Glitch State Controls (Persisted in localStorage)
+  const [crtEnabled, setCrtEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('riuph_crt');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [glitchEnabled, setGlitchEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('riuph_glitch');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [audioEnabled, setAudioEnabled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('riuph_audio');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('riuph_crt', String(crtEnabled));
+  }, [crtEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('riuph_glitch', String(glitchEnabled));
+  }, [glitchEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('riuph_audio', String(audioEnabled));
+  }, [audioEnabled]);
+
   const getHqById = (id: string) => HEADQUARTERS_DATA.find((h) => h.id === id);
 
   // Global Cmd/Ctrl + K shortcut to toggle CLI terminal
@@ -174,9 +204,87 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#06070A] text-[#E6ECF5] flex flex-col font-sans selection:bg-teal-400 selection:text-[#06070A] bg-architectural-grid relative">
+    <div className={`min-h-[100dvh] bg-[#050811] text-[#E6ECF5] flex flex-col font-sans selection:bg-cyan-400 selection:text-[#050811] ${crtEnabled ? 'cyber-grid-floor' : 'bg-architectural-grid'} relative`}>
       {/* Subtle fixed noise grain overlay */}
       <div className="noise-overlay" aria-hidden="true" />
+
+      {/* CRT Scanlines, Vignette, & Phosphor Beam FX */}
+      {crtEnabled && (
+        <>
+          <div className="crt-scanlines" aria-hidden="true" />
+          <div className="crt-vignette" aria-hidden="true" />
+          <div className="crt-beam" aria-hidden="true" />
+        </>
+      )}
+
+      {/* Top Cyberpunk Telemetry HUD Bar */}
+      <aside aria-label="Cyberpunk HUD Telemetry" className="relative z-50 bg-[#070b14]/95 border-b border-cyan-500/25 px-4 py-1.5 text-[11px] font-mono text-cyan-400/90 shadow-[0_2px_20px_rgba(0,240,255,0.12)]">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
+            </span>
+            <span className="font-bold tracking-wider text-cyan-300">
+              [NODE: RIUPH-CYBER-01]
+            </span>
+            <span className="hidden sm:inline text-white/20">|</span>
+            <span className="hidden sm:inline text-slate-400">
+              SYS_PROTOCOL: NEURAL_MESH_v4.2
+            </span>
+            <span className="hidden md:inline text-white/20">|</span>
+            <span className="hidden md:inline text-fuchsia-400">
+              SEC_CIPHER: 4096-BIT QUANTUM
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playCyberClick(audioEnabled);
+                setCrtEnabled((prev) => !prev);
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${
+                crtEnabled
+                  ? 'border-cyan-400/60 bg-cyan-950/60 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.3)]'
+                  : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+              }`}
+            >
+              CRT FX: {crtEnabled ? 'ON ⚡' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playGlitchZap(audioEnabled);
+                setGlitchEnabled((prev) => !prev);
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${
+                glitchEnabled
+                  ? 'border-fuchsia-400/60 bg-fuchsia-950/60 text-fuchsia-300 shadow-[0_0_10px_rgba(255,0,127,0.3)]'
+                  : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+              }`}
+            >
+              GLITCH: {glitchEnabled ? 'ON 🔴' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextState = !audioEnabled;
+                setAudioEnabled(nextState);
+                if (nextState) playCyberClick(true);
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${
+                audioEnabled
+                  ? 'border-emerald-400/60 bg-emerald-950/60 text-emerald-300 shadow-[0_0_10px_rgba(0,255,102,0.3)]'
+                  : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+              }`}
+            >
+              {audioEnabled ? 'SFX 🔊' : 'MUTE 🔇'}
+            </button>
+          </div>
+        </div>
+      </aside>
 
       {/* Accessible Skip-to-Content Link */}
       <a
@@ -378,10 +486,15 @@ export const App: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Display H1 */}
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold tracking-[-0.035em] leading-[1.06] text-[#F4F6F9] [text-wrap:balance]">
+                {/* Display H1 with Cyberpunk Glitch & Chromatic Aberration */}
+                <h1
+                  data-text="Arsitektur Induk untuk Otomasi Digital & Sistem Bisnis Riil."
+                  className={`font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold tracking-[-0.035em] leading-[1.06] text-[#F4F6F9] [text-wrap:balance] ${
+                    glitchEnabled ? 'glitch-text' : ''
+                  }`}
+                >
                   Arsitektur Induk untuk{' '}
-                  <span className="bg-gradient-to-r from-[#F4F6F9] via-[#99F6E4] to-[#2DD4BF] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-[#00f0ff] via-[#ff007f] to-[#00ff66] bg-clip-text text-transparent cyber-glow-cyan">
                     Otomasi Digital &amp; Sistem Bisnis Riil.
                   </span>
                 </h1>

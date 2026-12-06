@@ -123,6 +123,10 @@ export interface PredictionInput {
   Electricity_Model: string;
   Monthly_Rent: number;
   Basic_Living_Cost?: number;
+  Dependents_Count?: number;
+  Support_Own_Family?: number;
+  Support_InLaw_Family?: number;
+  Support_Distant_Family?: number;
   Rent_to_Income_Ratio: number;
   Late_History_Count: number;
   DXY_Index: number;
@@ -217,6 +221,12 @@ export interface PredictionResult {
   audit_metrics: {
     income_est_idr: number;
     basic_living_cost_idr?: number;
+    dependents_count?: number;
+    support_own_family?: number;
+    support_inlaw_family?: number;
+    support_distant_family?: number;
+    dependent_support_cost_idr?: number;
+    per_capita_income_idr?: number;
     discretionary_cash_idr: number;
     macro_stress_idx: number;
     acid_water_flag: number;
@@ -281,6 +291,10 @@ export const TEMPLATE_CSV_COLUMNS = [
   'Electricity_Model',
   'Monthly_Rent',
   'Basic_Living_Cost',
+  'Dependents_Count',
+  'Support_Own_Family',
+  'Support_InLaw_Family',
+  'Support_Distant_Family',
   'Rent_to_Income_Ratio',
   'Late_History_Count',
   'DXY_Index',
@@ -322,7 +336,30 @@ export function computeEngineeredFeatures(input: PredictionInput) {
           return Math.max(0, Math.round((0.6 * baseLiving + 0.4 * (Income_Est * 0.3)) / 25000) * 25000);
         })();
   const Living_Cost_Ratio = Math.max(0, rawLiving / Math.max(Income_Est, 1));
-  const Discretionary_Cash = Income_Est - rent - effectiveMedCost - rawLiving;
+  const Dependents_Count = Math.max(0, Math.floor(Number(input.Dependents_Count) || 0));
+  let Support_Own_Family = Number(input.Support_Own_Family ?? 0) > 0 ? 1 : 0;
+  let Support_InLaw_Family = Number(input.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
+  let Support_Distant_Family = Number(input.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
+  if (Dependents_Count === 0) {
+    Support_Own_Family = 0;
+    Support_InLaw_Family = 0;
+    Support_Distant_Family = 0;
+  } else if (Support_Own_Family + Support_InLaw_Family + Support_Distant_Family > Dependents_Count) {
+    let rem = Dependents_Count;
+    Support_Own_Family = Support_Own_Family && rem > 0 ? (rem--, 1) : 0;
+    Support_InLaw_Family = Support_InLaw_Family && rem > 0 ? (rem--, 1) : 0;
+    Support_Distant_Family = Support_Distant_Family && rem > 0 ? (rem--, 1) : 0;
+  }
+  const checkedCnt = Support_Own_Family + Support_InLaw_Family + Support_Distant_Family;
+  const weightedSum =
+    Support_Own_Family * 500000 +
+    Support_InLaw_Family * 350000 +
+    Support_Distant_Family * 200000;
+  const unitRate = checkedCnt > 0 ? weightedSum / checkedCnt : 450000;
+  const Dependent_Support_Cost = Dependents_Count > 0 ? Dependents_Count * unitRate : 0;
+  const Per_Capita_Income = Income_Est / (1 + Dependents_Count);
+
+  const Discretionary_Cash = Income_Est - rent - effectiveMedCost - rawLiving - Dependent_Support_Cost;
   const Late_Rent_Interact = late * ratio;
   const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
   const AC_Token_Flag =
@@ -351,6 +388,12 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     Monthly_Rent: rent,
     Basic_Living_Cost: rawLiving,
     Living_Cost_Ratio,
+    Dependents_Count,
+    Support_Own_Family,
+    Support_InLaw_Family,
+    Support_Distant_Family,
+    Dependent_Support_Cost,
+    Per_Capita_Income,
     Rent_to_Income_Ratio: ratio,
     Late_History_Count: late,
     Income_Est,
@@ -452,6 +495,12 @@ export function predictEdgeCalibrated(
     audit_metrics: {
       income_est_idr: Math.round(eng.Income_Est),
       basic_living_cost_idr: Math.round(eng.Basic_Living_Cost),
+      dependents_count: eng.Dependents_Count,
+      support_own_family: eng.Support_Own_Family,
+      support_inlaw_family: eng.Support_InLaw_Family,
+      support_distant_family: eng.Support_Distant_Family,
+      dependent_support_cost_idr: Math.round(eng.Dependent_Support_Cost),
+      per_capita_income_idr: Math.round(eng.Per_Capita_Income),
       discretionary_cash_idr: Math.round(eng.Discretionary_Cash),
       macro_stress_idx: Number(eng.Macro_Stress_Idx.toFixed(4)),
       acid_water_flag: eng.Acid_Water_Flag,
@@ -556,6 +605,14 @@ export function parseAndEvaluateCsv(
         idxMap['Basic_Living_Cost'] !== undefined
           ? getNum('Basic_Living_Cost', 1045000)
           : artifacts.living_benchmark?.monthly_kost_living_idr ?? 1045000,
+      Dependents_Count:
+        idxMap['Dependents_Count'] !== undefined ? Math.max(0, getNum('Dependents_Count', 0)) : 0,
+      Support_Own_Family:
+        idxMap['Support_Own_Family'] !== undefined ? (getNum('Support_Own_Family', 0) > 0 ? 1 : 0) : 0,
+      Support_InLaw_Family:
+        idxMap['Support_InLaw_Family'] !== undefined ? (getNum('Support_InLaw_Family', 0) > 0 ? 1 : 0) : 0,
+      Support_Distant_Family:
+        idxMap['Support_Distant_Family'] !== undefined ? (getNum('Support_Distant_Family', 0) > 0 ? 1 : 0) : 0,
       Rent_to_Income_Ratio: getNum('Rent_to_Income_Ratio', 0.4),
       Late_History_Count: getNum('Late_History_Count', 0),
       DXY_Index: getNum('DXY_Index', artifacts.macro_snapshot.DXY_Index),

@@ -40,7 +40,7 @@ interface DataMiningDashboardProps {
 
 type ActiveTab = 'overview' | 'simulator' | 'diagnostics' | 'csv';
 
-const DEFAULT_PYTHON_API = 'https://bio-several-gel-metropolitan.trycloudflare.com';
+const DEFAULT_PYTHON_API = 'https://mods-father-arms-rush.trycloudflare.com';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
 
 const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
@@ -98,6 +98,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Basic_Living_Cost:
         (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.monthly_kost_living_idr ??
         1045000,
+      Dependents_Count: 0,
+      Support_Own_Family: 0,
+      Support_InLaw_Family: 0,
+      Support_Distant_Family: 0,
       Rent_to_Income_Ratio: 0.5,
       Late_History_Count: 1,
       DXY_Index: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.DXY_Index,
@@ -121,6 +125,55 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       const next = updater(prev);
       setPrediction(predictEdgeCalibrated(next, artifacts));
       return next;
+    });
+  };
+
+  const setDependentsCountSmart = (rawVal: number) => {
+    const count = Math.max(0, Math.floor(Number(rawVal) || 0));
+    updateFormInput((p) => {
+      let own = Number(p.Support_Own_Family ?? 0) > 0 ? 1 : 0;
+      let inlaw = Number(p.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
+      let dist = Number(p.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
+      if (count === 0) {
+        own = 0;
+        inlaw = 0;
+        dist = 0;
+      } else if (own + inlaw + dist > count) {
+        let rem = count;
+        own = own && rem > 0 ? (rem--, 1) : 0;
+        inlaw = inlaw && rem > 0 ? (rem--, 1) : 0;
+        dist = dist && rem > 0 ? (rem--, 1) : 0;
+      }
+      return {
+        ...p,
+        Dependents_Count: count,
+        Support_Own_Family: own,
+        Support_InLaw_Family: inlaw,
+        Support_Distant_Family: dist,
+      };
+    });
+  };
+
+  const toggleFamilyRelationCheckbox = (
+    field: 'Support_Own_Family' | 'Support_InLaw_Family' | 'Support_Distant_Family'
+  ) => {
+    updateFormInput((p) => {
+      const depCount = Math.max(0, Math.floor(Number(p.Dependents_Count) || 0));
+      const isChecked = Number(p[field] ?? 0) > 0;
+      if (isChecked) {
+        return { ...p, [field]: 0 };
+      }
+      const own = Number(p.Support_Own_Family ?? 0) > 0 ? 1 : 0;
+      const inlaw = Number(p.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
+      const dist = Number(p.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
+      const activeCount = own + inlaw + dist;
+      if (depCount === 0) {
+        return { ...p, Dependents_Count: 1, [field]: 1 };
+      }
+      if (activeCount >= depCount) {
+        return p;
+      }
+      return { ...p, [field]: 1 };
     });
   };
 
@@ -346,6 +399,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Electricity_Model: 'Token Mandiri',
         Monthly_Rent: 1000000,
         Basic_Living_Cost: livingBenchmark?.monthly_kost_living_idr ?? 1045000,
+        Dependents_Count: 0,
+        Support_Own_Family: 0,
+        Support_InLaw_Family: 0,
+        Support_Distant_Family: 0,
         Rent_to_Income_Ratio: 0.33,
         Late_History_Count: 0,
         DXY_Index: macro.DXY_Index,
@@ -379,6 +436,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Electricity_Model: 'Token Mandiri',
         Monthly_Rent: 1450000,
         Basic_Living_Cost: Math.max(livingBenchmark?.monthly_kost_living_idr ?? 1045000, 1175000),
+        Dependents_Count: 2,
+        Support_Own_Family: 1,
+        Support_InLaw_Family: 1,
+        Support_Distant_Family: 0,
         Rent_to_Income_Ratio: 0.62,
         Late_History_Count: 3,
         DXY_Index: macro.DXY_Index,
@@ -400,6 +461,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Electricity_Model: 'All-in Tagihan Pemilik',
         Monthly_Rent: 800000,
         Basic_Living_Cost: Math.round((livingBenchmark?.monthly_kost_living_idr ?? 1045000) * 0.85),
+        Dependents_Count: 0,
+        Support_Own_Family: 0,
+        Support_InLaw_Family: 0,
+        Support_Distant_Family: 0,
         Rent_to_Income_Ratio: 0.24,
         Late_History_Count: 0,
         DXY_Index: macro.DXY_Index,
@@ -477,8 +542,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     const header = ['Tenant_ID', ...TEMPLATE_CSV_COLUMNS, 'Payment_Status'].join(',');
     const liveKhl = livingBenchmark?.monthly_kost_living_idr ?? 1045000;
     const rows = [
-      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,1,Mandiri / Non-BPJS,Kamar AC,Token Mandiri,1500000,${Math.round(liveKhl * 1.1)},0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},1`,
-      `KST-REAL-02,PDAM,7.05,Jernih,0,0,0,Ditanggung BPJS,Non-AC,All-in Tagihan Pemilik,850000,${Math.round(liveKhl * 0.9)},0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},0`,
+      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,1,Mandiri / Non-BPJS,Kamar AC,Token Mandiri,1500000,${Math.round(liveKhl * 1.1)},2,1,1,0,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},1`,
+      `KST-REAL-02,PDAM,7.05,Jernih,0,0,0,Ditanggung BPJS,Non-AC,All-in Tagihan Pemilik,850000,${Math.round(liveKhl * 0.9)},0,0,0,0,0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},0`,
     ];
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -599,6 +664,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 text-[11px] font-mono text-[#5C5B57]">
           <div>Est. Gaji: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
           <div>
+            Per Kapita:{' '}
+            {formatIdr(
+              prediction.audit_metrics.per_capita_income_idr ?? prediction.audit_metrics.income_est_idr
+            )}
+          </div>
+          <div>
             Pokok Hidup:{' '}
             {formatIdr(
               prediction.audit_metrics.basic_living_cost_idr ??
@@ -606,6 +677,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 livingBenchmark?.monthly_kost_living_idr ??
                 1045000
             )}
+          </div>
+          <div>
+            Tanggungan ({prediction.audit_metrics.dependents_count ?? formInput.Dependents_Count ?? 0}{' '}
+            org): {formatIdr(prediction.audit_metrics.dependent_support_cost_idr ?? 0)}
           </div>
           <div>
             Kas Bebas Riil:{' '}
@@ -674,7 +749,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-xs font-semibold text-[#161615]">
-            Input Parameter Sendiri (17 Fitur Lengkap)
+            Input Parameter Sendiri (21 Fitur Lengkap)
           </span>
           <p className="text-[11px] text-[#787774]">
             Ketik nilai Anda secara bebas; skor edge diperbarui seketika, klik tombol hitung untuk verifikasi XGBoost-RF live.
@@ -815,6 +890,135 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             }}
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
+        </div>
+        <div className="sm:col-span-2 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-xs font-medium text-[#161615]">
+                Jumlah Tanggungan Saat Ngekost (Orang)
+              </label>
+              <p className="text-[11px] text-[#787774]">
+                Jumlah anggota keluarga yang ikut dibiayai penghuni kost (maks. jenis centang mengikuti jumlah tanggungan).
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={formInput.Dependents_Count ?? 0}
+                onChange={(e) => setDependentsCountSmart(Number(e.target.value))}
+                className="w-20 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] text-right focus:border-[#161615] outline-none"
+              />
+              <span className="text-xs font-mono text-[#5C5B57]">org</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: '0 (Sendiri)', val: 0 },
+              { label: '1 Orang', val: 1 },
+              { label: '2 Orang', val: 2 },
+              { label: '3 Orang', val: 3 },
+              { label: '4+ Orang', val: 4 },
+            ].map((chip) => {
+              const active = (formInput.Dependents_Count ?? 0) === chip.val;
+              return (
+                <button
+                  key={chip.val}
+                  type="button"
+                  onClick={() => setDependentsCountSmart(chip.val)}
+                  className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#161615] text-white border-[#161615]'
+                      : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(() => {
+            const depCnt = Math.max(0, Math.floor(Number(formInput.Dependents_Count ?? 0)));
+            const checkedCnt =
+              (Number(formInput.Support_Own_Family ?? 0) > 0 ? 1 : 0) +
+              (Number(formInput.Support_InLaw_Family ?? 0) > 0 ? 1 : 0) +
+              (Number(formInput.Support_Distant_Family ?? 0) > 0 ? 1 : 0);
+            const quotaReached = depCnt > 0 && checkedCnt >= depCnt;
+            const maxAllowed = Math.min(3, depCnt);
+
+            const boxes: Array<{
+              key: 'Support_Own_Family' | 'Support_InLaw_Family' | 'Support_Distant_Family';
+              label: string;
+              hint: string;
+            }> = [
+              {
+                key: 'Support_Own_Family',
+                label: 'Keluarga Sendiri',
+                hint: 'Orang tua, pasangan, atau anak kandung',
+              },
+              {
+                key: 'Support_InLaw_Family',
+                label: 'Keluarga Menantu / Ipar',
+                hint: 'Mertua, menantu, atau kerabat ipar',
+              },
+              {
+                key: 'Support_Distant_Family',
+                label: 'Keluarga Jauh',
+                hint: 'Saudara jauh / kerabat tambahan',
+              },
+            ];
+
+            return (
+              <div className="pt-2 border-t border-[#E5E5E0] space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#5C5B57]">
+                  <span>Jenis Hubungan Tanggungan (Smart Kuota)</span>
+                  <span className={quotaReached ? 'text-[#956400] font-semibold' : ''}>
+                    {depCnt === 0
+                      ? 'Centang salah satu → otomatis 1 org'
+                      : `${checkedCnt}/${maxAllowed} jenis dipilih`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {boxes.map((b) => {
+                    const checked = Number(formInput[b.key] ?? 0) > 0;
+                    const disabled = quotaReached && !checked;
+                    return (
+                      <label
+                        key={b.key}
+                        className={`flex items-start gap-2 p-2.5 rounded-md border text-xs transition-colors ${
+                          disabled
+                            ? 'bg-[#F2F1EC] border-[#E5E5E0] opacity-50 cursor-not-allowed'
+                            : checked
+                            ? 'bg-white border-[#161615] cursor-pointer'
+                            : 'bg-white border-[#D8D7D2] hover:border-[#161615] cursor-pointer'
+                        }`}
+                        title={
+                          disabled
+                            ? `Maksimal ${maxAllowed} jenis keluarga untuk ${depCnt} tanggungan`
+                            : b.hint
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          onChange={() => toggleFamilyRelationCheckbox(b.key)}
+                          className="mt-0.5 accent-[#161615] cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        <span className="leading-tight">
+                          <span className="block font-medium text-[#161615]">{b.label}</span>
+                          <span className="block text-[10px] text-[#787774] mt-0.5">{b.hint}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Riwayat Telat Bayar (kali)</label>
@@ -1976,7 +2180,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     Pelatihan Ulang Real-Time &amp; Unggah Dataset Mitra Kost
                   </h2>
                   <p className="text-xs text-[#787774] mt-1 max-w-[65ch]">
-                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (17 fitur standar ternormalisasi termasuk <code className="font-mono text-[#161615]">Basic_Living_Cost</code>, <code className="font-mono text-[#161615]">Medical_Visit_Count</code> &amp; <code className="font-mono text-[#161615]">BPJS_Status</code> + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>; CSV 14/16-kolom lama juga tetap didukung).
+                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (21 fitur standar ternormalisasi termasuk <code className="font-mono text-[#161615]">Basic_Living_Cost</code>, <code className="font-mono text-[#161615]">Dependents_Count</code> + jenis keluarga, <code className="font-mono text-[#161615]">Medical_Visit_Count</code> &amp; <code className="font-mono text-[#161615]">BPJS_Status</code> + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>; CSV lama juga tetap didukung).
                   </p>
                 </div>
 

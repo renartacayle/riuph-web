@@ -1,0 +1,126 @@
+interface MacroDetail {
+  symbol: string;
+  price: number;
+  prev: number | null;
+  change_pct: number;
+  annualized_vol_20d?: number;
+}
+
+interface MacroResponse {
+  DXY_Index: number;
+  USD_IDR_Rate: number;
+  JPY_Vol_Idx: number;
+  IHSG_Composite: number;
+  JPY_Rate: number;
+  source: string;
+  live: boolean;
+  fetched_symbols: string[];
+  details: Record<string, MacroDetail>;
+  updated_at: string;
+}
+
+const FALLBACK_MACRO: MacroResponse = {
+  DXY_Index: 104.95,
+  USD_IDR_Rate: 18400.0,
+  JPY_Vol_Idx: 4.92,
+  IHSG_Composite: 5410.69,
+  JPY_Rate: 160.71,
+  source: 'Cached Market Baseline',
+  live: false,
+  fetched_symbols: [],
+  details: {},
+  updated_at: new Date().toISOString(),
+};
+
+async function fetchYahooChart(symbol: string) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
+  const resp = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RIUPH-Telemetry/1.0)' },
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const payload = (await resp.json()) as {
+    chart?: {
+      result?: Array<{
+        meta?: { regularMarketPrice?: number; chartPreviousClose?: number };
+        indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+      }>;
+    };
+  };
+  const item = payload.chart?.result?.[0];
+  if (!item) return null;
+  const closes = (item.indicators?.quote?.[0]?.close ?? []).filter(
+    (c): c is number => typeof c === 'number' && c > 0
+  );
+  const price = item.meta?.regularMarketPrice ?? closes[closes.length - 1];
+  const prev = item.meta?.chartPreviousClose ?? closes[0] ?? price;
+  if (typeof price !== 'number') return null;
+  return { price, prev: typeof prev === 'number' ? prev : null, closes };
+}
+
+export const onRequestGet = async () => {
+  const result: MacroResponse = {
+    ...FALLBACK_MACRO,
+    fetched_symbols: [],
+    details: {},
+    updated_at: new Date().toISOString(),
+  };
+
+  const symbols: Array<[keyof MacroResponse['details'], string]> = [
+    ['dxy', 'DX-Y.NYB'],
+    ['usdidr', 'USDIDR=X'],
+    ['jpy', 'JPY=X'],
+    ['ihsg', '^JKSE'],
+  ];
+
+  await Promise.all(
+    symbols.map(async ([key, sym]) => {
+      try {
+        const chart = await fetchYahooChart(sym);
+        if (!chart) return;
+        result.fetched_symbols.push(sym);
+        const changePct =
+          chart.prev && chart.prev > 0
+            ? Number((((chart.price - chart.prev) / chart.prev) * 100).toFixed(2))
+            : 0;
+        const detail: MacroDetail = {
+          symbol: sym,
+          price: Number(chart.price.toFixed(2)),
+          prev: chart.prev !== null ? Number(chart.prev.toFixed(2)) : null,
+          change_pct: changePct,
+        };
+        if (key === 'dxy') result.DXY_Index = detail.price;
+        if (key === 'usdidr') result.USD_IDR_Rate = detail.price;
+        if (key === 'ihsg') result.IHSG_Composite = detail.price;
+        if (key === 'jpy') {
+          result.JPY_Rate = detail.price;
+          if (chart.closes.length >= 5) {
+            const rets: number[] = [];
+            for (let i = 1; i < chart.closes.length; i++) {
+              rets.push(Math.log(chart.closes[i] / chart.closes[i - 1]));
+            }
+            const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+            const variance =
+              rets.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(rets.length - 1, 1);
+            const annVol = Math.sqrt(variance) * Math.sqrt(252) * 100;
+            result.JPY_Vol_Idx = Number(annVol.toFixed(2));
+            detail.annualized_vol_20d = result.JPY_Vol_Idx;
+          }
+        }
+        result.details[key] = detail;
+      } catch {
+        // Fallback retained for this symbol
+      }
+    })
+  );
+
+  result.live = result.fetched_symbols.length >= 2;
+  result.source = result.live ? 'Cloudflare Edge · Yahoo Finance Live' : 'Cached Market Baseline';
+
+  return new Response(JSON.stringify({ status: 'success', macro: result }), {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=180',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+};

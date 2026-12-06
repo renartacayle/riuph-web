@@ -1,0 +1,479 @@
+export interface MacroDetail {
+  symbol: string;
+  price: number;
+  prev: number | null;
+  change_pct: number;
+  annualized_vol_20d?: number;
+}
+
+export interface MacroSnapshot {
+  DXY_Index: number;
+  USD_IDR_Rate: number;
+  JPY_Vol_Idx: number;
+  IHSG_Composite: number;
+  JPY_Rate?: number;
+  source: string;
+  live: boolean;
+  fetched_symbols?: string[];
+  details?: Record<string, MacroDetail>;
+  updated_at?: string;
+}
+
+export interface ModelBenchmark {
+  name: string;
+  is_primary: boolean;
+  threshold: number;
+  tn: number;
+  fp: number;
+  fn: number;
+  tp: number;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc: number;
+  pr_auc: number;
+}
+
+export interface AblationStage {
+  stage: string;
+  feature_count: number;
+  roc_auc: number;
+  pr_auc: number;
+  f1_default_at_05: number;
+}
+
+export interface FeatureImportanceItem {
+  key: string;
+  feature: string;
+  importance_pct: number;
+}
+
+export interface TierSummaryItem {
+  tier: string;
+  total: number;
+  actual_default: number;
+  actual_safe: number;
+  precision_in_tier: number;
+  action: string;
+}
+
+export interface PredictionInput {
+  Water_Source: string;
+  Water_pH: number;
+  Water_Turbidity: string;
+  Health_Issue_Last3M: number;
+  Medical_Shock_Cost: number;
+  Room_Type: string;
+  Electricity_Model: string;
+  Monthly_Rent: number;
+  Rent_to_Income_Ratio: number;
+  Late_History_Count: number;
+  DXY_Index: number;
+  USD_IDR_Rate: number;
+  JPY_Vol_Idx: number;
+  IHSG_Composite: number;
+}
+
+export interface KostKuTenantRecord {
+  Tenant_ID: string;
+  name: string;
+  email: string;
+  kost_name: string;
+  kost_uid: string;
+  room_number: string;
+  is_real_verified: boolean;
+  unpaid_invoices: number;
+  total_invoices: number;
+  complaints_count: number;
+  complaint_summary: string;
+  tx_count: number;
+  has_ac_complaint: boolean;
+  features: PredictionInput;
+  prob_default_pct: number;
+  p_env_pct: number;
+  p_fin_pct: number;
+  tier: string;
+  severity: 'danger' | 'warning' | 'success';
+  action: string;
+}
+
+export interface EdgeSurrogate {
+  intercept: number;
+  num_cols: string[];
+  num_mean: number[];
+  num_scale: number[];
+  cat_cols: string[];
+  cat_categories: string[][];
+  feature_names: string[];
+  weights: number[];
+}
+
+export interface DataminingArtifacts {
+  generated_at: string;
+  dataset_source: string;
+  dataset_stats: {
+    total_rows: number;
+    train_rows: number;
+    holdout_rows: number;
+    default_rate_pct: number;
+    safe_count: number;
+    default_count: number;
+  };
+  primary_model: {
+    architecture: string;
+    calibrated_threshold: number;
+    metrics: ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary'> : never;
+  };
+  benchmarks: ModelBenchmark[];
+  ablation: AblationStage[];
+  feature_importance: FeatureImportanceItem[];
+  tier_summary: TierSummaryItem[];
+  roc_curve: Array<{ fpr: number; tpr: number }>;
+  macro_snapshot: MacroSnapshot;
+  kostku_operational: KostKuTenantRecord[];
+  edge_surrogate: EdgeSurrogate;
+}
+
+export interface PredictionResult {
+  status: 'success' | 'error';
+  engine: string;
+  prob_default_pct: number;
+  prob_safe_pct: number;
+  pred_binary: number;
+  tier_title: string;
+  tier_badge: 'danger' | 'warning' | 'success';
+  action_recommendation: string;
+  stage_breakdown: {
+    level1_env_expert_pct: number;
+    level1_fin_expert_pct: number;
+    level2_soft_vote_pct: number;
+    level3_rf_final_pct: number;
+  };
+  audit_metrics: {
+    income_est_idr: number;
+    discretionary_cash_idr: number;
+    macro_stress_idx: number;
+    acid_water_flag: number;
+    ac_token_flag: number;
+    threshold_calibrated: number;
+  };
+  message?: string;
+}
+
+export interface CsvCohortEvaluation {
+  filename: string;
+  totalRows: number;
+  hasGroundTruth: boolean;
+  defaultRatePct: number | null;
+  tierCounts: { danger: number; warning: number; success: number };
+  avgProbPct: number;
+  confusion?: { tn: number; fp: number; fn: number; tp: number; precision: number; recall: number };
+  sampleRows: Array<{
+    tenantId: string;
+    roomType: string;
+    monthlyRent: number;
+    lateHistory: number;
+    waterPh: number;
+    probDefaultPct: number;
+    tier: 'danger' | 'warning' | 'success';
+    actual?: number;
+  }>;
+}
+
+export const REQUIRED_CSV_COLUMNS = [
+  'Water_Source',
+  'Water_pH',
+  'Water_Turbidity',
+  'Health_Issue_Last3M',
+  'Medical_Shock_Cost',
+  'Room_Type',
+  'Electricity_Model',
+  'Monthly_Rent',
+  'Rent_to_Income_Ratio',
+  'Late_History_Count',
+  'DXY_Index',
+  'USD_IDR_Rate',
+  'JPY_Vol_Idx',
+  'IHSG_Composite',
+];
+
+export function computeEngineeredFeatures(input: PredictionInput) {
+  const ratio = Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
+  const rent = Number(input.Monthly_Rent) || 850000;
+  const medCost = Number(input.Medical_Shock_Cost) || 0;
+  const late = Number(input.Late_History_Count) || 0;
+  const ph = Number(input.Water_pH) || 6.8;
+  const dxy = Number(input.DXY_Index) || 104.95;
+  const usdIdr = Number(input.USD_IDR_Rate) || 18400;
+  const jpyVol = Number(input.JPY_Vol_Idx) || 4.92;
+  const ihsg = Number(input.IHSG_Composite) || 5410.69;
+
+  const Income_Est = rent / ratio;
+  const Discretionary_Cash = Income_Est - rent - medCost;
+  const Late_Rent_Interact = late * ratio;
+  const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
+  const AC_Token_Flag =
+    input.Room_Type === 'Kamar AC' && input.Electricity_Model === 'Token Mandiri' ? 1 : 0;
+  const Macro_Stress_Idx =
+    0.12 * (dxy - 104.0) +
+    0.0004 * (usdIdr - 16000.0) +
+    0.03 * (jpyVol - 16.0) -
+    0.0005 * (ihsg - 7400.0);
+
+  return {
+    Water_pH: ph,
+    Medical_Shock_Cost: medCost,
+    DXY_Index: dxy,
+    USD_IDR_Rate: usdIdr,
+    JPY_Vol_Idx: jpyVol,
+    IHSG_Composite: ihsg,
+    Acid_Water_Flag,
+    AC_Token_Flag,
+    Macro_Stress_Idx,
+    Monthly_Rent: rent,
+    Rent_to_Income_Ratio: ratio,
+    Late_History_Count: late,
+    Income_Est,
+    Discretionary_Cash,
+    Late_Rent_Interact,
+  };
+}
+
+function sigmoid(z: number): number {
+  if (z > 30) return 1;
+  if (z < -30) return 0;
+  return 1 / (1 + Math.exp(-z));
+}
+
+export function predictEdgeCalibrated(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts
+): PredictionResult {
+  const sur = artifacts.edge_surrogate;
+  const eng = computeEngineeredFeatures(input);
+  const threshold = artifacts.primary_model.calibrated_threshold || 0.7;
+
+  let z = sur.intercept;
+  let idx = 0;
+
+  for (let i = 0; i < sur.num_cols.length; i++) {
+    const col = sur.num_cols[i] as keyof typeof eng;
+    const rawVal = Number(eng[col] ?? 0);
+    const scaled = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
+    z += scaled * sur.weights[idx];
+    idx++;
+  }
+
+  for (let c = 0; c < sur.cat_cols.length; c++) {
+    const colName = sur.cat_cols[c] as keyof PredictionInput;
+    const val = String(input[colName] ?? '');
+    const cats = sur.cat_categories[c] || [];
+    for (let j = 1; j < cats.length; j++) {
+      const encoded = val === cats[j] ? 1 : 0;
+      z += encoded * sur.weights[idx];
+      idx++;
+    }
+  }
+
+  const prob = sigmoid(z);
+  const envHeuristic = sigmoid(
+    -1.35 +
+      (eng.Acid_Water_Flag ? 0.95 : 0) +
+      (input.Water_Turbidity !== 'Jernih' ? 0.55 : 0) +
+      Math.min(eng.Medical_Shock_Cost / 300000, 1.5) +
+      eng.Macro_Stress_Idx * 0.45
+  );
+  const finHeuristic = sigmoid(
+    -1.65 +
+      eng.Late_History_Count * 0.72 +
+      (eng.Rent_to_Income_Ratio - 0.35) * 3.1 +
+      (eng.Discretionary_Cash < 600000 ? 0.65 : -0.25)
+  );
+  const voteComposite = 0.35 * envHeuristic + 0.65 * finHeuristic;
+
+  let tierBadge: 'danger' | 'warning' | 'success' = 'success';
+  let tierTitle = 'Tier 1: Hijau (Aman / Likuiditas Lancar)';
+  let actionRec = 'Kondisi Stabil: Pertahankan monitoring rutin H-10 tanpa penagihan intrusif.';
+
+  if (prob >= threshold) {
+    tierBadge = 'danger';
+    tierTitle = 'Tier 3: Merah (Kritis / Potensi Gagal Bayar Tinggi)';
+    actionRec =
+      'Intervensi Tegas Segera: Negosiasi split-payment H-7 sebelum jatuh tempo dan kirim pengingat resmi.';
+  } else if (prob >= 0.45) {
+    tierBadge = 'warning';
+    tierTitle = 'Tier 2: Kuning (Waspada / Preventif Fasilitas)';
+    actionRec =
+      'Intervensi Fasilitas Terarah: Audit pH air sumur/filter, cek kondisi AC, dan tawarkan subsidi token listrik.';
+  }
+
+  return {
+    status: 'success',
+    engine: 'Edge TypeScript Calibrated Surrogate',
+    prob_default_pct: Number((prob * 100).toFixed(2)),
+    prob_safe_pct: Number(((1 - prob) * 100).toFixed(2)),
+    pred_binary: prob >= threshold ? 1 : 0,
+    tier_title: tierTitle,
+    tier_badge: tierBadge,
+    action_recommendation: actionRec,
+    stage_breakdown: {
+      level1_env_expert_pct: Number((envHeuristic * 100).toFixed(2)),
+      level1_fin_expert_pct: Number((finHeuristic * 100).toFixed(2)),
+      level2_soft_vote_pct: Number((voteComposite * 100).toFixed(2)),
+      level3_rf_final_pct: Number((prob * 100).toFixed(2)),
+    },
+    audit_metrics: {
+      income_est_idr: Math.round(eng.Income_Est),
+      discretionary_cash_idr: Math.round(eng.Discretionary_Cash),
+      macro_stress_idx: Number(eng.Macro_Stress_Idx.toFixed(4)),
+      acid_water_flag: eng.Acid_Water_Flag,
+      ac_token_flag: eng.AC_Token_Flag,
+      threshold_calibrated: threshold,
+    },
+  };
+}
+
+function splitCsvLine(line: string): string[] {
+  const res: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      res.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  res.push(cur.trim());
+  return res;
+}
+
+export function parseAndEvaluateCsv(
+  csvText: string,
+  filename: string,
+  artifacts: DataminingArtifacts
+): CsvCohortEvaluation {
+  const lines = csvText
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length < 2) {
+    throw new Error('File CSV harus memiliki header dan minimal 1 baris data.');
+  }
+
+  const headers = splitCsvLine(lines[0]);
+  const missing = REQUIRED_CSV_COLUMNS.filter((col) => !headers.includes(col));
+  if (missing.length > 0) {
+    throw new Error(`Kolom wajib tidak lengkap: ${missing.join(', ')}`);
+  }
+
+  const idxMap: Record<string, number> = {};
+  headers.forEach((h, i) => {
+    idxMap[h] = i;
+  });
+
+  const hasGroundTruth = headers.includes('Payment_Status');
+  const tierCounts = { danger: 0, warning: 0, success: 0 };
+  let probSum = 0;
+  let actualDefaults = 0;
+  let tn = 0;
+  let fp = 0;
+  let fn = 0;
+  let tp = 0;
+
+  const sampleRows: CsvCohortEvaluation['sampleRows'] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const vals = splitCsvLine(lines[i]);
+    if (vals.length < headers.length) continue;
+
+    const getStr = (k: string, fb = '') => vals[idxMap[k]] ?? fb;
+    const getNum = (k: string, fb = 0) => {
+      const n = Number(vals[idxMap[k]]);
+      return Number.isFinite(n) ? n : fb;
+    };
+
+    const input: PredictionInput = {
+      Water_Source: getStr('Water_Source', 'Sumur Bor'),
+      Water_pH: getNum('Water_pH', 6.5),
+      Water_Turbidity: getStr('Water_Turbidity', 'Jernih'),
+      Health_Issue_Last3M: getNum('Health_Issue_Last3M', 0),
+      Medical_Shock_Cost: getNum('Medical_Shock_Cost', 0),
+      Room_Type: getStr('Room_Type', 'Kamar AC'),
+      Electricity_Model: getStr('Electricity_Model', 'Token Mandiri'),
+      Monthly_Rent: getNum('Monthly_Rent', 850000),
+      Rent_to_Income_Ratio: getNum('Rent_to_Income_Ratio', 0.4),
+      Late_History_Count: getNum('Late_History_Count', 0),
+      DXY_Index: getNum('DXY_Index', artifacts.macro_snapshot.DXY_Index),
+      USD_IDR_Rate: getNum('USD_IDR_Rate', artifacts.macro_snapshot.USD_IDR_Rate),
+      JPY_Vol_Idx: getNum('JPY_Vol_Idx', artifacts.macro_snapshot.JPY_Vol_Idx),
+      IHSG_Composite: getNum('IHSG_Composite', artifacts.macro_snapshot.IHSG_Composite),
+    };
+
+    const pred = predictEdgeCalibrated(input, artifacts);
+    tierCounts[pred.tier_badge]++;
+    probSum += pred.prob_default_pct;
+
+    let actual: number | undefined;
+    if (hasGroundTruth) {
+      actual = getNum('Payment_Status', 0) >= 1 ? 1 : 0;
+      if (actual === 1) actualDefaults++;
+      if (pred.pred_binary === 1 && actual === 1) tp++;
+      if (pred.pred_binary === 1 && actual === 0) fp++;
+      if (pred.pred_binary === 0 && actual === 1) fn++;
+      if (pred.pred_binary === 0 && actual === 0) tn++;
+    }
+
+    if (sampleRows.length < 25) {
+      sampleRows.push({
+        tenantId: idxMap['Tenant_ID'] !== undefined ? getStr('Tenant_ID', `ROW-${i}`) : `ROW-${i}`,
+        roomType: input.Room_Type,
+        monthlyRent: input.Monthly_Rent,
+        lateHistory: input.Late_History_Count,
+        waterPh: input.Water_pH,
+        probDefaultPct: pred.prob_default_pct,
+        tier: pred.tier_badge,
+        actual,
+      });
+    }
+  }
+
+  const totalRows = tierCounts.danger + tierCounts.warning + tierCounts.success;
+  if (totalRows === 0) {
+    throw new Error('Tidak ada baris valid yang dapat diproses dari CSV.');
+  }
+
+  sampleRows.sort((a, b) => b.probDefaultPct - a.probDefaultPct);
+
+  return {
+    filename,
+    totalRows,
+    hasGroundTruth,
+    defaultRatePct: hasGroundTruth ? Number(((actualDefaults / totalRows) * 100).toFixed(2)) : null,
+    tierCounts,
+    avgProbPct: Number((probSum / totalRows).toFixed(2)),
+    confusion: hasGroundTruth
+      ? {
+          tn,
+          fp,
+          fn,
+          tp,
+          precision: tp + fp > 0 ? Number(((tp / (tp + fp)) * 100).toFixed(2)) : 100,
+          recall: tp + fn > 0 ? Number(((tp / (tp + fn)) * 100).toFixed(2)) : 0,
+        }
+      : undefined,
+    sampleRows,
+  };
+}
+
+export function formatIdr(val: number): string {
+  return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
+}

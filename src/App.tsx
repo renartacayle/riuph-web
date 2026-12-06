@@ -18,12 +18,14 @@ import {
   BookOpen,
   Boxes,
   AlertTriangle,
+  BarChart3,
 } from 'lucide-react';
 import { HEADQUARTERS_DATA } from './data/ecosystemData';
 import { Headquarters } from './types';
 import { ProjectDetailView } from './components/ProjectDetailView';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { AgySkillsHub } from './components/AgySkillsHub';
+import { DataMiningDashboard } from './components/DataMiningDashboard';
 import { Reveal, SpotlightCard } from './components/Reveal';
 import { playCyberClick, playGlitchZap } from './utils/cyberAudio';
 
@@ -125,10 +127,27 @@ const NAV_SECTIONS = [
 ];
 
 export const App: React.FC = () => {
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [selectedProject, setSelectedProject] = useState<Headquarters | null>(null);
   const [terminalOpen, setTerminalOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>('ecosystem');
+
+  const navigateTo = (path: string) => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', path);
+      setCurrentPath(path);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Cyberpunk & CRT Glitch State Controls (Persisted in localStorage)
   const [crtEnabled, setCrtEnabled] = useState<boolean>(() => {
@@ -202,6 +221,10 @@ export const App: React.FC = () => {
   const handleMobileNavClick = () => {
     setMobileMenuOpen(false);
   };
+
+  if (currentPath.startsWith('/datamining')) {
+    return <DataMiningDashboard onBackHome={() => navigateTo('/')} />;
+  }
 
   return (
     <div className={`min-h-[100dvh] bg-[#050811] text-[#E6ECF5] flex flex-col font-sans selection:bg-cyan-400 selection:text-[#050811] ${crtEnabled ? 'cyber-grid-floor' : 'bg-architectural-grid'} relative`}>
@@ -353,6 +376,17 @@ export const App: React.FC = () => {
                 );
               })}
               <a
+                href="/datamining"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/datamining');
+                }}
+                className="px-3.5 py-1.5 rounded-full text-teal-300 hover:text-teal-200 hover:bg-teal-400/10 transition-all duration-200 cursor-pointer flex items-center gap-1.5"
+              >
+                <BarChart3 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Data Mining</span>
+              </a>
+              <a
                 href="/contact"
                 className="px-3.5 py-1.5 rounded-full text-[#9FB0C4] hover:text-[#F4F6F9] hover:bg-white/[0.04] transition-all duration-200 cursor-pointer"
               >
@@ -426,6 +460,17 @@ export const App: React.FC = () => {
                   {item.label}
                 </a>
               ))}
+              <a
+                href="/datamining"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleMobileNavClick();
+                  navigateTo('/datamining');
+                }}
+                className="block px-4 py-2.5 rounded-xl text-sm font-medium text-teal-300 hover:bg-teal-400/10 transition-colors cursor-pointer"
+              >
+                Data Mining Risk AI (/datamining)
+              </a>
               <a
                 href="/contact"
                 onClick={handleMobileNavClick}
@@ -784,6 +829,18 @@ export const App: React.FC = () => {
                       <Cpu className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
                       <span>Arsitektur</span>
                     </button>
+                    <a
+                      href="/datamining"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo('/datamining');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-teal-500/10 hover:bg-teal-500/20 border border-teal-400/35 text-teal-300 hover:text-teal-200 text-xs font-mono transition-colors cursor-pointer active:scale-[0.98]"
+                      title="Buka Dashboard Risk Intelligence KostKu"
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 text-teal-400" strokeWidth={1.75} />
+                      <span>Risk AI</span>
+                    </a>
                   </div>
                 </SpotlightCard>
               </Reveal>

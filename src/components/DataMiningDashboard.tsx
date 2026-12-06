@@ -605,8 +605,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <span>{prediction.tier_title}</span>
             </div>
             <div className="text-[11px] font-mono opacity-85">
-              Engine: {prediction.engine} · Threshold Kritis:{' '}
-              {(prediction.audit_metrics.threshold_calibrated * 100).toFixed(0)}%
+              Engine: {prediction.engine} · Waspada ≥{' '}
+              {((prediction.audit_metrics.warning_threshold ?? artifacts.primary_model.warning_threshold ?? 0.27) * 100).toFixed(0)}
+              % · Kritis ≥ {(prediction.audit_metrics.threshold_calibrated * 100).toFixed(0)}%
             </div>
           </div>
           <div className="text-right">
@@ -637,7 +638,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               pct: prediction.stage_breakdown.level1_fin_expert_pct,
             },
             {
-              label: 'Level 2 · Soft-Voting (35/65)',
+              label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.5) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.5) * 100)})`,
               pct: prediction.stage_breakdown.level2_soft_vote_pct,
             },
             {

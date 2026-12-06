@@ -162,6 +162,11 @@ export interface KostKuTenantRecord {
   action: string;
 }
 
+export interface LinearSurrogateHead {
+  intercept: number;
+  weights: number[];
+}
+
 export interface EdgeSurrogate {
   intercept: number;
   num_cols: string[];
@@ -171,6 +176,10 @@ export interface EdgeSurrogate {
   cat_categories: string[][];
   feature_names: string[];
   weights: number[];
+  w_env?: number;
+  w_fin?: number;
+  env_surrogate?: LinearSurrogateHead | null;
+  fin_surrogate?: LinearSurrogateHead | null;
 }
 
 export interface DataminingArtifacts {
@@ -188,6 +197,9 @@ export interface DataminingArtifacts {
   primary_model: {
     architecture: string;
     calibrated_threshold: number;
+    warning_threshold?: number;
+    w_env?: number;
+    w_fin?: number;
     metrics: ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary'> : never;
   };
   benchmarks: ModelBenchmark[];
@@ -232,6 +244,7 @@ export interface PredictionResult {
     acid_water_flag: number;
     ac_token_flag: number;
     threshold_calibrated: number;
+    warning_threshold?: number;
     medical_visit_count?: number;
     bpjs_status?: string;
     raw_medical_cost_idr?: number;
@@ -414,23 +427,21 @@ export function predictEdgeCalibrated(
 ): PredictionResult {
   const sur = artifacts.edge_surrogate;
   const eng = computeEngineeredFeatures(input);
-  const threshold = artifacts.primary_model.calibrated_threshold || 0.7;
+  const threshold = artifacts.primary_model.calibrated_threshold || 0.74;
+  const warningThreshold = artifacts.primary_model.warning_threshold ?? 0.27;
 
-  let z = sur.intercept;
-  let idx = 0;
-
+  const featureVec: number[] = [];
   const normVector: Array<{ key: string; raw: number; z_score: number }> = [];
   for (let i = 0; i < sur.num_cols.length; i++) {
     const col = sur.num_cols[i] as keyof typeof eng;
     const rawVal = Number(eng[col] ?? 0);
     const scaled = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
+    featureVec.push(scaled);
     normVector.push({
       key: String(sur.num_cols[i]),
       raw: Number(rawVal.toFixed(2)),
       z_score: Number(scaled.toFixed(3)),
     });
-    z += scaled * sur.weights[idx];
-    idx++;
   }
   normVector.sort((a, b) => Math.abs(b.z_score) - Math.abs(a.z_score));
 
@@ -439,27 +450,39 @@ export function predictEdgeCalibrated(
     const val = String(input[colName] ?? eng[colName as keyof typeof eng] ?? '');
     const cats = sur.cat_categories[c] || [];
     for (let j = 1; j < cats.length; j++) {
-      const encoded = val === cats[j] ? 1 : 0;
-      z += encoded * sur.weights[idx];
-      idx++;
+      featureVec.push(val === cats[j] ? 1 : 0);
     }
   }
 
-  const prob = sigmoid(z);
-  const envHeuristic = sigmoid(
-    -1.35 +
-      (eng.Acid_Water_Flag ? 0.95 : 0) +
-      (input.Water_Turbidity !== 'Jernih' ? 0.55 : 0) +
-      Math.min(eng.Medical_Shock_Cost / 300000, 1.5) +
-      eng.Macro_Stress_Idx * 0.45
-  );
-  const finHeuristic = sigmoid(
-    -1.65 +
-      eng.Late_History_Count * 0.72 +
-      (eng.Rent_to_Income_Ratio - 0.35) * 3.1 +
-      (eng.Discretionary_Cash < 250000 ? 0.68 : -0.25)
-  );
-  const voteComposite = 0.35 * envHeuristic + 0.65 * finHeuristic;
+  const evalLinear = (intercept: number, weights: number[]) => {
+    let acc = intercept;
+    const n = Math.min(featureVec.length, weights.length);
+    for (let i = 0; i < n; i++) acc += featureVec[i] * weights[i];
+    return sigmoid(acc);
+  };
+
+  const prob = evalLinear(sur.intercept, sur.weights);
+  const envProb = sur.env_surrogate
+    ? evalLinear(sur.env_surrogate.intercept, sur.env_surrogate.weights)
+    : sigmoid(
+        -1.35 +
+          (eng.Acid_Water_Flag ? 0.95 : 0) +
+          (input.Water_Turbidity !== 'Jernih' ? 0.55 : 0) +
+          Math.min(eng.Medical_Shock_Cost / 300000, 1.5) +
+          eng.Macro_Stress_Idx * 0.45
+      );
+  const finProb = sur.fin_surrogate
+    ? evalLinear(sur.fin_surrogate.intercept, sur.fin_surrogate.weights)
+    : sigmoid(
+        -1.65 +
+          eng.Late_History_Count * 0.72 +
+          (eng.Rent_to_Income_Ratio - 0.35) * 3.1 +
+          (eng.Discretionary_Cash < 250000 ? 0.68 : -0.25)
+      );
+
+  const wEnv = sur.w_env ?? artifacts.primary_model.w_env ?? 0.5;
+  const wFin = sur.w_fin ?? artifacts.primary_model.w_fin ?? 1 - wEnv;
+  const voteComposite = wEnv * envProb + wFin * finProb;
 
   let tierBadge: 'danger' | 'warning' | 'success' = 'success';
   let tierTitle = 'Tier 1: Hijau (Aman / Likuiditas Lancar)';
@@ -470,7 +493,7 @@ export function predictEdgeCalibrated(
     tierTitle = 'Tier 3: Merah (Kritis / Potensi Gagal Bayar Tinggi)';
     actionRec =
       'Intervensi Tegas Segera: Negosiasi split-payment H-7 sebelum jatuh tempo dan kirim pengingat resmi.';
-  } else if (prob >= 0.45) {
+  } else if (prob >= warningThreshold) {
     tierBadge = 'warning';
     tierTitle = 'Tier 2: Kuning (Waspada / Preventif Fasilitas)';
     actionRec =
@@ -479,7 +502,7 @@ export function predictEdgeCalibrated(
 
   return {
     status: 'success',
-    engine: 'Edge TypeScript Calibrated Surrogate',
+    engine: sur.env_surrogate ? 'Edge Dynamic Surrogate (Stage 1/2/3 Calibrated)' : 'Edge TypeScript Calibrated Surrogate',
     prob_default_pct: Number((prob * 100).toFixed(2)),
     prob_safe_pct: Number(((1 - prob) * 100).toFixed(2)),
     pred_binary: prob >= threshold ? 1 : 0,
@@ -487,8 +510,8 @@ export function predictEdgeCalibrated(
     tier_badge: tierBadge,
     action_recommendation: actionRec,
     stage_breakdown: {
-      level1_env_expert_pct: Number((envHeuristic * 100).toFixed(2)),
-      level1_fin_expert_pct: Number((finHeuristic * 100).toFixed(2)),
+      level1_env_expert_pct: Number((envProb * 100).toFixed(2)),
+      level1_fin_expert_pct: Number((finProb * 100).toFixed(2)),
       level2_soft_vote_pct: Number((voteComposite * 100).toFixed(2)),
       level3_rf_final_pct: Number((prob * 100).toFixed(2)),
     },
@@ -506,7 +529,7 @@ export function predictEdgeCalibrated(
       acid_water_flag: eng.Acid_Water_Flag,
       ac_token_flag: eng.AC_Token_Flag,
       threshold_calibrated: threshold,
-      medical_visit_count: eng.Medical_Visit_Count,
+      warning_threshold: warningThreshold,
       bpjs_status: eng.BPJS_Status,
       raw_medical_cost_idr: Math.round(eng.Raw_Medical_Cost),
       effective_medical_oop_idr: Math.round(eng.Medical_Shock_Cost),

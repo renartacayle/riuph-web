@@ -31,6 +31,46 @@ export interface WeatherSnapshot {
   updated_at?: string;
 }
 
+export interface LivingCommodityItem {
+  id: number;
+  name: string;
+  unit: string;
+  monthly_qty: number;
+  price_today_idr: number;
+  gap_pct: number;
+  monthly_spend_idr: number;
+}
+
+export interface LivingBenchmark {
+  region: string;
+  monthly_kost_living_idr: number;
+  raw_food_basket_idr: number;
+  warung_multiplier: number;
+  worldbank_cpi_pct: number | null;
+  worldbank_cpi_year: string | null;
+  commodities: LivingCommodityItem[];
+  source: string;
+  live: boolean;
+  updated_at?: string;
+}
+
+export interface NormalizationFeatureStat {
+  key: string;
+  label: string;
+  mean: number;
+  std: number;
+  min: number;
+  max: number;
+  median: number;
+}
+
+export interface NormalizationStats {
+  method: string;
+  fit_scope: string;
+  feature_count: number;
+  features: NormalizationFeatureStat[];
+}
+
 export interface ModelBenchmark {
   name: string;
   is_primary: boolean;
@@ -82,6 +122,7 @@ export interface PredictionInput {
   Room_Type: string;
   Electricity_Model: string;
   Monthly_Rent: number;
+  Basic_Living_Cost?: number;
   Rent_to_Income_Ratio: number;
   Late_History_Count: number;
   DXY_Index: number;
@@ -152,6 +193,8 @@ export interface DataminingArtifacts {
   roc_curve: Array<{ fpr: number; tpr: number }>;
   macro_snapshot: MacroSnapshot;
   weather_snapshot?: WeatherSnapshot;
+  living_benchmark?: LivingBenchmark;
+  normalization_stats?: NormalizationStats;
   kostku_operational: KostKuTenantRecord[];
   edge_surrogate: EdgeSurrogate;
 }
@@ -173,6 +216,7 @@ export interface PredictionResult {
   };
   audit_metrics: {
     income_est_idr: number;
+    basic_living_cost_idr?: number;
     discretionary_cash_idr: number;
     macro_stress_idx: number;
     acid_water_flag: number;
@@ -183,6 +227,7 @@ export interface PredictionResult {
     raw_medical_cost_idr?: number;
     effective_medical_oop_idr?: number;
     bpjs_savings_idr?: number;
+    normalized_top_features?: Array<{ key: string; raw: number; z_score: number }>;
   };
   message?: string;
 }
@@ -224,6 +269,26 @@ export const REQUIRED_CSV_COLUMNS = [
   'IHSG_Composite',
 ];
 
+export const TEMPLATE_CSV_COLUMNS = [
+  'Water_Source',
+  'Water_pH',
+  'Water_Turbidity',
+  'Health_Issue_Last3M',
+  'Medical_Shock_Cost',
+  'Medical_Visit_Count',
+  'BPJS_Status',
+  'Room_Type',
+  'Electricity_Model',
+  'Monthly_Rent',
+  'Basic_Living_Cost',
+  'Rent_to_Income_Ratio',
+  'Late_History_Count',
+  'DXY_Index',
+  'USD_IDR_Rate',
+  'JPY_Vol_Idx',
+  'IHSG_Composite',
+];
+
 export function computeEngineeredFeatures(input: PredictionInput) {
   const ratio = Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
   const rent = Number(input.Monthly_Rent) || 850000;
@@ -249,7 +314,16 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const ihsg = Number(input.IHSG_Composite) || 5410.69;
 
   const Income_Est = rent / ratio;
-  const Discretionary_Cash = Income_Est - rent - effectiveMedCost;
+  const rawLiving =
+    input.Basic_Living_Cost !== undefined && Number.isFinite(Number(input.Basic_Living_Cost))
+      ? Math.max(0, Number(input.Basic_Living_Cost))
+      : (() => {
+          const baseLiving = input.Room_Type === 'Kamar AC' ? 1100000 : 875000;
+          const incScaled = Math.min(1550000, Math.max(750000, Income_Est * 0.3));
+          return Math.round((Math.min(1850000, Math.max(650000, 0.6 * baseLiving + 0.4 * incScaled))) / 25000) * 25000;
+        })();
+  const Living_Cost_Ratio = Math.min(Math.max(rawLiving / Math.max(Income_Est, 1), 0.05), 1.5);
+  const Discretionary_Cash = Income_Est - rent - effectiveMedCost - rawLiving;
   const Late_Rent_Interact = late * ratio;
   const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
   const AC_Token_Flag =
@@ -263,6 +337,7 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   return {
     Water_pH: ph,
     Medical_Shock_Cost: effectiveMedCost,
+    Effective_Medical_OOP: effectiveMedCost,
     Raw_Medical_Cost: rawMedCost,
     BPJS_Savings: bpjsSavings,
     Medical_Visit_Count: visitCount,
@@ -275,6 +350,8 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     AC_Token_Flag,
     Macro_Stress_Idx,
     Monthly_Rent: rent,
+    Basic_Living_Cost: rawLiving,
+    Living_Cost_Ratio,
     Rent_to_Income_Ratio: ratio,
     Late_History_Count: late,
     Income_Est,
@@ -300,17 +377,24 @@ export function predictEdgeCalibrated(
   let z = sur.intercept;
   let idx = 0;
 
+  const normVector: Array<{ key: string; raw: number; z_score: number }> = [];
   for (let i = 0; i < sur.num_cols.length; i++) {
     const col = sur.num_cols[i] as keyof typeof eng;
     const rawVal = Number(eng[col] ?? 0);
     const scaled = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
+    normVector.push({
+      key: String(sur.num_cols[i]),
+      raw: Number(rawVal.toFixed(2)),
+      z_score: Number(scaled.toFixed(3)),
+    });
     z += scaled * sur.weights[idx];
     idx++;
   }
+  normVector.sort((a, b) => Math.abs(b.z_score) - Math.abs(a.z_score));
 
   for (let c = 0; c < sur.cat_cols.length; c++) {
     const colName = sur.cat_cols[c] as keyof PredictionInput;
-    const val = String(input[colName] ?? '');
+    const val = String(input[colName] ?? eng[colName as keyof typeof eng] ?? '');
     const cats = sur.cat_categories[c] || [];
     for (let j = 1; j < cats.length; j++) {
       const encoded = val === cats[j] ? 1 : 0;
@@ -331,7 +415,7 @@ export function predictEdgeCalibrated(
     -1.65 +
       eng.Late_History_Count * 0.72 +
       (eng.Rent_to_Income_Ratio - 0.35) * 3.1 +
-      (eng.Discretionary_Cash < 600000 ? 0.65 : -0.25)
+      (eng.Discretionary_Cash < 250000 ? 0.68 : -0.25)
   );
   const voteComposite = 0.35 * envHeuristic + 0.65 * finHeuristic;
 
@@ -368,6 +452,7 @@ export function predictEdgeCalibrated(
     },
     audit_metrics: {
       income_est_idr: Math.round(eng.Income_Est),
+      basic_living_cost_idr: Math.round(eng.Basic_Living_Cost),
       discretionary_cash_idr: Math.round(eng.Discretionary_Cash),
       macro_stress_idx: Number(eng.Macro_Stress_Idx.toFixed(4)),
       acid_water_flag: eng.Acid_Water_Flag,
@@ -378,6 +463,7 @@ export function predictEdgeCalibrated(
       raw_medical_cost_idr: Math.round(eng.Raw_Medical_Cost),
       effective_medical_oop_idr: Math.round(eng.Medical_Shock_Cost),
       bpjs_savings_idr: Math.round(eng.BPJS_Savings),
+      normalized_top_features: normVector.slice(0, 6),
     },
   };
 }
@@ -448,15 +534,29 @@ export function parseAndEvaluateCsv(
       return Number.isFinite(n) ? n : fb;
     };
 
+    const healthIssue = getNum('Health_Issue_Last3M', 0);
+    const hasVisitCol = idxMap['Medical_Visit_Count'] !== undefined;
+    const bpjsRaw = getStr('BPJS_Status', '').trim();
+
     const input: PredictionInput = {
       Water_Source: getStr('Water_Source', 'Sumur Bor'),
       Water_pH: getNum('Water_pH', 6.5),
       Water_Turbidity: getStr('Water_Turbidity', 'Jernih'),
-      Health_Issue_Last3M: getNum('Health_Issue_Last3M', 0),
+      Health_Issue_Last3M: healthIssue,
       Medical_Shock_Cost: getNum('Medical_Shock_Cost', 0),
+      Medical_Visit_Count: hasVisitCol
+        ? getNum('Medical_Visit_Count', healthIssue > 0 ? 1 : 0)
+        : healthIssue > 0
+        ? 1
+        : 0,
+      BPJS_Status: bpjsRaw === 'Ditanggung BPJS' ? 'Ditanggung BPJS' : 'Mandiri / Non-BPJS',
       Room_Type: getStr('Room_Type', 'Kamar AC'),
       Electricity_Model: getStr('Electricity_Model', 'Token Mandiri'),
       Monthly_Rent: getNum('Monthly_Rent', 850000),
+      Basic_Living_Cost:
+        idxMap['Basic_Living_Cost'] !== undefined
+          ? getNum('Basic_Living_Cost', 1045000)
+          : artifacts.living_benchmark?.monthly_kost_living_idr ?? 1045000,
       Rent_to_Income_Ratio: getNum('Rent_to_Income_Ratio', 0.4),
       Late_History_Count: getNum('Late_History_Count', 0),
       DXY_Index: getNum('DXY_Index', artifacts.macro_snapshot.DXY_Index),

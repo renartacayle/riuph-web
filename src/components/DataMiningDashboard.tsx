@@ -766,7 +766,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {artifacts.ablation.map((a) => (
                       <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                        <div className="text-xs font-medium text-[#161615] truncate">{a.stage}</div>
+                        <div className="text-xs font-medium text-[#161615] leading-snug">{a.stage}</div>
                         <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
                           AUC {a.roc_auc.toFixed(4)}
                         </div>
@@ -792,7 +792,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap shrink-0 ${
                         macro.live
                           ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
                           : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
@@ -1004,7 +1004,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         </td>
                         <td className="py-3.5 px-3">
                           <span
-                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[t.severity]}`}
+                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}
                           >
                             {t.tier}
                           </span>

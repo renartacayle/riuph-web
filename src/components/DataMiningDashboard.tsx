@@ -204,7 +204,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     let mounted = true;
     (async () => {
       const ok = await probePythonBackend(pythonApiUrl);
-      if (mounted && !ok) {
+      if (mounted && ok) {
+        try {
+          const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formInput),
+          });
+          if (resp.ok) {
+            const res = (await resp.json()) as PredictionResult;
+            if (mounted && res.status === 'success') setPrediction(res);
+          }
+        } catch {
+          // Retain edge prediction
+        }
+      } else if (mounted && !ok) {
         await refreshLiveMacro(false);
       }
     })();

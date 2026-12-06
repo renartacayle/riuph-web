@@ -764,12 +764,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">
-            Harga Pokok Hidup / Bln (Rp)
+            Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)
           </label>
           <input
             type="number"
             min={0}
-            max={25000000}
             step={25000}
             value={
               formInput.Basic_Living_Cost ??

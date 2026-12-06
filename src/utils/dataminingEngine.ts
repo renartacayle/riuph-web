@@ -318,11 +318,10 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     input.Basic_Living_Cost !== undefined && Number.isFinite(Number(input.Basic_Living_Cost))
       ? Math.max(0, Number(input.Basic_Living_Cost))
       : (() => {
-          const baseLiving = input.Room_Type === 'Kamar AC' ? 1100000 : 875000;
-          const incScaled = Math.min(1550000, Math.max(750000, Income_Est * 0.3));
-          return Math.round((Math.min(1850000, Math.max(650000, 0.6 * baseLiving + 0.4 * incScaled))) / 25000) * 25000;
+          const baseLiving = input.Room_Type === 'Kamar AC' ? 1045000 : 850000;
+          return Math.max(0, Math.round((0.6 * baseLiving + 0.4 * (Income_Est * 0.3)) / 25000) * 25000);
         })();
-  const Living_Cost_Ratio = Math.min(Math.max(rawLiving / Math.max(Income_Est, 1), 0.05), 1.5);
+  const Living_Cost_Ratio = Math.max(0, rawLiving / Math.max(Income_Est, 1));
   const Discretionary_Cash = Income_Est - rent - effectiveMedCost - rawLiving;
   const Late_Rent_Interact = late * ratio;
   const Acid_Water_Flag = ph < 6.2 ? 1 : 0;

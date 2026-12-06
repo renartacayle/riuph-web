@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-06T23:03:03.860129+00:00",
-  "dataset_source": "dataset_kostku_2400.csv + KostKu DB Realtime (Dynamic Winners Applied)",
+  "generated_at": "2026-12-06T23:12:46.030583+00:00",
+  "dataset_source": "dataset_kostku_2400.csv + KostKu DB Realtime (Isotonic Calibrated + Monotone XGBoost + Zero-Leakage)",
   "dataset_stats": {
     "total_rows": 2405,
     "train_rows": 1925,
@@ -12,41 +12,43 @@
   },
   "primary_model": {
     "architecture": "Hierarchical Level Voting (XGBoost Domain Experts -> Soft-Voting -> Random Forest)",
-    "calibrated_threshold": 0.75,
-    "warning_threshold": 0.23,
-    "w_env": 0.5,
-    "w_fin": 0.5,
+    "calibrated_threshold": 0.9,
+    "warning_threshold": 0.21,
+    "w_env": 0.45,
+    "w_fin": 0.55,
     "metrics": {
-      "threshold": 0.75,
+      "threshold": 0.9,
       "tn": 372,
       "fp": 0,
-      "fn": 106,
-      "tp": 2,
-      "accuracy": 0.7792,
-      "balanced_accuracy": 0.5093,
+      "fn": 100,
+      "tp": 8,
+      "accuracy": 0.7917,
+      "balanced_accuracy": 0.537,
       "precision": 1.0,
-      "recall": 0.0185,
-      "f1_score": 0.0364,
-      "roc_auc": 0.8018,
-      "pr_auc": 0.5884
+      "recall": 0.0741,
+      "f1_score": 0.1379,
+      "roc_auc": 0.8117,
+      "pr_auc": 0.6028,
+      "brier_score": 0.1324
     }
   },
   "benchmarks": [
     {
       "name": "Hierarchical XGBoost -> RF (Utama)",
       "is_primary": true,
-      "threshold": 0.75,
+      "threshold": 0.9,
       "tn": 372,
       "fp": 0,
-      "fn": 106,
-      "tp": 2,
-      "accuracy": 0.7792,
-      "balanced_accuracy": 0.5093,
+      "fn": 100,
+      "tp": 8,
+      "accuracy": 0.7917,
+      "balanced_accuracy": 0.537,
       "precision": 1.0,
-      "recall": 0.0185,
-      "f1_score": 0.0364,
-      "roc_auc": 0.8018,
-      "pr_auc": 0.5884
+      "recall": 0.0741,
+      "f1_score": 0.1379,
+      "roc_auc": 0.8117,
+      "pr_auc": 0.6028,
+      "brier_score": 0.1324
     },
     {
       "name": "Flat Random Forest (Proposal Awal)",
@@ -61,8 +63,9 @@
       "precision": 0.5946,
       "recall": 0.4074,
       "f1_score": 0.4835,
-      "roc_auc": 0.7805,
-      "pr_auc": 0.5462
+      "roc_auc": 0.7817,
+      "pr_auc": 0.545,
+      "brier_score": 0.1468
     },
     {
       "name": "XGBoost Single-Stage",
@@ -78,7 +81,8 @@
       "recall": 0.2963,
       "f1_score": 0.4025,
       "roc_auc": 0.7995,
-      "pr_auc": 0.5605
+      "pr_auc": 0.5605,
+      "brier_score": 0.1357
     },
     {
       "name": "Decision Tree (CART)",
@@ -94,7 +98,8 @@
       "recall": 0.6481,
       "f1_score": 0.5147,
       "roc_auc": 0.7385,
-      "pr_auc": 0.4946
+      "pr_auc": 0.4946,
+      "brier_score": 0.2022
     },
     {
       "name": "Logistic Regression (Balanced)",
@@ -110,7 +115,8 @@
       "recall": 0.7685,
       "f1_score": 0.5784,
       "roc_auc": 0.8145,
-      "pr_auc": 0.6179
+      "pr_auc": 0.6179,
+      "brier_score": 0.1709
     }
   ],
   "ablation": [
@@ -140,77 +146,77 @@
     {
       "key": "level2_soft_vote",
       "feature": "Level 2 Soft-Voting Composite",
-      "importance_pct": 21.13
+      "importance_pct": 20.94
     },
     {
       "key": "num__Late_Rent_Interact",
       "feature": "Interaksi Telat x Beban Sewa",
-      "importance_pct": 15.15
+      "importance_pct": 14.47
     },
     {
       "key": "xgb_fin_expert",
       "feature": "XGBoost Financial Expert",
-      "importance_pct": 11.21
-    },
-    {
-      "key": "num__Late_History_Count",
-      "feature": "Riwayat Keterlambatan Bayar",
-      "importance_pct": 8.6
+      "importance_pct": 11.99
     },
     {
       "key": "xgb_env_expert",
       "feature": "XGBoost Environment Expert",
-      "importance_pct": 8.28
+      "importance_pct": 8.38
+    },
+    {
+      "key": "num__Late_History_Count",
+      "feature": "Riwayat Keterlambatan Bayar",
+      "importance_pct": 7.89
     },
     {
       "key": "num__Medical_Shock_Cost",
       "feature": "Biaya Medis Darurat (Raw)",
-      "importance_pct": 6.52
+      "importance_pct": 6.05
     },
     {
       "key": "num__Effective_Medical_OOP",
       "feature": "Beban Obat Out-of-Pocket",
-      "importance_pct": 5.36
+      "importance_pct": 5.18
     },
     {
       "key": "num__Water_pH",
       "feature": "Kadar pH Air Sumur",
-      "importance_pct": 2.72
-    },
-    {
-      "key": "num__Medical_Visit_Count",
-      "feature": "Riwayat Berobat (Visit 3 Bln)",
-      "importance_pct": 1.92
+      "importance_pct": 2.77
     },
     {
       "key": "cat__Health_Issue_Last3M_1",
       "feature": "Health_Issue_Last3M_1",
-      "importance_pct": 1.84
+      "importance_pct": 1.85
+    },
+    {
+      "key": "num__Macro_Stress_Idx",
+      "feature": "Indeks Tekanan Makro (DXY/IDR/IHSG)",
+      "importance_pct": 1.78
     }
   ],
   "tier_summary": [
     {
       "tier": "Tier 3: Kritis (Merah)",
-      "total": 2,
-      "actual_default": 2,
+      "total": 8,
+      "actual_default": 8,
       "actual_safe": 0,
       "precision_in_tier": 100.0,
       "action": "Negosiasi split-payment H-7 & pengingat resmi."
     },
     {
       "tier": "Tier 2: Waspada (Kuning)",
-      "total": 156,
-      "actual_default": 75,
-      "actual_safe": 81,
-      "precision_in_tier": 48.08,
+      "total": 164,
+      "actual_default": 72,
+      "actual_safe": 92,
+      "precision_in_tier": 43.9,
       "action": "Audit pH air sumur/filter & opsi token hemat."
     },
     {
       "tier": "Tier 1: Aman (Hijau)",
-      "total": 322,
-      "actual_default": 31,
-      "actual_safe": 291,
-      "precision_in_tier": 9.63,
+      "total": 308,
+      "actual_default": 28,
+      "actual_safe": 280,
+      "precision_in_tier": 9.09,
       "action": "Monitoring berkala; tidak perlu intervensi."
     }
   ],
@@ -220,100 +226,112 @@
       "tpr": 0.0
     },
     {
-      "fpr": 0.0054,
-      "tpr": 0.1019
+      "fpr": 0.0027,
+      "tpr": 0.0741
     },
     {
-      "fpr": 0.0161,
-      "tpr": 0.1667
+      "fpr": 0.0108,
+      "tpr": 0.1481
     },
     {
-      "fpr": 0.0296,
+      "fpr": 0.0188,
       "tpr": 0.2037
     },
     {
-      "fpr": 0.0403,
-      "tpr": 0.2685
+      "fpr": 0.0269,
+      "tpr": 0.2963
+    },
+    {
+      "fpr": 0.0457,
+      "tpr": 0.3241
     },
     {
       "fpr": 0.0645,
-      "tpr": 0.3148
+      "tpr": 0.3611
     },
     {
-      "fpr": 0.0699,
-      "tpr": 0.3889
+      "fpr": 0.0726,
+      "tpr": 0.4259
     },
     {
-      "fpr": 0.0806,
-      "tpr": 0.4537
+      "fpr": 0.0833,
+      "tpr": 0.463
     },
     {
-      "fpr": 0.086,
-      "tpr": 0.4907
+      "fpr": 0.0887,
+      "tpr": 0.537
     },
     {
-      "fpr": 0.1022,
-      "tpr": 0.5648
+      "fpr": 0.1129,
+      "tpr": 0.6019
     },
     {
-      "fpr": 0.1183,
-      "tpr": 0.5926
+      "fpr": 0.1774,
+      "tpr": 0.6944
     },
     {
-      "fpr": 0.1505,
-      "tpr": 0.6574
+      "fpr": 0.2392,
+      "tpr": 0.7407
     },
     {
-      "fpr": 0.1747,
-      "tpr": 0.6852
+      "fpr": 0.2608,
+      "tpr": 0.7593
     },
     {
-      "fpr": 0.2151,
-      "tpr": 0.7037
-    },
-    {
-      "fpr": 0.2581,
-      "tpr": 0.7315
-    },
-    {
-      "fpr": 0.2742,
-      "tpr": 0.7685
-    },
-    {
-      "fpr": 0.3333,
+      "fpr": 0.3065,
       "tpr": 0.7963
     },
     {
-      "fpr": 0.379,
+      "fpr": 0.371,
       "tpr": 0.8148
     },
     {
-      "fpr": 0.414,
+      "fpr": 0.3952,
       "tpr": 0.8426
     },
     {
-      "fpr": 0.6183,
-      "tpr": 0.8611
+      "fpr": 0.4328,
+      "tpr": 0.8426
     },
     {
-      "fpr": 0.6452,
+      "fpr": 0.4812,
+      "tpr": 0.8519
+    },
+    {
+      "fpr": 0.5349,
+      "tpr": 0.8704
+    },
+    {
+      "fpr": 0.5726,
+      "tpr": 0.8796
+    },
+    {
+      "fpr": 0.6102,
       "tpr": 0.8981
     },
     {
-      "fpr": 0.6962,
+      "fpr": 0.6613,
       "tpr": 0.9167
     },
     {
-      "fpr": 0.7285,
+      "fpr": 0.6828,
       "tpr": 0.9444
     },
     {
-      "fpr": 0.7849,
-      "tpr": 0.963
+      "fpr": 0.7097,
+      "tpr": 0.9444
     },
     {
-      "fpr": 0.8548,
+      "fpr": 0.7608,
+      "tpr": 0.9444
+    },
+    {
+      "fpr": 0.8898,
       "tpr": 0.9907
+    },
+    {
+      "fpr": 0.9651,
+      "tpr": 1.0
     },
     {
       "fpr": 1.0,
@@ -321,11 +339,11 @@
     }
   ],
   "macro_snapshot": {
-    "DXY_Index": 104.94,
+    "DXY_Index": 104.97,
     "USD_IDR_Rate": 18415.0,
     "JPY_Vol_Idx": 4.87,
     "IHSG_Composite": 5410.69,
-    "JPY_Rate": 160.67,
+    "JPY_Rate": 160.68,
     "source": "Yahoo Finance Live Feed",
     "live": true,
     "fetched_symbols": [
@@ -338,9 +356,9 @@
     "details": {
       "dxy": {
         "symbol": "DX-Y.NYB",
-        "price": 104.94,
+        "price": 104.97,
         "prev": 102.3,
-        "change_pct": 2.59
+        "change_pct": 2.61
       },
       "usdidr": {
         "symbol": "USDIDR=X",
@@ -350,9 +368,9 @@
       },
       "jpy": {
         "symbol": "JPY=X",
-        "price": 160.67,
+        "price": 160.68,
         "prev": 158.47,
-        "change_pct": 1.39,
+        "change_pct": 1.4,
         "annualized_vol_20d": 4.87
       },
       "ihsg": {
@@ -362,7 +380,7 @@
         "change_pct": 9.98
       }
     },
-    "updated_at": "2026-12-06T23:02:43.826575+00:00"
+    "updated_at": "2026-12-06T23:12:07.600977+00:00"
   },
   "weather_snapshot": {
     "location": "Semarang Tengah (Kostku Residence Udinus)",
@@ -375,7 +393,7 @@
     "ac_heat_stress": true,
     "source": "Open-Meteo Semarang Live",
     "live": true,
-    "updated_at": "2026-12-06T23:02:44.426756+00:00"
+    "updated_at": "2026-12-06T23:12:08.215115+00:00"
   },
   "living_benchmark": {
     "region": "Jawa Tengah · Kota Semarang (Konsumen Retail)",
@@ -387,7 +405,7 @@
     "commodities": [],
     "source": "Cached KHL Baseline",
     "live": false,
-    "updated_at": "2026-12-06T23:02:44.426778+00:00"
+    "updated_at": "2026-12-06T23:12:08.215139+00:00"
   },
   "normalization_stats": {
     "method": "StandardScaler (Z-Score: z = (x - μ) / σ) + Min-Max [0, 1] Reference",
@@ -569,9 +587,9 @@
         "key": "Macro_Stress_Idx",
         "label": "Indeks Tekanan Makro",
         "mean": 0.0495,
-        "std": 0.3017,
+        "std": 0.3018,
         "min": -1.1805,
-        "max": 1.7396,
+        "max": 1.7432,
         "median": 0.0441
       }
     ]
@@ -613,14 +631,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 71.81,
-      "p_env_pct": 81.81,
-      "p_fin_pct": 41.19,
+      "prob_default_pct": 86.53,
+      "p_env_pct": 79.39,
+      "p_fin_pct": 39.2,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -661,14 +679,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 70.98,
-      "p_env_pct": 71.23,
-      "p_fin_pct": 40.53,
+      "prob_default_pct": 84.36,
+      "p_env_pct": 68.15,
+      "p_fin_pct": 39.2,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -709,14 +727,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 61.69,
-      "p_env_pct": 79.2,
-      "p_fin_pct": 42.1,
+      "prob_default_pct": 77.21,
+      "p_env_pct": 79.39,
+      "p_fin_pct": 39.21,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -757,14 +775,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 23.77,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 9.8,
+      "prob_default_pct": 26.09,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 8.6,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -805,14 +823,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -853,14 +871,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 35.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.12,
+      "prob_default_pct": 35.45,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 18.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -901,14 +919,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -949,14 +967,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 35.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.12,
+      "prob_default_pct": 35.45,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 18.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -997,14 +1015,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1045,14 +1063,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 35.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.12,
+      "prob_default_pct": 35.45,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 18.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1093,14 +1111,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1141,14 +1159,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 35.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.12,
+      "prob_default_pct": 35.45,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 18.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1189,14 +1207,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 35.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.12,
+      "prob_default_pct": 35.45,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 18.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1237,14 +1255,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1285,14 +1303,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 36.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.67,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.7,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1333,14 +1351,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 36.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.67,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.7,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1381,14 +1399,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 36.87,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.67,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.7,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1429,14 +1447,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1477,14 +1495,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1525,14 +1543,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 19.03,
-      "p_env_pct": 22.56,
-      "p_fin_pct": 19.8,
+      "prob_default_pct": 18.5,
+      "p_env_pct": 26.67,
+      "p_fin_pct": 18.48,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1573,14 +1591,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 37.68,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.5,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.21,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1621,14 +1639,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 37.68,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.5,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.21,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1669,21 +1687,21 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 104.94,
+        "DXY_Index": 104.97,
         "USD_IDR_Rate": 18415.0,
         "JPY_Vol_Idx": 4.87,
         "IHSG_Composite": 5410.69
       },
-      "prob_default_pct": 37.68,
-      "p_env_pct": 45.54,
-      "p_fin_pct": 20.5,
+      "prob_default_pct": 38.79,
+      "p_env_pct": 51.09,
+      "p_fin_pct": 20.21,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
     }
   ],
   "edge_surrogate": {
-    "intercept": -1.294187,
+    "intercept": -1.311922,
     "num_cols": [
       "Water_pH",
       "Medical_Shock_Cost",
@@ -1713,60 +1731,60 @@
       "Late_Rent_Interact"
     ],
     "num_mean": [
-      6.640038,
-      75319.583333,
-      0.623333,
-      50998.4375,
-      25073.229167,
-      104.511708,
-      16011.975,
-      16.486075,
-      7470.244667,
-      0.22875,
-      0.30875,
-      0.045655,
-      1292875.0,
-      1223489.583333,
-      0.407126,
-      0.86,
-      0.32625,
-      0.180417,
-      0.127917,
-      342875.0,
-      2461033.916727,
-      0.413475,
-      0.591667,
-      3458945.48227,
-      548707.461437,
-      0.245122
+      6.641896,
+      76435.324675,
+      0.632208,
+      52172.753247,
+      24805.428571,
+      104.51254,
+      16019.587013,
+      16.42427,
+      7465.054208,
+      0.227532,
+      0.314805,
+      0.049541,
+      1291272.727273,
+      1215350.649351,
+      0.407937,
+      0.87013,
+      0.335065,
+      0.180779,
+      0.127792,
+      348103.896104,
+      2428011.819268,
+      0.415783,
+      0.584416,
+      3432541.35024,
+      525641.324266,
+      0.243487
     ],
     "num_scale": [
-      0.642944,
-      137077.863943,
-      1.052674,
-      119329.764897,
-      71123.094973,
-      1.203208,
-      228.740973,
-      3.086036,
-      128.567619,
-      0.420028,
-      0.461978,
-      0.291691,
-      552269.243855,
-      876860.260565,
-      0.284002,
-      1.145455,
-      0.46884,
-      0.384534,
-      0.333997,
-      465413.41949,
-      1812075.428713,
-      0.1251,
-      0.763717,
-      1960413.654898,
-      1580427.220519,
-      0.33955
+      0.641149,
+      138724.035498,
+      1.066029,
+      120992.121346,
+      71645.341592,
+      1.193546,
+      257.514692,
+      3.117548,
+      166.079888,
+      0.419239,
+      0.464438,
+      0.301759,
+      556726.695903,
+      868706.349235,
+      0.283053,
+      1.153995,
+      0.472013,
+      0.384835,
+      0.333858,
+      468787.094378,
+      1806813.176011,
+      0.124803,
+      0.763292,
+      1968343.1926,
+      1579545.324712,
+      0.342652
     ],
     "cat_cols": [
       "Water_Source",
@@ -1841,119 +1859,119 @@
       "cat__Electricity_Model_Token Mandiri"
     ],
     "weights": [
-      -0.121262,
-      0.428336,
-      -0.308067,
-      0.342349,
-      0.127824,
-      -0.019802,
-      0.124437,
-      0.129503,
-      -0.065119,
-      0.202383,
-      0.416777,
-      0.084686,
-      0.092672,
-      -0.142006,
-      0.16512,
-      -0.418959,
-      0.002124,
-      0.030747,
-      0.021533,
-      0.307636,
-      -0.099426,
-      0.310815,
-      0.843504,
-      0.061572,
-      0.006337,
-      0.133223,
-      -0.061976,
-      -0.276777,
-      -0.107472,
-      0.057423,
-      0.17669,
-      -0.109561,
-      -0.11302,
-      -0.251124
+      -0.069002,
+      0.5002,
+      -0.272694,
+      0.323566,
+      0.091181,
+      -0.023073,
+      0.110257,
+      0.14736,
+      -0.060485,
+      0.211987,
+      0.386896,
+      0.089002,
+      0.118867,
+      -0.100227,
+      0.108764,
+      -0.227452,
+      0.069214,
+      0.038356,
+      -0.077031,
+      0.102968,
+      0.008143,
+      0.263502,
+      0.730185,
+      0.010754,
+      -0.028717,
+      0.204063,
+      -0.067061,
+      -0.143205,
+      -0.035324,
+      -0.011916,
+      0.163084,
+      -0.232858,
+      -0.077513,
+      -0.210617
     ],
-    "w_env": 0.5,
-    "w_fin": 0.5,
+    "w_env": 0.45,
+    "w_fin": 0.55,
     "env_surrogate": {
-      "intercept": -1.282551,
+      "intercept": -1.281566,
       "weights": [
-        -0.029246,
-        0.343254,
-        -0.031369,
-        0.174727,
-        0.070794,
-        -0.002936,
-        0.086346,
-        0.100101,
-        -0.028064,
-        0.161179,
-        0.19166,
-        0.063588,
-        0.007382,
-        0.009534,
-        -0.01461,
-        -0.017092,
-        0.002394,
-        0.008871,
-        0.001056,
-        0.003612,
-        -0.002626,
-        0.023532,
-        0.000653,
-        0.021929,
-        0.005075,
-        0.0502,
-        -0.017048,
-        -0.060635,
-        0.03374,
-        0.035812,
-        -0.068751,
-        0.024257,
-        -0.1772,
-        0.027335
+        -0.034338,
+        0.329093,
+        -0.030571,
+        0.1948,
+        0.071864,
+        -0.006464,
+        0.097353,
+        0.100998,
+        -0.038737,
+        0.166265,
+        0.204343,
+        0.072126,
+        0.009251,
+        0.000136,
+        -0.000846,
+        -0.016122,
+        0.007273,
+        0.008567,
+        0.002427,
+        -0.001837,
+        0.001145,
+        0.023192,
+        0.032498,
+        0.018235,
+        0.005011,
+        0.024892,
+        -0.008384,
+        -0.063958,
+        0.037556,
+        0.040684,
+        -0.07149,
+        0.022727,
+        -0.166723,
+        0.009674
       ]
     },
     "fin_surrogate": {
-      "intercept": -1.124265,
+      "intercept": -1.148089,
       "weights": [
-        0.009164,
-        0.009703,
-        -0.009808,
-        0.034395,
-        0.005122,
-        0.009818,
-        0.005239,
-        -0.010191,
-        0.013564,
-        -0.002307,
-        0.035667,
-        0.000279,
-        0.096867,
-        -0.027287,
-        0.028422,
-        -0.076418,
-        -0.002807,
-        -0.016455,
-        -0.040726,
-        0.092884,
-        0.031278,
-        0.180125,
-        0.356655,
-        0.002978,
-        -0.044966,
-        0.403285,
-        0.008051,
-        0.019418,
-        -0.018204,
-        -0.024374,
-        -0.006847,
-        -0.011141,
-        -0.459019,
-        -0.040557
+        0.010542,
+        0.012724,
+        -0.002174,
+        0.019701,
+        0.000699,
+        -0.009216,
+        0.027093,
+        -0.010602,
+        0.011114,
+        0.005087,
+        0.028566,
+        -0.00147,
+        0.166634,
+        -0.022597,
+        0.069583,
+        0.019931,
+        0.00492,
+        -0.002934,
+        -0.014621,
+        -0.00454,
+        -0.019326,
+        0.153704,
+        0.363152,
+        -0.011367,
+        -0.060631,
+        0.418707,
+        0.008357,
+        0.027266,
+        -0.007834,
+        -0.007245,
+        -0.008804,
+        -0.011877,
+        -0.463448,
+        -0.032956
       ]
     }
   }

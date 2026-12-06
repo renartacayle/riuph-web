@@ -3,25 +3,20 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   BarChart3,
   CheckCircle2,
-  Cpu,
   Database,
   Download,
   FileSpreadsheet,
-  Filter,
   FlaskConical,
-  Globe,
-  Layers,
   RefreshCw,
+  Search,
   Server,
-  ShieldCheck,
   Sliders,
-  Sparkles,
   Thermometer,
-  TrendingUp,
   Upload,
-  Zap,
+  X,
 } from 'lucide-react';
 import rawArtifacts from '../data/dataminingArtifacts.json';
 import {
@@ -42,16 +37,24 @@ interface DataMiningDashboardProps {
   onBackHome: () => void;
 }
 
-type ActiveTab = 'inference' | 'kostku' | 'csv' | 'diagnostics';
+type ActiveTab = 'overview' | 'diagnostics' | 'csv';
 
 const DEFAULT_PYTHON_API = 'https://bio-several-gel-metropolitan.trycloudflare.com';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
+
+const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
+  danger: 'bg-[#FDEBEC] text-[#9F2F2D] border-[#F5C2C4]',
+  warning: 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]',
+  success: 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]',
+};
 
 export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBackHome }) => {
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
     rawArtifacts as unknown as DataminingArtifacts
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('inference');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
+  const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>('Oscar · Kamar 122 (DB)');
 
   // Backend connection state
   const [pythonApiUrl, setPythonApiUrl] = useState<string>(() => {
@@ -62,7 +65,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
-  const [engineLabel, setEngineLabel] = useState<string>('Cloudflare Edge + Calibrated Engine');
+  const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
 
   // Live Macro & Weather state
@@ -76,51 +79,35 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   // Inference Form State
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
-  const [formInput, setFormInput] = useState<PredictionInput>(() => {
-    const firstTenant = (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0];
-    if (firstTenant) return { ...firstTenant.features };
-    return {
+  const defaultInput: PredictionInput =
+    (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
       Water_Source: 'Sumur Bor',
       Water_pH: 5.95,
       Water_Turbidity: 'Keruh',
       Health_Issue_Last3M: 1,
       Medical_Shock_Cost: 185000,
+      Medical_Visit_Count: 1,
+      BPJS_Status: 'Mandiri / Non-BPJS',
       Room_Type: 'Kamar AC',
       Electricity_Model: 'Token Mandiri',
       Monthly_Rent: 1500000,
-      Rent_to_Income_Ratio: 0.48,
+      Rent_to_Income_Ratio: 0.5,
       Late_History_Count: 1,
       DXY_Index: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.DXY_Index,
       USD_IDR_Rate: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.USD_IDR_Rate,
       JPY_Vol_Idx: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.JPY_Vol_Idx,
       IHSG_Composite: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.IHSG_Composite,
     };
-  });
+
+  const [formInput, setFormInput] = useState<PredictionInput>(defaultInput);
   const [prediction, setPrediction] = useState<PredictionResult>(() =>
-    predictEdgeCalibrated(
-      (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
-        Water_Source: 'Sumur Bor',
-        Water_pH: 5.95,
-        Water_Turbidity: 'Keruh',
-        Health_Issue_Last3M: 1,
-        Medical_Shock_Cost: 185000,
-        Room_Type: 'Kamar AC',
-        Electricity_Model: 'Token Mandiri',
-        Monthly_Rent: 1500000,
-        Rent_to_Income_Ratio: 0.48,
-        Late_History_Count: 1,
-        DXY_Index: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.DXY_Index,
-        USD_IDR_Rate: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.USD_IDR_Rate,
-        JPY_Vol_Idx: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.JPY_Vol_Idx,
-        IHSG_Composite: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.IHSG_Composite,
-      },
-      rawArtifacts as unknown as DataminingArtifacts
-    )
+    predictEdgeCalibrated(defaultInput, rawArtifacts as unknown as DataminingArtifacts)
   );
   const [predicting, setPredicting] = useState<boolean>(false);
 
-  // KostKu Operational Filter
+  // Operational Table Filter & Search
   const [tierFilter, setTierFilter] = useState<'all' | 'danger' | 'warning' | 'success'>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   // CSV Upload State
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -129,38 +116,44 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [csvBusy, setCsvBusy] = useState<boolean>(false);
   const [csvTrainMessage, setCsvTrainMessage] = useState<string | null>(null);
 
-  const probePythonBackend = useCallback(
-    async (baseUrl: string) => {
-      const candidates = Array.from(new Set([baseUrl, DEFAULT_PYTHON_API, LOCAL_PYTHON_API]));
-      for (const candidate of candidates) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 3200);
-          const resp = await fetch(`${candidate.replace(/\/$/, '')}/api/diagnostics`, {
-            signal: ctrl.signal,
-          });
-          clearTimeout(timer);
-          if (!resp.ok) continue;
-          const data = (await resp.json()) as DataminingArtifacts;
-          if (data && data.benchmarks) {
-            setArtifacts(data);
-            setMacro(data.macro_snapshot);
-            if (data.weather_snapshot) setWeather(data.weather_snapshot);
-            if (candidate !== baseUrl) setPythonApiUrl(candidate);
-            setPythonOnline(true);
-            setEngineLabel('Python Hierarchical XGBoost-RF Live');
-            return candidate;
-          }
-        } catch {
-          // Try next candidate
+  // Ensure light color-scheme while viewing editorial page
+  useEffect(() => {
+    const prev = document.documentElement.style.colorScheme;
+    document.documentElement.style.colorScheme = 'light';
+    return () => {
+      document.documentElement.style.colorScheme = prev || 'dark';
+    };
+  }, []);
+
+  const probePythonBackend = useCallback(async (baseUrl: string) => {
+    const candidates = Array.from(new Set([baseUrl, DEFAULT_PYTHON_API, LOCAL_PYTHON_API]));
+    for (const candidate of candidates) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3200);
+        const resp = await fetch(`${candidate.replace(/\/$/, '')}/api/diagnostics`, {
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!resp.ok) continue;
+        const data = (await resp.json()) as DataminingArtifacts;
+        if (data && data.benchmarks) {
+          setArtifacts(data);
+          setMacro(data.macro_snapshot);
+          if (data.weather_snapshot) setWeather(data.weather_snapshot);
+          if (candidate !== baseUrl) setPythonApiUrl(candidate);
+          setPythonOnline(true);
+          setEngineLabel('Python XGBoost-RF Live');
+          return candidate;
         }
+      } catch {
+        // Try next candidate
       }
-      setPythonOnline(false);
-      setEngineLabel('Cloudflare Edge + Calibrated Engine');
-      return null;
-    },
-    []
-  );
+    }
+    setPythonOnline(false);
+    setEngineLabel('Edge Calibrated Engine');
+    return null;
+  }, []);
 
   const refreshLiveMacro = useCallback(
     async (force = false) => {
@@ -171,7 +164,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             `${pythonApiUrl.replace(/\/$/, '')}/api/macro/live?force=${force ? '1' : '0'}`
           );
           if (r.ok) {
-            const payload = (await r.json()) as { macro?: MacroSnapshot; weather?: WeatherSnapshot };
+            const payload = (await r.json()) as {
+              macro?: MacroSnapshot;
+              weather?: WeatherSnapshot;
+            };
             if (payload.macro) {
               setMacro(payload.macro);
               if (payload.weather) setWeather(payload.weather);
@@ -189,7 +185,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         }
         const edgeResp = await fetch('/api/datamining/macro');
         if (edgeResp.ok) {
-          const edgeJson = (await edgeResp.json()) as { macro?: MacroSnapshot; weather?: WeatherSnapshot };
+          const edgeJson = (await edgeResp.json()) as {
+            macro?: MacroSnapshot;
+            weather?: WeatherSnapshot;
+          };
           if (edgeJson.macro) {
             setMacro(edgeJson.macro);
             if (edgeJson.weather) setWeather(edgeJson.weather);
@@ -203,46 +202,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           }
         }
       } catch {
-        // Retain cached snapshot cleanly
+        // Retain cached snapshot
       } finally {
         setMacroLoading(false);
       }
     },
     [pythonApiUrl, pythonOnline]
   );
-
-  const triggerRealtimeRetrain = async () => {
-    if (!pythonOnline) {
-      setCsvError('Hubungkan API Python Tunnel terlebih dahulu untuk retraining XGBoost-RF real-time.');
-      return;
-    }
-    setRetrainingRealtime(true);
-    setCsvError(null);
-    setCsvTrainMessage(null);
-    try {
-      const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/train/realtime`, {
-        method: 'POST',
-      });
-      const body = (await resp.json()) as {
-        status: string;
-        message?: string;
-        artifacts?: DataminingArtifacts;
-      };
-      if (resp.ok && body.status === 'success' && body.artifacts) {
-        setArtifacts(body.artifacts);
-        setMacro(body.artifacts.macro_snapshot);
-        if (body.artifacts.weather_snapshot) setWeather(body.artifacts.weather_snapshot);
-        setCsvTrainMessage(body.message || 'Retraining real-time berhasil.');
-        await runPrediction();
-      } else {
-        setCsvError(body.message || 'Gagal menjalankan retraining real-time.');
-      }
-    } catch (err) {
-      setCsvError(err instanceof Error ? err.message : 'Error koneksi saat retraining real-time.');
-    } finally {
-      setRetrainingRealtime(false);
-    }
-  };
 
   useEffect(() => {
     localStorage.setItem('riuph_dm_api_url', pythonApiUrl);
@@ -302,29 +268,63 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     }
   };
 
+  const triggerRealtimeRetrain = async () => {
+    if (!pythonOnline) {
+      setCsvError('Hubungkan API Python Tunnel terlebih dahulu untuk retraining XGBoost-RF real-time.');
+      return;
+    }
+    setRetrainingRealtime(true);
+    setCsvError(null);
+    setCsvTrainMessage(null);
+    try {
+      const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/train/realtime`, {
+        method: 'POST',
+      });
+      const body = (await resp.json()) as {
+        status: string;
+        message?: string;
+        artifacts?: DataminingArtifacts;
+      };
+      if (resp.ok && body.status === 'success' && body.artifacts) {
+        setArtifacts(body.artifacts);
+        setMacro(body.artifacts.macro_snapshot);
+        if (body.artifacts.weather_snapshot) setWeather(body.artifacts.weather_snapshot);
+        setCsvTrainMessage(body.message || 'Retraining real-time berhasil.');
+        await runPrediction();
+      } else {
+        setCsvError(body.message || 'Gagal menjalankan retraining real-time.');
+      }
+    } catch (err) {
+      setCsvError(err instanceof Error ? err.message : 'Error koneksi saat retraining real-time.');
+    } finally {
+      setRetrainingRealtime(false);
+    }
+  };
+
   const applyPreset = (preset: 'oscar' | 'critical' | 'safe') => {
     let next: PredictionInput;
     if (preset === 'oscar') {
       const oscar = artifacts.kostku_operational?.[0];
+      setSelectedTenantLabel('Oscar · Kamar 122 (DB)');
       next = oscar
-        ? { ...oscar.features, DXY_Index: macro.DXY_Index, USD_IDR_Rate: macro.USD_IDR_Rate, JPY_Vol_Idx: macro.JPY_Vol_Idx, IHSG_Composite: macro.IHSG_Composite }
-        : {
-            ...formInput,
-            Monthly_Rent: 1500000,
-            Rent_to_Income_Ratio: 0.48,
-            Late_History_Count: 1,
-            Room_Type: 'Kamar AC',
-            Water_pH: 5.95,
-            Health_Issue_Last3M: 1,
-            Medical_Shock_Cost: 185000,
-          };
+        ? {
+            ...oscar.features,
+            DXY_Index: macro.DXY_Index,
+            USD_IDR_Rate: macro.USD_IDR_Rate,
+            JPY_Vol_Idx: macro.JPY_Vol_Idx,
+            IHSG_Composite: macro.IHSG_Composite,
+          }
+        : defaultInput;
     } else if (preset === 'critical') {
+      setSelectedTenantLabel('Simulasi Risiko Kritis');
       next = {
         Water_Source: 'Sumur Gali',
         Water_pH: 5.4,
         Water_Turbidity: 'Berbau',
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 420000,
+        Medical_Visit_Count: 3,
+        BPJS_Status: 'Mandiri / Non-BPJS',
         Room_Type: 'Kamar AC',
         Electricity_Model: 'Token Mandiri',
         Monthly_Rent: 1450000,
@@ -336,12 +336,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         IHSG_Composite: macro.IHSG_Composite,
       };
     } else {
+      setSelectedTenantLabel('Simulasi Penghuni Stabil');
       next = {
         Water_Source: 'PDAM',
         Water_pH: 7.1,
         Water_Turbidity: 'Jernih',
         Health_Issue_Last3M: 0,
         Medical_Shock_Cost: 0,
+        Medical_Visit_Count: 0,
+        BPJS_Status: 'Ditanggung BPJS',
         Room_Type: 'Non-AC',
         Electricity_Model: 'All-in Tagihan Pemilik',
         Monthly_Rent: 800000,
@@ -365,8 +368,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       JPY_Vol_Idx: macro.JPY_Vol_Idx,
       IHSG_Composite: macro.IHSG_Composite,
     };
+    setSelectedTenantLabel(`${tenant.name} · Kamar ${tenant.room_number}`);
     setFormInput(updated);
-    setActiveTab('inference');
+    setSimulatorOpen(true);
     void runPrediction(updated);
   };
 
@@ -401,7 +405,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         }
       } else {
         setCsvTrainMessage(
-          `Dievaluasi pada ${localEval.totalRows} baris CSV via Edge Calibrated Engine. Hubungkan API Python lokal (port 5050) untuk retraining penuh XGBoost-RF.`
+          `Dievaluasi pada ${localEval.totalRows} baris CSV via Edge Calibrated Engine.`
         );
       }
     } catch (err) {
@@ -428,9 +432,30 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const filteredTenants = useMemo(() => {
     const list = artifacts.kostku_operational || [];
-    if (tierFilter === 'all') return list;
-    return list.filter((t) => t.severity === tierFilter);
-  }, [artifacts.kostku_operational, tierFilter]);
+    return list.filter((t) => {
+      if (tierFilter !== 'all' && t.severity !== tierFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          t.name.toLowerCase().includes(q) ||
+          t.kost_name.toLowerCase().includes(q) ||
+          t.room_number.toLowerCase().includes(q) ||
+          t.email.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [artifacts.kostku_operational, tierFilter, searchQuery]);
+
+  const tenantTierCounts = useMemo(() => {
+    const list = artifacts.kostku_operational || [];
+    return {
+      total: list.length,
+      danger: list.filter((t) => t.severity === 'danger').length,
+      warning: list.filter((t) => t.severity === 'warning').length,
+      success: list.filter((t) => t.severity === 'success').length,
+    };
+  }, [artifacts.kostku_operational]);
 
   const macroStressIdx = useMemo(() => {
     const val =
@@ -443,102 +468,78 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const primaryMetrics = artifacts.primary_model.metrics;
 
-  const tierColors = {
-    danger: {
-      border: 'border-rose-500/40',
-      bg: 'bg-rose-500/10',
-      text: 'text-rose-300',
-      badge: 'bg-rose-500/20 text-rose-200 border-rose-500/40',
-    },
-    warning: {
-      border: 'border-amber-500/40',
-      bg: 'bg-amber-500/10',
-      text: 'text-amber-300',
-      badge: 'bg-amber-500/20 text-amber-200 border-amber-500/40',
-    },
-    success: {
-      border: 'border-emerald-500/40',
-      bg: 'bg-emerald-500/10',
-      text: 'text-emerald-300',
-      badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40',
-    },
-  }[prediction.tier_badge];
-
   return (
-    <div className="min-h-[100dvh] bg-[#050811] text-[#E6ECF5] bg-architectural-grid relative">
-      {/* Top Navigation & Engine Header */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/90 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="min-h-[100dvh] bg-[#FBFBFA] text-[#161615] font-sans antialiased selection:bg-[#161615] selection:text-white">
+      {/* Top Editorial Navigation Bar */}
+      <header className="sticky top-0 z-30 bg-[#FBFBFA]/95 backdrop-blur-sm border-b border-[#E5E5E0]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onBackHome}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#121720] border border-white/[0.1] hover:border-teal-400/50 text-xs font-mono text-[#D0DAE6] hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#5C5B57] hover:text-[#161615] transition-colors cursor-pointer shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-teal-400" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               <span>riuph.me</span>
             </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#F4F6F9]">
-                  KostKu Risk Intelligence
-                </h1>
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-teal-500/10 text-teal-300 border border-teal-500/30">
-                  UDINUS Data Mining
-                </span>
-              </div>
-              <p className="text-[11px] font-mono text-[#8E9CB0]">
-                Hierarchical XGBoost Experts &rarr; Level Voting &rarr; Random Forest Arbitrator
-              </p>
-            </div>
+            <span className="text-[#D4D3CE]">/</span>
+            <span className="text-xs font-mono font-medium text-[#161615] truncate">
+              datamining · KostKu Risk Intelligence
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono border ${
-                pythonOnline
-                  ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                  : 'bg-cyan-950/50 border-cyan-500/35 text-cyan-300'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  pythonOnline ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400'
-                }`}
-              />
-              <span>{engineLabel}</span>
-            </div>
-
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowApiConfig((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#121720] border border-white/[0.1] hover:border-teal-400/40 text-xs font-mono text-[#B8C1CE] cursor-pointer"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
+                pythonOnline
+                  ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
+                  : 'bg-[#E1F3FE] text-[#1F6C9F] border-[#B7DEF9]'
+              }`}
+              title="Konfigurasi endpoint API Python"
             >
-              <Server className="w-3.5 h-3.5 text-teal-400" />
-              <span>API Python</span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  pythonOnline ? 'bg-[#346538]' : 'bg-[#1F6C9F]'
+                }`}
+              />
+              <span className="hidden sm:inline">{engineLabel}</span>
+              <span className="sm:hidden">{pythonOnline ? 'Python Live' : 'Edge'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSimulatorOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium transition-colors cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Uji Simulasi H-10</span>
             </button>
           </div>
         </div>
 
-        {/* Collapsible Python API Config Bar */}
+        {/* Collapsible API Configuration Strip */}
         {showApiConfig && (
-          <div className="border-t border-white/[0.07] bg-[#0C0F14] px-4 sm:px-6 lg:px-8 py-3">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="text-[#9FB0C4]">
-                Hubungkan ke server Flask Python lokal (<code className="text-teal-300">api_server.py</code>) untuk inferensi XGBoost-RF langsung dan retraining CSV penuh:
+          <div className="border-t border-[#E5E5E0] bg-[#F7F6F3] px-4 sm:px-6 lg:px-8 py-3">
+            <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-[#5C5B57]">
+                <Server className="w-3.5 h-3.5 text-[#161615]" />
+                <span>
+                  Endpoint Python Flask (<code className="font-mono text-[#161615]">api_server.py</code>):
+                </span>
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <input
                   type="url"
                   value={pythonApiUrl}
                   onChange={(e) => setPythonApiUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:5050"
-                  className="flex-1 sm:w-64 px-3 py-1.5 rounded-lg bg-[#06070A] border border-white/[0.12] text-xs font-mono text-white focus:border-teal-400 outline-none"
+                  className="flex-1 sm:w-80 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void probePythonBackend(pythonApiUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs cursor-pointer"
+                  className="px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white font-medium text-xs cursor-pointer"
                 >
                   Hubungkan
                 </button>
@@ -548,127 +549,124 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         )}
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Live Macro Telemetry Strip */}
-        <section className="bezel-shell">
-          <div className="bezel-core p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <Globe className="w-4 h-4 text-teal-400" />
-                <span className="text-xs font-mono uppercase tracking-wider text-[#F4F6F9] font-semibold">
-                  Telemetri Makro-Ekonomi Real-Time (Level 1 Transmisi)
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
-                    macro.live
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                  }`}
-                >
-                  {macro.source}
-                </span>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-10">
+        {/* Editorial Hero Header */}
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+            <span>Penambangan Data FTIK UDINUS</span>
+            <span>·</span>
+            <span>Oscar Herdian Wijaya (A11.2025.16309)</span>
+            <span>·</span>
+            <span>Dosen: Junta Zeniarja, M.Kom</span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+            <div className="lg:col-span-8 space-y-3">
+              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-medium tracking-[-0.025em] leading-[1.12] text-[#161615]">
+                Deteksi Dini Risiko Gagal Bayar Sewa Kost Berbasis Data Fasilitas &amp; Transmisi Makro.
+              </h1>
+              <p className="text-sm sm:text-base text-[#5C5B57] max-w-[65ch] leading-relaxed">
+                Implementasi arsitektur <strong className="font-semibold text-[#161615]">Hierarchical Level Voting</strong> (XGBoost Environment &amp; Financial Experts → Soft-Voting → Random Forest Arbitrator) dengan kalibrasi presisi anti-leakage, terhubung langsung ke basis data operasional KostKu dan umpan makro-cuaca waktu nyata.
+              </p>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-wrap lg:justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => void refreshLiveMacro(true)}
+                disabled={macroLoading}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white border border-[#E5E5E0] hover:border-[#C7C6C0] text-xs font-medium text-[#161615] cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${macroLoading ? 'animate-spin' : ''}`} />
+                <span>Perbarui Data Live</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimulatorOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer"
+              >
+                <span>Buka Simulator</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Hairline Executive KPI Strip (No heavy boxed cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 py-5 border-y border-[#E5E5E0]">
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Presisi Tier 3 Kritis
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-mono text-[#8E9CB0]">
-                <span>
-                  Macro Stress Index:{' '}
-                  <strong className={macroStressIdx >= 0.5 ? 'text-rose-300' : 'text-teal-300'}>
-                    {macroStressIdx >= 0 ? `+${macroStressIdx}` : macroStressIdx}
-                  </strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void refreshLiveMacro(true)}
-                  disabled={macroLoading}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121720] border border-white/[0.1] hover:border-teal-400/50 text-[#D0DAE6] cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3 h-3 text-teal-400 ${macroLoading ? 'animate-spin' : ''}`} />
-                  <span>Sync Live</span>
-                </button>
+              <div className="mt-1 text-2xl font-semibold text-[#346538] font-mono tabular-nums">
+                {(primaryMetrics.precision * 100).toFixed(1)}%
+              </div>
+              <div className="text-xs text-[#787774]">
+                {primaryMetrics.fp} False Positive (τ ≥ {primaryMetrics.threshold})
               </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                {
-                  label: 'DXY Dollar Index',
-                  val: macro.DXY_Index.toFixed(2),
-                  chg: macro.details?.dxy?.change_pct,
-                  sub: 'DX-Y.NYB · Tekanan Modal',
-                },
-                {
-                  label: 'Kurs USD / IDR',
-                  val: `Rp ${Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}`,
-                  chg: macro.details?.usdidr?.change_pct,
-                  sub: 'USDIDR=X · Imported Inflation',
-                },
-                {
-                  label: 'JPY 20D Volatility',
-                  val: `${macro.JPY_Vol_Idx.toFixed(2)}%`,
-                  chg: macro.details?.jpy?.change_pct,
-                  sub: `JPY=X (${macro.JPY_Rate ?? '-'}) · Carry Trade`,
-                },
-                {
-                  label: 'IHSG Composite',
-                  val: macro.IHSG_Composite.toLocaleString('id-ID', { maximumFractionDigits: 2 }),
-                  chg: macro.details?.ihsg?.change_pct,
-                  sub: '^JKSE · Likuiditas Domestik',
-                },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-xl bg-[#06070A] border border-white/[0.07] p-3.5 space-y-1"
-                >
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#8E9CB0]">
-                    <span>{item.label}</span>
-                    {typeof item.chg === 'number' && (
-                      <span className={item.chg >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                        {item.chg >= 0 ? `+${item.chg}%` : `${item.chg}%`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-lg sm:text-xl font-display font-bold text-white tabular-nums">
-                    {item.val}
-                  </div>
-                  <div className="text-[10px] font-mono text-[#657285]">{item.sub}</div>
-                </div>
-              ))}
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                ROC-AUC Holdout
+              </div>
+              <div className="mt-1 text-2xl font-semibold text-[#161615] font-mono tabular-nums">
+                {primaryMetrics.roc_auc.toFixed(4)}
+              </div>
+              <div className="text-xs text-[#787774]">
+                N_test = {artifacts.dataset_stats.holdout_rows} (20% Stratified)
+              </div>
+            </div>
 
-              {/* Semarang Real-Time Weather & Thermal AC Load */}
-              <div className="col-span-2 lg:col-span-1 rounded-xl bg-[#06070A] border border-white/[0.07] p-3.5 space-y-1">
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#8E9CB0]">
-                  <span className="inline-flex items-center gap-1">
-                    <Thermometer className="w-3 h-3 text-teal-400" />
-                    <span>Cuaca Semarang</span>
-                  </span>
-                  <span className={weather?.ac_heat_stress ? 'text-amber-300' : 'text-emerald-400'}>
-                    {weather?.ac_heat_stress ? 'AC Load Tinggi' : 'Normal'}
-                  </span>
-                </div>
-                <div className="text-lg sm:text-xl font-display font-bold text-white tabular-nums">
-                  {weather ? `${weather.temperature_c}°C` : '29.0°C'}{' '}
-                  <span className="text-xs font-mono font-normal text-[#8E9CB0]">
-                    (Terasa {weather ? `${weather.apparent_temp_c}°C` : '32°C'})
-                  </span>
-                </div>
-                <div className="text-[10px] font-mono text-[#657285]">
-                  {weather?.source || 'Open-Meteo Semarang'} · RH {weather?.humidity_pct ?? 80}%
-                </div>
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Observasi Latih + DB
+              </div>
+              <div className="mt-1 text-2xl font-semibold text-[#161615] font-mono tabular-nums">
+                {artifacts.dataset_stats.total_rows.toLocaleString('id-ID')}
+              </div>
+              <div className="text-xs text-[#787774] truncate">
+                {artifacts.dataset_stats.kostku_db_labeled_rows || 0} record DB berlabel
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Kurs USD / IDR Live
+              </div>
+              <div className="mt-1 text-2xl font-semibold text-[#161615] font-mono tabular-nums">
+                Rp {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}
+              </div>
+              <div className="text-xs text-[#787774]">
+                DXY {macro.DXY_Index.toFixed(2)} · IHSG {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}
+              </div>
+            </div>
+
+            <div className="col-span-2 sm:col-span-1">
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Cuaca Semarang Live
+              </div>
+              <div className="mt-1 text-2xl font-semibold text-[#161615] font-mono tabular-nums">
+                {weather ? `${weather.temperature_c}°C` : '27.3°C'}
+              </div>
+              <div className="text-xs text-[#787774]">
+                Terasa {weather ? `${weather.apparent_temp_c}°C` : '32°C'} ·{' '}
+                <span className={weather?.ac_heat_stress ? 'text-[#956400] font-medium' : ''}>
+                  {weather?.ac_heat_stress ? 'Beban AC Tinggi' : 'Normal'}
+                </span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Workspace Tab Navigation */}
-        <nav className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3" aria-label="Tab Dashboard">
+        {/* Minimalist Underline Tab Navigation */}
+        <nav
+          aria-label="Navigasi Dashboard"
+          className="flex flex-wrap items-center gap-6 border-b border-[#E5E5E0]"
+        >
           {[
-            { id: 'inference' as const, label: 'Simulator & Live Inference', icon: Cpu },
-            {
-              id: 'kostku' as const,
-              label: `Data Operasional KostKu (${artifacts.kostku_operational?.length || 0})`,
-              icon: Database,
-            },
+            { id: 'overview' as const, label: 'Ringkasan & Penghuni KostKu', icon: Database },
+            { id: 'diagnostics' as const, label: 'Diagnostik Model & Kurva ROC', icon: BarChart3 },
             { id: 'csv' as const, label: 'Upload CSV & Retraining', icon: FileSpreadsheet },
-            { id: 'diagnostics' as const, label: 'Diagnostik, Ablation & Proposal', icon: BarChart3 },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -677,10 +675,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 pb-3 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
                   active
-                    ? 'bg-teal-400 text-[#06070A] font-semibold shadow-sm'
-                    : 'bg-[#0C0F14] text-[#9FB0C4] border border-white/[0.08] hover:text-white hover:border-white/[0.2]'
+                    ? 'border-[#161615] text-[#161615]'
+                    : 'border-transparent text-[#787774] hover:text-[#161615]'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -690,502 +688,335 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           })}
         </nav>
 
-        {/* TAB 1: LIVE INFERENCE & H-10 SIMULATOR */}
-        {activeTab === 'inference' && (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left Form */}
-            <div className="lg:col-span-5 bezel-shell">
-              <div className="bezel-core p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-teal-400" />
-                    <span>Input Penghuni (Minimal Friction)</span>
-                  </h2>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-[#9FB0C4] border border-white/[0.08]">
-                    4 Inti + 12 Auto
-                  </span>
-                </div>
-
-                {/* Preset Scenario Chips */}
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('oscar')}
-                    className="px-2.5 py-1 rounded-lg bg-[#121720] border border-teal-500/30 hover:border-teal-400 text-[11px] font-mono text-teal-300 cursor-pointer"
-                  >
-                    Oscar · Kamar 122 (DB)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('critical')}
-                    className="px-2.5 py-1 rounded-lg bg-[#121720] border border-rose-500/30 hover:border-rose-400 text-[11px] font-mono text-rose-300 cursor-pointer"
-                  >
-                    Simulasi Tier 3 Kritis
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('safe')}
-                    className="px-2.5 py-1 rounded-lg bg-[#121720] border border-emerald-500/30 hover:border-emerald-400 text-[11px] font-mono text-emerald-300 cursor-pointer"
-                  >
-                    Simulasi Tier 1 Aman
-                  </button>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void runPrediction();
-                  }}
-                  className="space-y-3.5"
-                >
+        {/* ================= TAB 1: OVERVIEW + KOSTKU OPERATIONAL COHORT ================= */}
+        {activeTab === 'overview' && (
+          <div className="space-y-8">
+            {/* Visual Comparison + Live Telemetry Asymmetric Grid (7:5) */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left 7 Cols: Model Comparison + Ablation Visual */}
+              <div className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
-                    <label className="block text-xs font-medium text-[#B8C1CE] mb-1">
-                      Tarif Sewa Kamar / Bulan (Rp)
-                    </label>
-                    <input
-                      type="number"
-                      min={300000}
-                      max={10000000}
-                      step={50000}
-                      value={formInput.Monthly_Rent}
-                      onChange={(e) =>
-                        setFormInput((p) => ({ ...p, Monthly_Rent: Number(e.target.value) }))
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-[#06070A] border border-white/[0.12] text-sm font-mono text-white focus:border-teal-400 outline-none"
-                    />
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Perbandingan Performa 5 Arsitektur (Holdout Test)
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Perbandingan Presisi Kelas Kritis vs ROC-AUC — menegaskan eliminasi salah tuduh (FP = 0).
+                    </p>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-[#B8C1CE] mb-1">
-                        Rent-to-Income Ratio
-                      </label>
-                      <input
-                        type="number"
-                        min={0.05}
-                        max={1.0}
-                        step={0.01}
-                        value={formInput.Rent_to_Income_Ratio}
-                        onChange={(e) =>
-                          setFormInput((p) => ({
-                            ...p,
-                            Rent_to_Income_Ratio: Number(e.target.value),
-                          }))
-                        }
-                        className="w-full px-3 py-2 rounded-xl bg-[#06070A] border border-white/[0.12] text-sm font-mono text-white focus:border-teal-400 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#B8C1CE] mb-1">
-                        Riwayat Telat Bayar
-                      </label>
-                      <select
-                        value={formInput.Late_History_Count}
-                        onChange={(e) =>
-                          setFormInput((p) => ({
-                            ...p,
-                            Late_History_Count: Number(e.target.value),
-                          }))
-                        }
-                        className="w-full px-3 py-2 rounded-xl bg-[#06070A] border border-white/[0.12] text-sm font-mono text-white focus:border-teal-400 outline-none"
-                      >
-                        <option value={0}>0x (Tepat Waktu)</option>
-                        <option value={1}>1x Terlambat</option>
-                        <option value={2}>2x Terlambat</option>
-                        <option value={3}>3x+ Sering Telat</option>
-                        <option value={4}>4x+ Kritis</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-[#B8C1CE] mb-1">
-                      Tipe Kamar Hunian
-                    </label>
-                    <select
-                      value={formInput.Room_Type}
-                      onChange={(e) =>
-                        setFormInput((p) => ({ ...p, Room_Type: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-[#06070A] border border-white/[0.12] text-sm font-mono text-white focus:border-teal-400 outline-none"
-                    >
-                      <option value="Kamar AC">Kamar AC</option>
-                      <option value="Non-AC">Non-AC</option>
-                    </select>
-                  </div>
-
-                  {/* Collapsible Facility & Health Telemetry Override */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowAdvanced((v) => !v)}
-                      className="text-xs font-mono text-teal-300 hover:text-teal-200 underline cursor-pointer"
-                    >
-                      {showAdvanced
-                        ? 'Sembunyikan Parameter Fasilitas & Kesehatan'
-                        : 'Override Parameter Fasilitas, Air & Kesehatan (12 Fitur)'}
-                    </button>
-                  </div>
-
-                  {showAdvanced && (
-                    <div className="p-3.5 rounded-xl bg-[#06070A] border border-white/[0.08] space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            Sumber Air
-                          </label>
-                          <select
-                            value={formInput.Water_Source}
-                            onChange={(e) =>
-                              setFormInput((p) => ({ ...p, Water_Source: e.target.value }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          >
-                            <option value="Sumur Bor">Sumur Bor</option>
-                            <option value="Sumur Gali">Sumur Gali</option>
-                            <option value="PDAM">PDAM</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            pH Air Sumur
-                          </label>
-                          <input
-                            type="number"
-                            step={0.05}
-                            min={4.0}
-                            max={9.0}
-                            value={formInput.Water_pH}
-                            onChange={(e) =>
-                              setFormInput((p) => ({ ...p, Water_pH: Number(e.target.value) }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            Kekeruhan Air
-                          </label>
-                          <select
-                            value={formInput.Water_Turbidity}
-                            onChange={(e) =>
-                              setFormInput((p) => ({ ...p, Water_Turbidity: e.target.value }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          >
-                            <option value="Jernih">Jernih</option>
-                            <option value="Keruh">Keruh</option>
-                            <option value="Berbau">Berbau</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            Model Listrik
-                          </label>
-                          <select
-                            value={formInput.Electricity_Model}
-                            onChange={(e) =>
-                              setFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          >
-                            <option value="Token Mandiri">Token Mandiri</option>
-                            <option value="All-in Tagihan Pemilik">All-in Tagihan Pemilik</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            Keluhan Kesehatan (3 Bln)
-                          </label>
-                          <select
-                            value={formInput.Health_Issue_Last3M}
-                            onChange={(e) =>
-                              setFormInput((p) => ({
-                                ...p,
-                                Health_Issue_Last3M: Number(e.target.value),
-                              }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          >
-                            <option value={0}>0 (Sehat)</option>
-                            <option value={1}>1 (Ada Keluhan)</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-mono text-[#8E9CB0] mb-1">
-                            Medical Shock Cost (Rp)
-                          </label>
-                          <input
-                            type="number"
-                            step={25000}
-                            min={0}
-                            value={formInput.Medical_Shock_Cost}
-                            onChange={(e) =>
-                              setFormInput((p) => ({
-                                ...p,
-                                Medical_Shock_Cost: Number(e.target.value),
-                              }))
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   <button
-                    type="submit"
-                    disabled={predicting}
-                    className="w-full py-2.5 px-4 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                    type="button"
+                    onClick={() => setActiveTab('diagnostics')}
+                    className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
                   >
-                    <Zap className="w-4 h-4" />
-                    <span>{predicting ? 'Menghitung Risiko...' : 'Jalankan Prediksi H-10'}</span>
+                    Lihat Matriks Lengkap →
                   </button>
-                </form>
-              </div>
-            </div>
-
-            {/* Right Prediction Result */}
-            <div className="lg:col-span-7 space-y-5">
-              <div className={`rounded-2xl border p-5 sm:p-6 ${tierColors.border} ${tierColors.bg}`}>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${tierColors.badge}`}
-                    >
-                      {prediction.tier_badge === 'danger' && <AlertTriangle className="w-3.5 h-3.5" />}
-                      {prediction.tier_badge === 'warning' && <Activity className="w-3.5 h-3.5" />}
-                      {prediction.tier_badge === 'success' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                      <span>{prediction.tier_title}</span>
-                    </span>
-                    <div className="text-xs font-mono text-[#9FB0C4]">
-                      Engine: <strong className="text-white">{prediction.engine}</strong> · Threshold Kritis:{' '}
-                      <strong className="text-white">
-                        {(prediction.audit_metrics.threshold_calibrated * 100).toFixed(0)}%
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[11px] font-mono uppercase text-[#9FB0C4]">
-                      Probabilitas Gagal Bayar
-                    </div>
-                    <div className={`font-display text-3xl sm:text-4xl font-bold tabular-nums ${tierColors.text}`}>
-                      {prediction.prob_default_pct.toFixed(2)}%
-                    </div>
-                  </div>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-white/[0.1] text-sm text-[#E6ECF5]">
-                  <strong className="text-white">Rekomendasi Intervensi SLA:</strong>{' '}
-                  {prediction.action_recommendation}
-                </div>
-              </div>
-
-              {/* 3-Stage Hierarchical Breakdown */}
-              <div className="bezel-shell">
-                <div className="bezel-core p-5 space-y-4">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F4F6F9] flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-teal-400" />
-                    <span>Decomposisi Arsitektur Hierarkis 3-Tahap</span>
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {[
-                      {
-                        stage: 'Level 1A · XGBoost Environment Expert',
-                        desc: 'Sanitasi pH air, medis darurat, & tekanan makro',
-                        pct: prediction.stage_breakdown.level1_env_expert_pct,
-                      },
-                      {
-                        stage: 'Level 1B · XGBoost Financial Expert',
-                        desc: 'Rent-to-Income, histori telat, & sisa kas bebas',
-                        pct: prediction.stage_breakdown.level1_fin_expert_pct,
-                      },
-                      {
-                        stage: 'Level 2 · Hierarchical Soft-Voting',
-                        desc: 'Komposit 35% Fasilitas + 65% Finansial',
-                        pct: prediction.stage_breakdown.level2_soft_vote_pct,
-                      },
-                      {
-                        stage: 'Level 3 · Random Forest Meta-Decision',
-                        desc: 'Kalibrasi varians akhir (Zero False Accusation)',
-                        pct: prediction.stage_breakdown.level3_rf_final_pct,
-                      },
-                    ].map((s) => (
-                      <div
-                        key={s.stage}
-                        className="rounded-xl bg-[#06070A] border border-white/[0.07] p-3.5 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-white">{s.stage}</span>
-                          <span className="text-xs font-mono font-bold text-teal-300 tabular-nums">
-                            {s.pct.toFixed(2)}%
+                <div className="space-y-3.5">
+                  {artifacts.benchmarks.map((b) => (
+                    <div key={b.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={b.is_primary ? 'font-semibold text-[#161615]' : 'text-[#5C5B57]'}>
+                          {b.name}
+                        </span>
+                        <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
+                          <span className={b.fp === 0 ? 'text-[#346538] font-semibold' : 'text-[#9F2F2D]'}>
+                            FP: {b.fp}
                           </span>
+                          <span className="text-[#161615] font-medium">
+                            Prec {(b.precision * 100).toFixed(1)}%
+                          </span>
+                          <span className="text-[#787774]">AUC {b.roc_auc.toFixed(3)}</span>
                         </div>
-                        <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="Precision">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-teal-400 to-cyan-400"
-                            style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
+                            className={`h-full ${b.is_primary ? 'bg-[#346538]' : 'bg-[#8E8D88]'}`}
+                            style={{ width: `${Math.min(100, b.precision * 100)}%` }}
                           />
                         </div>
-                        <p className="text-[11px] text-[#8E9CB0]">{s.desc}</p>
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="ROC-AUC">
+                          <div
+                            className={`h-full ${b.is_primary ? 'bg-[#161615]' : 'bg-[#C4C3BD]'}`}
+                            style={{ width: `${Math.min(100, b.roc_auc * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-[#787774]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#346538] inline-block rounded-sm" />
+                      Bar Kiri: Precision (%)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#161615] inline-block rounded-sm" />
+                      Bar Kanan: ROC-AUC
+                    </span>
+                  </div>
+                </div>
+
+                {/* Inline Ablation Strip */}
+                <div className="pt-4 border-t border-[#E5E5E0]">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774] mb-3">
+                    Ablation Study · Kontribusi Fitur Bertahap
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {artifacts.ablation.map((a) => (
+                      <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-xs font-medium text-[#161615] truncate">{a.stage}</div>
+                        <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
+                          AUC {a.roc_auc.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#787774]">
+                          PR-AUC {a.pr_auc.toFixed(4)} · {a.feature_count} fitur
+                        </div>
                       </div>
                     ))}
                   </div>
-
-                  {/* Engineered Audit Metrics */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    <div className="rounded-xl bg-[#121720] border border-white/[0.07] p-3">
-                      <div className="text-[10px] font-mono text-[#8E9CB0]">EST. PENDAPATAN</div>
-                      <div className="text-sm font-mono font-bold text-white tabular-nums mt-0.5">
-                        {formatIdr(prediction.audit_metrics.income_est_idr)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-[#121720] border border-white/[0.07] p-3">
-                      <div className="text-[10px] font-mono text-[#8E9CB0]">DISCRETIONARY CASH</div>
-                      <div
-                        className={`text-sm font-mono font-bold tabular-nums mt-0.5 ${
-                          prediction.audit_metrics.discretionary_cash_idr < 500000
-                            ? 'text-rose-300'
-                            : 'text-emerald-300'
-                        }`}
-                      >
-                        {formatIdr(prediction.audit_metrics.discretionary_cash_idr)}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-[#121720] border border-white/[0.07] p-3">
-                      <div className="text-[10px] font-mono text-[#8E9CB0]">ACID WATER FLAG</div>
-                      <div className="text-sm font-mono font-bold text-white mt-0.5">
-                        {prediction.audit_metrics.acid_water_flag ? 'YA (pH < 6.2)' : 'NORMAL'}
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-[#121720] border border-white/[0.07] p-3">
-                      <div className="text-[10px] font-mono text-[#8E9CB0]">AC + TOKEN FLAG</div>
-                      <div className="text-sm font-mono font-bold text-white mt-0.5">
-                        {prediction.audit_metrics.ac_token_flag ? 'YA (Beban Tinggi)' : 'TIDAK'}
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
-            </div>
-          </section>
-        )}
 
-        {/* TAB 2: KOSTKU REAL OPERATIONAL DATA (db.json) */}
-        {activeTab === 'kostku' && (
-          <section className="bezel-shell">
-            <div className="bezel-core p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-base font-bold text-white">
-                    Penilaian Risiko Penghuni Operasional KostKu (Ekstraksi Real `db.json`)
-                  </h2>
-                  <p className="text-xs text-[#9FB0C4]">
-                    Diekstrak langsung dari entitas penghuni, kamar (`floorPlan`), tagihan (`invoices`), dan keluhan (`complaints`) pada sistem KostKu + live makro hari ini.
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs font-mono">
-                  <Filter className="w-3.5 h-3.5 text-teal-400 mr-1" />
-                  {(['all', 'danger', 'warning', 'success'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setTierFilter(f)}
-                      className={`px-2.5 py-1 rounded-lg border cursor-pointer ${
-                        tierFilter === f
-                          ? 'bg-teal-400 text-[#06070A] border-teal-400 font-semibold'
-                          : 'bg-[#06070A] text-[#9FB0C4] border-white/[0.1] hover:text-white'
+              {/* Right 5 Cols: Real-Time Telemetry Ledger */}
+              <div className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-lg p-6 flex flex-col justify-between space-y-5">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-[#161615]">
+                        Telemetri Eksternal Real-Time
+                      </h2>
+                      <p className="text-xs text-[#787774]">
+                        {macro.source} &amp; {weather?.source || 'Open-Meteo Semarang'}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                        macro.live
+                          ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
+                          : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
                       }`}
                     >
-                      {f === 'all' ? 'Semua' : f === 'danger' ? 'Tier 3' : f === 'warning' ? 'Tier 2' : 'Tier 1'}
-                    </button>
-                  ))}
+                      {macro.live ? 'LIVE FEED' : 'CACHED'}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[#EAEAEA] text-xs">
+                    {[
+                      {
+                        label: 'Indeks Dolar AS (DXY)',
+                        sub: 'DX-Y.NYB · Tekanan Arus Modal',
+                        val: macro.DXY_Index.toFixed(2),
+                        delta: macro.details?.dxy?.change_pct,
+                      },
+                      {
+                        label: 'Nilai Tukar USD / IDR',
+                        sub: 'USDIDR=X · Transmisi Inflasi Impor',
+                        val: `Rp ${Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}`,
+                        delta: macro.details?.usdidr?.change_pct,
+                      },
+                      {
+                        label: 'Volatilitas JPY (20 Hari)',
+                        sub: `JPY=X (${macro.JPY_Rate ?? '-'}) · Carry Trade`,
+                        val: `${macro.JPY_Vol_Idx.toFixed(2)}%`,
+                        delta: macro.details?.jpy?.change_pct,
+                      },
+                      {
+                        label: 'IHSG Composite (^JKSE)',
+                        sub: 'Pasar Saham & Likuiditas Domestik',
+                        val: macro.IHSG_Composite.toLocaleString('id-ID', {
+                          maximumFractionDigits: 2,
+                        }),
+                        delta: macro.details?.ihsg?.change_pct,
+                      },
+                      {
+                        label: 'Suhu & Kelembapan Semarang',
+                        sub: weather?.location || 'Kostku Residence Udinus',
+                        val: `${weather?.temperature_c ?? 27.3}°C · RH ${weather?.humidity_pct ?? 85}%`,
+                        delta: undefined,
+                      },
+                    ].map((row) => (
+                      <div key={row.label} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#161615]">{row.label}</div>
+                          <div className="text-[11px] font-mono text-[#787774] truncate">
+                            {row.sub}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono tabular-nums shrink-0">
+                          <div className="font-semibold text-[#161615]">{row.val}</div>
+                          {typeof row.delta === 'number' && (
+                            <div
+                              className={`text-[11px] ${
+                                row.delta >= 0 ? 'text-[#346538]' : 'text-[#9F2F2D]'
+                              }`}
+                            >
+                              {row.delta >= 0 ? `+${row.delta}%` : `${row.delta}%`}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#E5E5E0] flex items-center justify-between text-xs">
+                  <span className="font-mono text-[#5C5B57]">
+                    Macro Stress Index:{' '}
+                    <strong className="text-[#161615]">
+                      {macroStressIdx >= 0 ? `+${macroStressIdx}` : macroStressIdx}
+                    </strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#787774]">
+                    <Thermometer className="w-3.5 h-3.5" />
+                    <span>{weather?.ac_heat_stress ? 'Beban AC Tinggi' : 'Suhu Normal'}</span>
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Operational KostKu Tenant Cohort Table */}
+            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[#161615]">
+                    Daftar Penghuni &amp; Kamar Operasional KostKu ({tenantTierCounts.total} Record)
+                  </h2>
+                  <p className="text-xs text-[#787774] mt-0.5">
+                    Diekstrak dari <code className="font-mono text-[#161615]">db.json</code> &amp;{' '}
+                    <code className="font-mono text-[#161615]">demo_db.json</code> (invoice, keluhan fasilitas, dan pembacaan meter IoT).
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari nama, kost, kamar..."
+                      className="pl-8 pr-3 py-1.5 rounded-md bg-[#FBFBFA] border border-[#E5E5E0] text-xs text-[#161615] placeholder:text-[#8E8D88] focus:border-[#161615] outline-none w-48"
+                    />
+                  </div>
+
+                  <div className="inline-flex rounded-md border border-[#E5E5E0] bg-[#F7F6F3] p-0.5 text-[11px] font-mono">
+                    {(
+                      [
+                        { id: 'all', label: `Semua (${tenantTierCounts.total})` },
+                        { id: 'danger', label: `Tier 3 (${tenantTierCounts.danger})` },
+                        { id: 'warning', label: `Tier 2 (${tenantTierCounts.warning})` },
+                        { id: 'success', label: `Tier 1 (${tenantTierCounts.success})` },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setTierFilter(f.id)}
+                        className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                          tierFilter === f.id
+                            ? 'bg-white text-[#161615] font-semibold border border-[#E5E5E0]'
+                            : 'text-[#5C5B57] hover:text-[#161615]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-white/[0.1] text-[#8E9CB0] font-mono uppercase">
-                      <th className="py-2.5 pr-3">Penghuni &amp; Kost</th>
-                      <th className="py-2.5 px-3">Kamar &amp; Sewa</th>
-                      <th className="py-2.5 px-3">Tagihan &amp; Keluhan DB</th>
-                      <th className="py-2.5 px-3 text-right">Skor Risiko</th>
-                      <th className="py-2.5 px-3">Tier SLA</th>
-                      <th className="py-2.5 pl-3 text-right">Aksi</th>
+                    <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
+                      <th className="py-2.5 pr-4 font-medium">Penghuni &amp; Properti</th>
+                      <th className="py-2.5 px-3 font-medium">Kamar &amp; Sewa</th>
+                      <th className="py-2.5 px-3 font-medium">Tagihan &amp; Keluhan DB</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Skor Risiko</th>
+                      <th className="py-2.5 px-3 font-medium">Tier SLA</th>
+                      <th className="py-2.5 pl-3 font-medium text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody className="divide-y divide-[#EAEAEA]">
                     {filteredTenants.map((t) => (
-                      <tr key={t.Tenant_ID} className="hover:bg-white/[0.02]">
-                        <td className="py-3 pr-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-white">{t.name}</span>
+                      <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA] transition-colors">
+                        <td className="py-3.5 pr-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#161615]">{t.name}</span>
                             {t.is_real_verified && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF3EC] text-[#346538] border border-[#BFE0C2]">
                                 Verified DB
                               </span>
                             )}
                             {t.db_source && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/[0.05] text-[#8E9CB0] border border-white/[0.08]">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
                                 {t.db_source.split(' ')[0]}
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-mono text-[#657285]">
+                          <div className="text-[11px] font-mono text-[#787774] mt-0.5">
                             {t.kost_name} · {t.email}
                             {typeof t.iot_kwh === 'number' ? ` · IoT ${t.iot_kwh} kWh` : ''}
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-mono">
-                          <div className="text-white">
+                        <td className="py-3.5 px-3 font-mono">
+                          <div className="text-[#161615]">
                             Kamar {t.room_number} ({t.features.Room_Type})
                           </div>
-                          <div className="text-[11px] text-[#8E9CB0]">
+                          <div className="text-[11px] text-[#787774]">
                             {formatIdr(t.features.Monthly_Rent)}/bln
                           </div>
                         </td>
-                        <td className="py-3 px-3">
-                          <div className="text-[#D0DAE6]">
+                        <td className="py-3.5 px-3">
+                          <div className="text-[#161615]">
                             Belum Lunas:{' '}
-                            <strong className={t.unpaid_invoices > 0 ? 'text-rose-300' : 'text-emerald-300'}>
+                            <strong
+                              className={
+                                t.unpaid_invoices > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'
+                              }
+                            >
                               {t.unpaid_invoices}
                             </strong>{' '}
                             / {t.total_invoices} invoice
                           </div>
-                          <div className="text-[11px] text-[#8E9CB0] truncate max-w-[220px]">
+                          <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
                             Keluhan ({t.complaints_count}): {t.complaint_summary}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold tabular-nums text-white">
-                          {t.prob_default_pct.toFixed(2)}%
+                        <td className="py-3.5 px-3 text-right font-mono tabular-nums">
+                          <div className="font-semibold text-[#161615]">
+                            {t.prob_default_pct.toFixed(2)}%
+                          </div>
+                          <div className="w-20 ml-auto h-1.5 bg-[#F2F1EC] rounded-sm overflow-hidden mt-1">
+                            <div
+                              className={`h-full ${
+                                t.severity === 'danger'
+                                  ? 'bg-[#9F2F2D]'
+                                  : t.severity === 'warning'
+                                  ? 'bg-[#956400]'
+                                  : 'bg-[#346538]'
+                              }`}
+                              style={{ width: `${Math.min(100, t.prob_default_pct)}%` }}
+                            />
+                          </div>
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3.5 px-3">
                           <span
-                            className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                              t.severity === 'danger'
-                                ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                                : t.severity === 'warning'
-                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                                : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            }`}
+                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[t.severity]}`}
                           >
                             {t.tier}
                           </span>
                         </td>
-                        <td className="py-3 pl-3 text-right">
+                        <td className="py-3.5 pl-3 text-right">
                           <button
                             type="button"
                             onClick={() => handleLoadTenantToSimulator(t)}
-                            className="px-2.5 py-1 rounded-lg bg-[#121720] border border-white/[0.12] hover:border-teal-400 text-[11px] font-mono text-teal-300 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F7F6F3] hover:bg-[#161615] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] hover:text-white transition-colors cursor-pointer"
                           >
-                            Simulasikan
+                            <span>Simulasikan</span>
+                            <ArrowRight className="w-3 h-3" />
                           </button>
                         </td>
                       </tr>
@@ -1193,433 +1024,726 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   </tbody>
                 </table>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
         )}
 
-        {/* TAB 3: CSV UPLOAD & RETRAINING */}
-        {activeTab === 'csv' && (
-          <section className="space-y-6">
-            <div className="bezel-shell">
-              <div className="bezel-core p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
-                      <Upload className="w-4 h-4 text-teal-400" />
-                      <span>Upload Dataset CSV Mitra Kost (Real Cohort &amp; Retraining)</span>
-                    </h2>
-                    <p className="text-xs text-[#9FB0C4] mt-1">
-                      Unggah CSV berisi 14 fitur standar proposal (+ kolom opsional <code className="text-teal-300">Payment_Status</code>). Jika API Python terhubung, seluruh model XGBoost-RF akan dilatih ulang dari nol.
-                    </p>
+        {/* ================= TAB 2: DIAGNOSTICS, ROC & FEATURE IMPORTANCE ================= */}
+        {activeTab === 'diagnostics' && (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Confusion Matrix */}
+              <div className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[#161615]">
+                    Confusion Matrix Holdout (N = {artifacts.dataset_stats.holdout_rows})
+                  </h2>
+                  <p className="text-xs text-[#787774]">
+                    Kalibrasi ambang OOF pada <code className="font-mono text-[#161615]">τ = {primaryMetrics.threshold}</code> mengunci Zero False Accusation.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-center font-mono">
+                  <div className="rounded-md bg-[#EDF3EC] border border-[#BFE0C2] p-4">
+                    <div className="text-[10px] uppercase text-[#346538]">TN · Aman Benar</div>
+                    <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
+                      {primaryMetrics.tn}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={retrainingRealtime}
-                      onClick={() => void triggerRealtimeRetrain()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs cursor-pointer disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${retrainingRealtime ? 'animate-spin' : ''}`} />
-                      <span>{retrainingRealtime ? 'Melatih Ulang...' : 'Sync & Retrain Realtime (DB + Makro)'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={downloadCsvTemplate}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121720] border border-white/[0.12] hover:border-teal-400/50 text-xs font-mono text-teal-300 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Unduh Template CSV</span>
-                    </button>
+                  <div className="rounded-md bg-[#FDEBEC] border border-[#F5C2C4] p-4">
+                    <div className="text-[10px] uppercase text-[#9F2F2D]">FP · Salah Tuduh</div>
+                    <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
+                      {primaryMetrics.fp}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-[#FBF3DB] border border-[#EDD99E] p-4">
+                    <div className="text-[10px] uppercase text-[#956400]">FN · Dialihkan Tier 2/1</div>
+                    <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
+                      {primaryMetrics.fn}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-[#E1F3FE] border border-[#B7DEF9] p-4">
+                    <div className="text-[10px] uppercase text-[#1F6C9F]">TP · Kritis Tepat</div>
+                    <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
+                      {primaryMetrics.tp}
+                    </div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-dashed border-white/[0.15] hover:border-teal-400/50 bg-[#06070A] p-6 text-center space-y-3 transition-colors">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleCsvUpload(f);
-                    }}
-                  />
-                  <FileSpreadsheet className="w-8 h-8 text-teal-400 mx-auto" />
-                  <div className="text-sm text-[#D0DAE6]">
-                    Pilih file CSV dari 5 mitra kost Semarang/Ungaran atau{' '}
-                    <code className="text-teal-300">dataset_kostku_2400.csv</code>
+                {/* 3-Tier SLA Breakdown */}
+                <div className="pt-3 border-t border-[#E5E5E0] space-y-2.5">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                    Distribusi 3-Tier Risk SLA Holdout
                   </div>
+                  {artifacts.tier_summary.map((ts) => (
+                    <div key={ts.tier} className="text-xs border-b border-[#F2F1EC] pb-2 last:border-0">
+                      <div className="flex items-center justify-between font-mono">
+                        <strong className="font-sans text-[#161615]">{ts.tier}</strong>
+                        <span className="text-[#5C5B57]">
+                          {ts.total} kasus ({ts.actual_default} default · {ts.precision_in_tier}%)
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#787774] mt-0.5">{ts.action}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ROC Curve + Top Feature Importance */}
+              <div className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Kurva ROC &amp; Kontribusi Fitur Utama
+                    </h2>
+                    <span className="font-mono text-xs text-[#346538] font-semibold">
+                      ROC-AUC {primaryMetrics.roc_auc.toFixed(4)}
+                    </span>
+                  </div>
+                  <div className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-3">
+                    <svg viewBox="0 0 360 165" className="w-full h-44">
+                      <line x1="32" y1="140" x2="340" y2="140" stroke="#D8D7D2" strokeWidth="1" />
+                      <line x1="32" y1="14" x2="32" y2="140" stroke="#D8D7D2" strokeWidth="1" />
+                      <line
+                        x1="32"
+                        y1="140"
+                        x2="340"
+                        y2="14"
+                        stroke="#A8A7A1"
+                        strokeDasharray="4 4"
+                        strokeWidth="1"
+                      />
+                      <polyline
+                        fill="none"
+                        stroke="#161615"
+                        strokeWidth="2.2"
+                        points={artifacts.roc_curve
+                          .map((pt) => `${32 + pt.fpr * 308},${140 - pt.tpr * 126}`)
+                          .join(' ')}
+                      />
+                      <text x="186" y="158" fill="#787774" fontSize="9.5" textAnchor="middle">
+                        False Positive Rate (FPR)
+                      </text>
+                      <text
+                        x="12"
+                        y="77"
+                        fill="#787774"
+                        fontSize="9.5"
+                        transform="rotate(-90 12,77)"
+                        textAnchor="middle"
+                      >
+                        TPR
+                      </text>
+                    </svg>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                    Top Feature Importance (Random Forest Meta-Arbitrator)
+                  </div>
+                  {artifacts.feature_importance.slice(0, 8).map((fi) => {
+                    const maxPct = artifacts.feature_importance[0]?.importance_pct || 25;
+                    const widthPct = Math.min(100, (fi.importance_pct / maxPct) * 100);
+                    return (
+                      <div key={fi.key} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[#161615]">{fi.feature}</span>
+                          <span className="font-mono text-[#5C5B57] tabular-nums">
+                            {fi.importance_pct.toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
+                          <div className="h-full bg-[#161615]" style={{ width: `${widthPct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Full Benchmark Table */}
+            <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="w-4 h-4 text-[#161615]" />
+                <h2 className="text-base font-semibold text-[#161615]">
+                  Matriks Evaluasi Lengkap 5 Algoritma
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E5E0] text-[11px] font-mono text-[#787774] uppercase">
+                      <th className="py-2.5 pr-4">Model</th>
+                      <th className="py-2.5 px-3 text-right">Threshold</th>
+                      <th className="py-2.5 px-3 text-right">Accuracy</th>
+                      <th className="py-2.5 px-3 text-right">Precision</th>
+                      <th className="py-2.5 px-3 text-right">Recall</th>
+                      <th className="py-2.5 px-3 text-right">F1</th>
+                      <th className="py-2.5 px-3 text-right">ROC-AUC</th>
+                      <th className="py-2.5 px-3 text-right">PR-AUC</th>
+                      <th className="py-2.5 pl-3 text-right">FP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                    {artifacts.benchmarks.map((b) => (
+                      <tr key={b.name} className={b.is_primary ? 'bg-[#F7F6F3] font-semibold' : ''}>
+                        <td className="py-3 pr-4 font-sans text-[#161615]">{b.name}</td>
+                        <td className="py-3 px-3 text-right text-[#5C5B57]">{b.threshold}</td>
+                        <td className="py-3 px-3 text-right">{(b.accuracy * 100).toFixed(2)}%</td>
+                        <td className="py-3 px-3 text-right text-[#346538]">
+                          {(b.precision * 100).toFixed(2)}%
+                        </td>
+                        <td className="py-3 px-3 text-right">{(b.recall * 100).toFixed(2)}%</td>
+                        <td className="py-3 px-3 text-right">{(b.f1_score * 100).toFixed(2)}%</td>
+                        <td className="py-3 px-3 text-right">{b.roc_auc.toFixed(4)}</td>
+                        <td className="py-3 px-3 text-right">{b.pr_auc.toFixed(4)}</td>
+                        <td
+                          className={`py-3 pl-3 text-right ${
+                            b.fp === 0 ? 'text-[#346538]' : 'text-[#9F2F2D]'
+                          }`}
+                        >
+                          {b.fp}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB 3: CSV UPLOAD & REALTIME RETRAINING ================= */}
+        {activeTab === 'csv' && (
+          <div className="space-y-6">
+            <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[#161615]">
+                    Pelatihan Ulang Real-Time &amp; Unggah Dataset Mitra Kost
+                  </h2>
+                  <p className="text-xs text-[#787774] mt-1 max-w-[65ch]">
+                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/cuaca live, atau unggah CSV lapangan baru (14 fitur + <code className="font-mono text-[#161615]">Payment_Status</code>).
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={csvBusy}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-4 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs cursor-pointer disabled:opacity-50"
+                    disabled={retrainingRealtime}
+                    onClick={() => void triggerRealtimeRetrain()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
                   >
-                    {csvBusy ? 'Memproses CSV...' : 'Pilih File CSV'}
+                    <RefreshCw className={`w-3.5 h-3.5 ${retrainingRealtime ? 'animate-spin' : ''}`} />
+                    <span>
+                      {retrainingRealtime
+                        ? 'Melatih Ulang...'
+                        : 'Sync & Retrain Realtime (DB + Makro)'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadCsvTemplate}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#F7F6F3] hover:bg-[#EFECE6] border border-[#E5E5E0] text-xs font-mono text-[#161615] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Template CSV</span>
                   </button>
                 </div>
-
-                {csvError && (
-                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">
-                    {csvError}
-                  </div>
-                )}
-
-                {csvTrainMessage && (
-                  <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/35 text-xs text-teal-200">
-                    {csvTrainMessage}
-                  </div>
-                )}
               </div>
+
+              <div className="rounded-lg border border-dashed border-[#C7C6C0] bg-[#FBFBFA] p-8 text-center space-y-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleCsvUpload(f);
+                  }}
+                />
+                <Upload className="w-7 h-7 text-[#5C5B57] mx-auto" />
+                <div className="text-sm text-[#161615]">
+                  Unggah file CSV dari 5 mitra kost Semarang/Ungaran atau{' '}
+                  <code className="font-mono text-xs bg-[#F2F1EC] px-1.5 py-0.5 rounded">
+                    dataset_kostku_2400.csv
+                  </code>
+                </div>
+                <button
+                  type="button"
+                  disabled={csvBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2 rounded-md bg-white border border-[#D8D7D2] hover:border-[#161615] text-xs font-medium text-[#161615] cursor-pointer disabled:opacity-50"
+                >
+                  {csvBusy ? 'Memproses CSV...' : 'Pilih File CSV'}
+                </button>
+              </div>
+
+              {csvError && (
+                <div className="p-3 rounded-md bg-[#FDEBEC] border border-[#F5C2C4] text-xs text-[#9F2F2D]">
+                  {csvError}
+                </div>
+              )}
+
+              {csvTrainMessage && (
+                <div className="p-3 rounded-md bg-[#EDF3EC] border border-[#BFE0C2] text-xs text-[#346538]">
+                  {csvTrainMessage}
+                </div>
+              )}
             </div>
 
             {csvEval && (
-              <div className="bezel-shell">
-                <div className="bezel-core p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-sm font-bold text-white">
-                      Hasil Evaluasi Cohort: {csvEval.filename} ({csvEval.totalRows} baris)
-                    </h3>
-                    <span className="text-xs font-mono text-teal-300">
-                      Rata-rata Skor Risiko: {csvEval.avgProbPct}%
-                    </span>
-                  </div>
+              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[#161615]">
+                    Hasil Cohort: {csvEval.filename} ({csvEval.totalRows} baris)
+                  </h3>
+                  <span className="text-xs font-mono text-[#5C5B57]">
+                    Rata-rata Probabilitas Risiko: {csvEval.avgProbPct}%
+                  </span>
+                </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="rounded-xl bg-[#06070A] border border-rose-500/30 p-3">
-                      <div className="text-[10px] font-mono text-rose-300">TIER 3 KRITIS</div>
-                      <div className="text-xl font-bold text-white tabular-nums">{csvEval.tierCounts.danger}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-md bg-[#FDEBEC] border border-[#F5C2C4] p-3">
+                    <div className="text-[10px] font-mono uppercase text-[#9F2F2D]">Tier 3 Kritis</div>
+                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
+                      {csvEval.tierCounts.danger}
                     </div>
-                    <div className="rounded-xl bg-[#06070A] border border-amber-500/30 p-3">
-                      <div className="text-[10px] font-mono text-amber-300">TIER 2 WASPADA</div>
-                      <div className="text-xl font-bold text-white tabular-nums">{csvEval.tierCounts.warning}</div>
+                  </div>
+                  <div className="rounded-md bg-[#FBF3DB] border border-[#EDD99E] p-3">
+                    <div className="text-[10px] font-mono uppercase text-[#956400]">Tier 2 Waspada</div>
+                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
+                      {csvEval.tierCounts.warning}
                     </div>
-                    <div className="rounded-xl bg-[#06070A] border border-emerald-500/30 p-3">
-                      <div className="text-[10px] font-mono text-emerald-300">TIER 1 AMAN</div>
-                      <div className="text-xl font-bold text-white tabular-nums">{csvEval.tierCounts.success}</div>
+                  </div>
+                  <div className="rounded-md bg-[#EDF3EC] border border-[#BFE0C2] p-3">
+                    <div className="text-[10px] font-mono uppercase text-[#346538]">Tier 1 Aman</div>
+                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
+                      {csvEval.tierCounts.success}
                     </div>
-                    {csvEval.confusion && (
-                      <div className="rounded-xl bg-[#06070A] border border-teal-500/30 p-3">
-                        <div className="text-[10px] font-mono text-teal-300">PRECISION / RECALL</div>
-                        <div className="text-sm font-mono font-bold text-white tabular-nums mt-1">
-                          {csvEval.confusion.precision}% / {csvEval.confusion.recall}%
-                        </div>
+                  </div>
+                  {csvEval.confusion && (
+                    <div className="rounded-md bg-[#F7F6F3] border border-[#E5E5E0] p-3">
+                      <div className="text-[10px] font-mono uppercase text-[#5C5B57]">
+                        Precision / Recall
                       </div>
-                    )}
-                  </div>
+                      <div className="text-sm font-mono font-semibold text-[#161615] tabular-nums mt-1">
+                        {csvEval.confusion.precision}% / {csvEval.confusion.recall}%
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-white/[0.1] text-[#8E9CB0] font-mono">
-                          <th className="py-2 pr-3">Tenant ID</th>
-                          <th className="py-2 px-3">Kamar</th>
-                          <th className="py-2 px-3">Sewa</th>
-                          <th className="py-2 px-3">Telat</th>
-                          <th className="py-2 px-3">pH Air</th>
-                          <th className="py-2 px-3 text-right">Probabilitas</th>
-                          <th className="py-2 pl-3">Tier</th>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] text-[#787774] font-mono">
+                        <th className="py-2 pr-3">Tenant ID</th>
+                        <th className="py-2 px-3">Kamar</th>
+                        <th className="py-2 px-3">Sewa</th>
+                        <th className="py-2 px-3">Telat</th>
+                        <th className="py-2 px-3">pH Air</th>
+                        <th className="py-2 px-3 text-right">Probabilitas</th>
+                        <th className="py-2 pl-3">Tier</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA]">
+                      {csvEval.sampleRows.map((r) => (
+                        <tr key={r.tenantId}>
+                          <td className="py-2 pr-3 font-mono text-[#161615]">{r.tenantId}</td>
+                          <td className="py-2 px-3">{r.roomType}</td>
+                          <td className="py-2 px-3 font-mono">{formatIdr(r.monthlyRent)}</td>
+                          <td className="py-2 px-3 font-mono">{r.lateHistory}x</td>
+                          <td className="py-2 px-3 font-mono">{r.waterPh}</td>
+                          <td className="py-2 px-3 text-right font-mono font-semibold">
+                            {r.probDefaultPct}%
+                          </td>
+                          <td className="py-2 pl-3">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[r.tier]}`}
+                            >
+                              {r.tier}
+                            </span>
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
-                        {csvEval.sampleRows.map((r) => (
-                          <tr key={r.tenantId}>
-                            <td className="py-2 pr-3 font-mono text-white">{r.tenantId}</td>
-                            <td className="py-2 px-3">{r.roomType}</td>
-                            <td className="py-2 px-3 font-mono">{formatIdr(r.monthlyRent)}</td>
-                            <td className="py-2 px-3 font-mono">{r.lateHistory}x</td>
-                            <td className="py-2 px-3 font-mono">{r.waterPh}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-white">
-                              {r.probDefaultPct}%
-                            </td>
-                            <td className="py-2 pl-3 font-mono uppercase">{r.tier}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
-          </section>
-        )}
-
-        {/* TAB 4: DIAGNOSTICS, ABLATION & PROPOSAL SYNC */}
-        {activeTab === 'diagnostics' && (
-          <section className="space-y-6">
-            {/* KPI Summary Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                {
-                  label: 'Precision (Tier 3 Kritis)',
-                  val: `${(primaryMetrics.precision * 100).toFixed(2)}%`,
-                  sub: `FP = ${primaryMetrics.fp} (Zero False Accusation)`,
-                  accent: 'text-emerald-300',
-                },
-                {
-                  label: 'ROC-AUC Holdout',
-                  val: primaryMetrics.roc_auc.toFixed(4),
-                  sub: `N_test = ${artifacts.dataset_stats.holdout_rows} (20% Stratified)`,
-                  accent: 'text-teal-300',
-                },
-                {
-                  label: 'PR-AUC (Imbalanced)',
-                  val: primaryMetrics.pr_auc.toFixed(4),
-                  sub: `Default Rate: ${artifacts.dataset_stats.default_rate_pct}%`,
-                  accent: 'text-cyan-300',
-                },
-                {
-                  label: 'Akurasi Biner',
-                  val: `${(primaryMetrics.accuracy * 100).toFixed(2)}%`,
-                  sub: `Threshold Terkalibrasi: ${primaryMetrics.threshold}`,
-                  accent: 'text-white',
-                },
-                {
-                  label: 'Total Observasi',
-                  val: artifacts.dataset_stats.total_rows.toLocaleString('id-ID'),
-                  sub: artifacts.dataset_source,
-                  accent: 'text-white',
-                },
-              ].map((kpi) => (
-                <div key={kpi.label} className="bezel-shell">
-                  <div className="bezel-core p-4 space-y-1">
-                    <div className="text-[10px] font-mono uppercase text-[#8E9CB0]">{kpi.label}</div>
-                    <div className={`font-display text-2xl font-bold tabular-nums ${kpi.accent}`}>
-                      {kpi.val}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#657285] truncate">{kpi.sub}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Benchmarks Table + Confusion Matrix */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 bezel-shell">
-                <div className="bezel-core p-5 space-y-3">
-                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-teal-400" />
-                    <span>Komparasi 5 Arsitektur (Holdout Test Aktual)</span>
-                  </h2>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-white/[0.1] text-[#8E9CB0] font-mono">
-                          <th className="py-2 pr-3">Model</th>
-                          <th className="py-2 px-2 text-right">Prec</th>
-                          <th className="py-2 px-2 text-right">Rec</th>
-                          <th className="py-2 px-2 text-right">F1</th>
-                          <th className="py-2 px-2 text-right">ROC-AUC</th>
-                          <th className="py-2 pl-2 text-right">FP</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.06] font-mono">
-                        {artifacts.benchmarks.map((b) => (
-                          <tr
-                            key={b.name}
-                            className={b.is_primary ? 'bg-teal-500/10 text-white font-semibold' : 'text-[#B8C1CE]'}
-                          >
-                            <td className="py-2.5 pr-3 font-sans">{b.name}</td>
-                            <td className="py-2.5 px-2 text-right tabular-nums text-emerald-300">
-                              {(b.precision * 100).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2 text-right tabular-nums">
-                              {(b.recall * 100).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2 text-right tabular-nums">
-                              {(b.f1_score * 100).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2 text-right tabular-nums text-cyan-300">
-                              {b.roc_auc.toFixed(4)}
-                            </td>
-                            <td
-                              className={`py-2.5 pl-2 text-right tabular-nums ${
-                                b.fp === 0 ? 'text-emerald-300' : 'text-rose-300'
-                              }`}
-                            >
-                              {b.fp}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* Confusion Matrix */}
-              <div className="lg:col-span-4 bezel-shell">
-                <div className="bezel-core p-5 space-y-3">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white">
-                    Confusion Matrix (Model Utama)
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2.5 text-center font-mono">
-                    <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/35 p-3">
-                      <div className="text-[10px] text-emerald-300">TN (Aman Benar)</div>
-                      <div className="text-2xl font-bold text-white tabular-nums">{primaryMetrics.tn}</div>
-                    </div>
-                    <div className="rounded-xl bg-rose-500/15 border border-rose-500/35 p-3">
-                      <div className="text-[10px] text-rose-300">FP (Salah Tuduh)</div>
-                      <div className="text-2xl font-bold text-white tabular-nums">{primaryMetrics.fp}</div>
-                    </div>
-                    <div className="rounded-xl bg-amber-500/15 border border-amber-500/35 p-3">
-                      <div className="text-[10px] text-amber-300">FN (Masuk Tier 2/1)</div>
-                      <div className="text-2xl font-bold text-white tabular-nums">{primaryMetrics.fn}</div>
-                    </div>
-                    <div className="rounded-xl bg-cyan-500/15 border border-cyan-500/35 p-3">
-                      <div className="text-[10px] text-cyan-300">TP (Kritis Tepat)</div>
-                      <div className="text-2xl font-bold text-white tabular-nums">{primaryMetrics.tp}</div>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-[#8E9CB0]">
-                    Operasi konservatif (<code className="text-teal-300">&tau; = {primaryMetrics.threshold}</code>) memastikan 0 penghuni taat bayar dituduh menunggak di Tier 3.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Ablation Study + Feature Importance + ROC Curve */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Ablation & 3-Tier Summary */}
-              <div className="lg:col-span-6 bezel-shell">
-                <div className="bezel-core p-5 space-y-4">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
-                    <FlaskConical className="w-4 h-4 text-teal-400" />
-                    <span>Ablation Study (Kontribusi Fitur Bertahap)</span>
-                  </h3>
-                  <div className="space-y-2.5">
-                    {artifacts.ablation.map((a) => (
-                      <div
-                        key={a.stage}
-                        className="rounded-xl bg-[#06070A] border border-white/[0.08] p-3 flex items-center justify-between gap-3"
-                      >
-                        <div>
-                          <div className="text-xs font-semibold text-white">{a.stage}</div>
-                          <div className="text-[11px] font-mono text-[#8E9CB0]">
-                            {a.feature_count} Fitur Terproses
-                          </div>
-                        </div>
-                        <div className="text-right font-mono text-xs">
-                          <div className="text-teal-300 font-bold">AUC: {a.roc_auc.toFixed(4)}</div>
-                          <div className="text-[#9FB0C4]">PR-AUC: {a.pr_auc.toFixed(4)}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white pt-2">
-                    Distribusi 3-Tier Risk SLA (Holdout)
-                  </h3>
-                  <div className="space-y-2">
-                    {artifacts.tier_summary.map((ts) => (
-                      <div
-                        key={ts.tier}
-                        className="rounded-xl bg-[#06070A] border border-white/[0.07] p-3 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between font-mono">
-                          <strong className="text-white font-sans">{ts.tier}</strong>
-                          <span className="text-teal-300">
-                            {ts.total} kasus ({ts.actual_default} default · presisi {ts.precision_in_tier}%)
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-[#8E9CB0]">{ts.action}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Feature Importance + ROC Curve */}
-              <div className="lg:col-span-6 bezel-shell">
-                <div className="bezel-core p-5 space-y-4">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-teal-400" />
-                    <span>Top Feature Importance (Meta Random Forest)</span>
-                  </h3>
-                  <div className="space-y-2">
-                    {artifacts.feature_importance.slice(0, 8).map((fi) => {
-                      const maxPct = artifacts.feature_importance[0]?.importance_pct || 25;
-                      const widthPct = Math.min(100, (fi.importance_pct / maxPct) * 100);
-                      return (
-                        <div key={fi.key} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-[#D0DAE6] truncate pr-2">{fi.feature}</span>
-                            <span className="font-mono text-teal-300 tabular-nums">
-                              {fi.importance_pct.toFixed(2)}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-teal-400 to-cyan-400"
-                              style={{ width: `${widthPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* ROC Curve SVG Chart */}
-                  <div className="pt-2">
-                    <div className="flex items-center justify-between text-xs font-mono text-[#8E9CB0] mb-2">
-                      <span>Kurva ROC Holdout (Hierarchical XGBoost-RF)</span>
-                      <span className="text-teal-300">AUC = {primaryMetrics.roc_auc.toFixed(4)}</span>
-                    </div>
-                    <div className="rounded-xl bg-[#06070A] border border-white/[0.08] p-3">
-                      <svg viewBox="0 0 320 150" className="w-full h-36">
-                        <line
-                          x1="24"
-                          y1="130"
-                          x2="300"
-                          y2="14"
-                          stroke="rgba(255,255,255,0.18)"
-                          strokeDasharray="4 4"
-                          strokeWidth="1"
-                        />
-                        <polyline
-                          fill="none"
-                          stroke="#2dd4bf"
-                          strokeWidth="2.5"
-                          points={artifacts.roc_curve
-                            .map((pt) => `${24 + pt.fpr * 276},${130 - pt.tpr * 116}`)
-                            .join(' ')}
-                        />
-                        <text x="160" y="146" fill="#8E9CB0" fontSize="9" textAnchor="middle">
-                          False Positive Rate (FPR)
-                        </text>
-                        <text x="10" y="75" fill="#8E9CB0" fontSize="9" transform="rotate(-90 10,75)" textAnchor="middle">
-                          TPR
-                        </text>
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Academic Identity & Proposal Alignment Card */}
-            <div className="bezel-shell">
-              <div className="bezel-core p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-mono text-teal-300">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>VALIDASI AKADEMIK &amp; SINKRONISASI PROPOSAL PENAMBANGAN DATA</span>
-                  </div>
-                  <div className="text-sm font-semibold text-white">
-                    Oscar Herdian Wijaya (NIM: A11.2025.16309) · S1 Teknik Informatika FTIK UDINUS
-                  </div>
-                  <div className="text-xs text-[#9FB0C4]">
-                    Dosen Pengampu: Junta Zeniarja, M.Kom · Seluruh metrik holdout, ablation study, dan skor operasional di dashboard ini tersinkronisasi 100% dengan naskah proposal revisi.
-                  </div>
-                </div>
-                <div className="text-xs font-mono text-[#8E9CB0]">
-                  Updated: {new Date(artifacts.generated_at).toLocaleString('id-ID')}
-                </div>
-              </div>
-            </div>
-          </section>
+          </div>
         )}
       </main>
+
+      {/* ================= SLIDE-OVER INTERACTIVE SIMULATOR DRAWER ================= */}
+      {simulatorOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Simulator Prediksi Risiko H-10"
+        >
+          <div className="w-full max-w-2xl bg-[#FBFBFA] h-full overflow-y-auto border-l border-[#E5E5E0] p-6 sm:p-8 space-y-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E5E5E0] pb-4">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                  Interactive H-10 Risk Simulator · {selectedTenantLabel}
+                </div>
+                <h2 className="font-serif text-2xl font-medium text-[#161615] mt-0.5">
+                  Uji Prediksi Risiko Gagal Bayar
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimulatorOpen(false)}
+                className="p-2 rounded-md bg-white border border-[#E5E5E0] hover:border-[#161615] text-[#5C5B57] hover:text-[#161615] cursor-pointer"
+                aria-label="Tutup simulator"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Prediction Result Banner */}
+            <div className={`rounded-lg border p-5 space-y-3 ${PASTEL_BADGE[prediction.tier_badge]}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase">
+                    {prediction.tier_badge === 'danger' && <AlertTriangle className="w-4 h-4" />}
+                    {prediction.tier_badge === 'warning' && <Activity className="w-4 h-4" />}
+                    {prediction.tier_badge === 'success' && <CheckCircle2 className="w-4 h-4" />}
+                    <span>{prediction.tier_title}</span>
+                  </div>
+                  <div className="text-[11px] font-mono opacity-85">
+                    Engine: {prediction.engine} · Threshold Kritis:{' '}
+                    {(prediction.audit_metrics.threshold_calibrated * 100).toFixed(0)}%
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] font-mono uppercase opacity-75">Probabilitas</div>
+                  <div className="text-3xl font-mono font-semibold tabular-nums">
+                    {prediction.prob_default_pct.toFixed(2)}%
+                  </div>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-current/15 text-xs leading-relaxed">
+                <strong>Rekomendasi SLA:</strong> {prediction.action_recommendation}
+              </div>
+            </div>
+
+            {/* 3-Stage Breakdown */}
+            <div className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-3">
+              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Decomposisi Arsitektur Hierarkis
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                {[
+                  {
+                    label: 'Level 1A · XGBoost Environment',
+                    pct: prediction.stage_breakdown.level1_env_expert_pct,
+                  },
+                  {
+                    label: 'Level 1B · XGBoost Financial',
+                    pct: prediction.stage_breakdown.level1_fin_expert_pct,
+                  },
+                  {
+                    label: 'Level 2 · Soft-Voting (35/65)',
+                    pct: prediction.stage_breakdown.level2_soft_vote_pct,
+                  },
+                  {
+                    label: 'Level 3 · RF Meta-Arbitrator',
+                    pct: prediction.stage_breakdown.level3_rf_final_pct,
+                  },
+                ].map((s) => (
+                  <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[#5C5B57] truncate">{s.label}</span>
+                      <span className="font-mono font-semibold text-[#161615] tabular-nums">
+                        {s.pct.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
+                      <div
+                        className="h-full bg-[#161615]"
+                        style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 text-[11px] font-mono text-[#5C5B57]">
+                <div>Est. Gaji: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
+                <div>Kas Bebas: {formatIdr(prediction.audit_metrics.discretionary_cash_idr)}</div>
+                <div>
+                  Beban Obat Riil:{' '}
+                  {formatIdr(
+                    prediction.audit_metrics.effective_medical_oop_idr ?? formInput.Medical_Shock_Cost
+                  )}
+                </div>
+                <div>
+                  Hemat BPJS:{' '}
+                  <strong className="text-[#346538]">
+                    {formatIdr(prediction.audit_metrics.bpjs_savings_idr ?? 0)}
+                  </strong>
+                </div>
+                <div>Air Asam: {prediction.audit_metrics.acid_water_flag ? 'Ya (<6.2)' : 'Tidak'}</div>
+                <div>AC+Token: {prediction.audit_metrics.ac_token_flag ? 'Ya' : 'Tidak'}</div>
+              </div>
+            </div>
+
+            {/* Simulator Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runPrediction();
+              }}
+              className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#161615]">Parameter Penghuni</span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyPreset('oscar')}
+                    className="px-2 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
+                  >
+                    Oscar · 122
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset('critical')}
+                    className="px-2 py-1 rounded bg-[#FDEBEC] border border-[#F5C2C4] text-[11px] font-mono text-[#9F2F2D] cursor-pointer"
+                  >
+                    Tier 3 Kritis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPreset('safe')}
+                    className="px-2 py-1 rounded bg-[#EDF3EC] border border-[#BFE0C2] text-[11px] font-mono text-[#346538] cursor-pointer"
+                  >
+                    Tier 1 Aman
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">Tarif Sewa / Bulan (Rp)</label>
+                  <input
+                    type="number"
+                    min={300000}
+                    max={10000000}
+                    step={50000}
+                    value={formInput.Monthly_Rent}
+                    onChange={(e) =>
+                      setFormInput((p) => ({ ...p, Monthly_Rent: Number(e.target.value) }))
+                    }
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">Rent-to-Income Ratio</label>
+                  <input
+                    type="number"
+                    min={0.05}
+                    max={1.0}
+                    step={0.01}
+                    value={formInput.Rent_to_Income_Ratio}
+                    onChange={(e) =>
+                      setFormInput((p) => ({ ...p, Rent_to_Income_Ratio: Number(e.target.value) }))
+                    }
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">Riwayat Telat Bayar</label>
+                  <select
+                    value={formInput.Late_History_Count}
+                    onChange={(e) =>
+                      setFormInput((p) => ({ ...p, Late_History_Count: Number(e.target.value) }))
+                    }
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  >
+                    <option value={0}>0x (Tepat Waktu)</option>
+                    <option value={1}>1x Terlambat</option>
+                    <option value={2}>2x Terlambat</option>
+                    <option value={3}>3x+ Sering Telat</option>
+                    <option value={4}>4x+ Kritis</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">Tipe Kamar</label>
+                  <select
+                    value={formInput.Room_Type}
+                    onChange={(e) => setFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  >
+                    <option value="Kamar AC">Kamar AC</option>
+                    <option value="Non-AC">Non-AC</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">
+                    Riwayat Berobat (3 Bln)
+                  </label>
+                  <select
+                    value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
+                    onChange={(e) => {
+                      const visits = Number(e.target.value);
+                      setFormInput((p) => ({
+                        ...p,
+                        Medical_Visit_Count: visits,
+                        Health_Issue_Last3M: visits > 0 ? 1 : 0,
+                        Medical_Shock_Cost: visits === 0 ? 0 : p.Medical_Shock_Cost || visits * 125000,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  >
+                    <option value={0}>0x (Belum Pernah Berobat)</option>
+                    <option value={1}>1x (Klinik / Apotek Ringan)</option>
+                    <option value={2}>2x (Rawat Jalan Berulang)</option>
+                    <option value={3}>3x+ (Sering Berobat / Infeksi)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[#5C5B57] mb-1">
+                    Cakupan Obat &amp; Berobat (BPJS)
+                  </label>
+                  <select
+                    value={formInput.BPJS_Status ?? 'Mandiri / Non-BPJS'}
+                    onChange={(e) =>
+                      setFormInput((p) => ({
+                        ...p,
+                        BPJS_Status: e.target.value as 'Ditanggung BPJS' | 'Mandiri / Non-BPJS',
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  >
+                    <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar Penuh)</option>
+                    <option value="Ditanggung BPJS">Ditanggung BPJS (Diskon ~85%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
+              >
+                {showAdvanced
+                  ? '− Sembunyikan parameter fasilitas & kesehatan'
+                  : '+ Override parameter fasilitas, pH air & kesehatan'}
+              </button>
+
+              {showAdvanced && (
+                <div className="grid grid-cols-2 gap-3 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air</label>
+                    <select
+                      value={formInput.Water_Source}
+                      onChange={(e) =>
+                        setFormInput((p) => ({ ...p, Water_Source: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    >
+                      <option value="Sumur Bor">Sumur Bor</option>
+                      <option value="Sumur Gali">Sumur Gali</option>
+                      <option value="PDAM">PDAM</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">pH Air Sumur</label>
+                    <input
+                      type="number"
+                      step={0.05}
+                      min={4.0}
+                      max={9.0}
+                      value={formInput.Water_pH}
+                      onChange={(e) =>
+                        setFormInput((p) => ({ ...p, Water_pH: Number(e.target.value) }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kekeruhan Air</label>
+                    <select
+                      value={formInput.Water_Turbidity}
+                      onChange={(e) =>
+                        setFormInput((p) => ({ ...p, Water_Turbidity: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    >
+                      <option value="Jernih">Jernih</option>
+                      <option value="Keruh">Keruh</option>
+                      <option value="Berbau">Berbau</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Model Listrik</label>
+                    <select
+                      value={formInput.Electricity_Model}
+                      onChange={(e) =>
+                        setFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    >
+                      <option value="Token Mandiri">Token Mandiri</option>
+                      <option value="All-in Tagihan Pemilik">All-in Tagihan Pemilik</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                      Keluhan Kesehatan (3 Bln)
+                    </label>
+                    <select
+                      value={formInput.Health_Issue_Last3M}
+                      onChange={(e) =>
+                        setFormInput((p) => ({
+                          ...p,
+                          Health_Issue_Last3M: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    >
+                      <option value={0}>0 (Sehat)</option>
+                      <option value={1}>1 (Ada Keluhan)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                      Medical Shock Cost (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      step={25000}
+                      min={0}
+                      value={formInput.Medical_Shock_Cost}
+                      onChange={(e) =>
+                        setFormInput((p) => ({
+                          ...p,
+                          Medical_Shock_Cost: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={predicting}
+                className="w-full py-2.5 px-4 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {predicting ? 'Menghitung Risiko...' : 'Jalankan Prediksi Ulang'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

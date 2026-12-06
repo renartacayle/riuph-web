@@ -31,6 +31,7 @@ export default {
         }
       },
       fontFamily: {
+        serif: ['Newsreader', 'Georgia', 'serif'],
         display: ['Space Grotesk', 'system-ui', 'sans-serif'],
         sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace']

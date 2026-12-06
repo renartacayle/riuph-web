@@ -77,6 +77,8 @@ export interface PredictionInput {
   Water_Turbidity: string;
   Health_Issue_Last3M: number;
   Medical_Shock_Cost: number;
+  Medical_Visit_Count?: number;
+  BPJS_Status?: 'Ditanggung BPJS' | 'Mandiri / Non-BPJS';
   Room_Type: string;
   Electricity_Model: string;
   Monthly_Rent: number;
@@ -176,6 +178,11 @@ export interface PredictionResult {
     acid_water_flag: number;
     ac_token_flag: number;
     threshold_calibrated: number;
+    medical_visit_count?: number;
+    bpjs_status?: string;
+    raw_medical_cost_idr?: number;
+    effective_medical_oop_idr?: number;
+    bpjs_savings_idr?: number;
   };
   message?: string;
 }
@@ -220,7 +227,20 @@ export const REQUIRED_CSV_COLUMNS = [
 export function computeEngineeredFeatures(input: PredictionInput) {
   const ratio = Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
   const rent = Number(input.Monthly_Rent) || 850000;
-  const medCost = Number(input.Medical_Shock_Cost) || 0;
+  const healthFlag = Number(input.Health_Issue_Last3M) || 0;
+  const visitCount =
+    input.Medical_Visit_Count !== undefined
+      ? Math.max(0, Number(input.Medical_Visit_Count) || 0)
+      : healthFlag > 0
+      ? 1
+      : 0;
+  const bpjsStatus = input.BPJS_Status || 'Mandiri / Non-BPJS';
+  const rawBaseMed = Number(input.Medical_Shock_Cost) || 0;
+  const rawMedCost = rawBaseMed > 0 ? rawBaseMed : visitCount * 95000;
+  const effectiveMedCost =
+    bpjsStatus === 'Ditanggung BPJS' ? Math.round(rawMedCost * 0.15) : rawMedCost;
+  const bpjsSavings = Math.max(0, rawMedCost - effectiveMedCost);
+
   const late = Number(input.Late_History_Count) || 0;
   const ph = Number(input.Water_pH) || 6.8;
   const dxy = Number(input.DXY_Index) || 104.95;
@@ -229,7 +249,7 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const ihsg = Number(input.IHSG_Composite) || 5410.69;
 
   const Income_Est = rent / ratio;
-  const Discretionary_Cash = Income_Est - rent - medCost;
+  const Discretionary_Cash = Income_Est - rent - effectiveMedCost;
   const Late_Rent_Interact = late * ratio;
   const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
   const AC_Token_Flag =
@@ -242,7 +262,11 @@ export function computeEngineeredFeatures(input: PredictionInput) {
 
   return {
     Water_pH: ph,
-    Medical_Shock_Cost: medCost,
+    Medical_Shock_Cost: effectiveMedCost,
+    Raw_Medical_Cost: rawMedCost,
+    BPJS_Savings: bpjsSavings,
+    Medical_Visit_Count: visitCount,
+    BPJS_Status: bpjsStatus,
     DXY_Index: dxy,
     USD_IDR_Rate: usdIdr,
     JPY_Vol_Idx: jpyVol,
@@ -349,6 +373,11 @@ export function predictEdgeCalibrated(
       acid_water_flag: eng.Acid_Water_Flag,
       ac_token_flag: eng.AC_Token_Flag,
       threshold_calibrated: threshold,
+      medical_visit_count: eng.Medical_Visit_Count,
+      bpjs_status: eng.BPJS_Status,
+      raw_medical_cost_idr: Math.round(eng.Raw_Medical_Cost),
+      effective_medical_oop_idr: Math.round(eng.Medical_Shock_Cost),
+      bpjs_savings_idr: Math.round(eng.BPJS_Savings),
     },
   };
 }

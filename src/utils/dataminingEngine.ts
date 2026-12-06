@@ -19,6 +19,18 @@ export interface MacroSnapshot {
   updated_at?: string;
 }
 
+export interface WeatherSnapshot {
+  location: string;
+  temperature_c: number;
+  apparent_temp_c: number;
+  humidity_pct: number;
+  precipitation_mm: number;
+  ac_heat_stress: boolean;
+  source: string;
+  live: boolean;
+  updated_at?: string;
+}
+
 export interface ModelBenchmark {
   name: string;
   is_primary: boolean;
@@ -78,16 +90,20 @@ export interface PredictionInput {
 
 export interface KostKuTenantRecord {
   Tenant_ID: string;
+  db_source?: string;
   name: string;
   email: string;
   kost_name: string;
   kost_uid: string;
   room_number: string;
   is_real_verified: boolean;
+  observed_label?: number | null;
   unpaid_invoices: number;
   total_invoices: number;
   complaints_count: number;
   complaint_summary: string;
+  iot_kwh?: number | null;
+  high_kwh_load?: boolean;
   tx_count: number;
   has_ac_complaint: boolean;
   features: PredictionInput;
@@ -120,6 +136,7 @@ export interface DataminingArtifacts {
     default_rate_pct: number;
     safe_count: number;
     default_count: number;
+    kostku_db_labeled_rows?: number;
   };
   primary_model: {
     architecture: string;
@@ -132,6 +149,7 @@ export interface DataminingArtifacts {
   tier_summary: TierSummaryItem[];
   roc_curve: Array<{ fpr: number; tpr: number }>;
   macro_snapshot: MacroSnapshot;
+  weather_snapshot?: WeatherSnapshot;
   kostku_operational: KostKuTenantRecord[];
   edge_surrogate: EdgeSurrogate;
 }

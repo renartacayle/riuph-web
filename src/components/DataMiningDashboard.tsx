@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sliders,
   Sparkles,
+  Thermometer,
   TrendingUp,
   Upload,
   Zap,
@@ -31,6 +32,7 @@ import {
   PredictionInput,
   PredictionResult,
   REQUIRED_CSV_COLUMNS,
+  WeatherSnapshot,
   formatIdr,
   parseAndEvaluateCsv,
   predictEdgeCalibrated,
@@ -42,7 +44,8 @@ interface DataMiningDashboardProps {
 
 type ActiveTab = 'inference' | 'kostku' | 'csv' | 'diagnostics';
 
-const DEFAULT_PYTHON_API = 'http://127.0.0.1:5050';
+const DEFAULT_PYTHON_API = 'https://bio-several-gel-metropolitan.trycloudflare.com';
+const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
 
 export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBackHome }) => {
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
@@ -53,15 +56,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   // Backend connection state
   const [pythonApiUrl, setPythonApiUrl] = useState<string>(() => {
     if (typeof window === 'undefined') return DEFAULT_PYTHON_API;
-    return localStorage.getItem('riuph_dm_api_url') || DEFAULT_PYTHON_API;
+    const saved = localStorage.getItem('riuph_dm_api_url');
+    if (!saved || saved === LOCAL_PYTHON_API) return DEFAULT_PYTHON_API;
+    return saved;
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
   const [engineLabel, setEngineLabel] = useState<string>('Cloudflare Edge + Calibrated Engine');
+  const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
 
-  // Live Macro state
+  // Live Macro & Weather state
   const [macro, setMacro] = useState<MacroSnapshot>(
     (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot
+  );
+  const [weather, setWeather] = useState<WeatherSnapshot | undefined>(
+    (rawArtifacts as unknown as DataminingArtifacts).weather_snapshot
   );
   const [macroLoading, setMacroLoading] = useState<boolean>(false);
 
@@ -73,7 +82,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     return {
       Water_Source: 'Sumur Bor',
       Water_pH: 5.95,
-      Water_Turbidity: 'Keruh Ringan',
+      Water_Turbidity: 'Keruh',
       Health_Issue_Last3M: 1,
       Medical_Shock_Cost: 185000,
       Room_Type: 'Kamar AC',
@@ -92,7 +101,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
         Water_Source: 'Sumur Bor',
         Water_pH: 5.95,
-        Water_Turbidity: 'Keruh Ringan',
+        Water_Turbidity: 'Keruh',
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 185000,
         Room_Type: 'Kamar AC',
@@ -122,27 +131,33 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const probePythonBackend = useCallback(
     async (baseUrl: string) => {
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 1800);
-        const resp = await fetch(`${baseUrl.replace(/\/$/, '')}/api/diagnostics`, {
-          signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (!resp.ok) throw new Error('Backend unavailable');
-        const data = (await resp.json()) as DataminingArtifacts;
-        if (data && data.benchmarks) {
-          setArtifacts(data);
-          setMacro(data.macro_snapshot);
-          setPythonOnline(true);
-          setEngineLabel('Python Hierarchical XGBoost-RF Live');
-          return true;
+      const candidates = Array.from(new Set([baseUrl, DEFAULT_PYTHON_API, LOCAL_PYTHON_API]));
+      for (const candidate of candidates) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 3200);
+          const resp = await fetch(`${candidate.replace(/\/$/, '')}/api/diagnostics`, {
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (!resp.ok) continue;
+          const data = (await resp.json()) as DataminingArtifacts;
+          if (data && data.benchmarks) {
+            setArtifacts(data);
+            setMacro(data.macro_snapshot);
+            if (data.weather_snapshot) setWeather(data.weather_snapshot);
+            if (candidate !== baseUrl) setPythonApiUrl(candidate);
+            setPythonOnline(true);
+            setEngineLabel('Python Hierarchical XGBoost-RF Live');
+            return candidate;
+          }
+        } catch {
+          // Try next candidate
         }
-      } catch {
-        setPythonOnline(false);
-        setEngineLabel('Cloudflare Edge + Calibrated Engine');
       }
-      return false;
+      setPythonOnline(false);
+      setEngineLabel('Cloudflare Edge + Calibrated Engine');
+      return null;
     },
     []
   );
@@ -151,15 +166,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     async (force = false) => {
       setMacroLoading(true);
       try {
-        // 1. Try Python backend first if online
         if (pythonOnline) {
           const r = await fetch(
             `${pythonApiUrl.replace(/\/$/, '')}/api/macro/live?force=${force ? '1' : '0'}`
           );
           if (r.ok) {
-            const payload = (await r.json()) as { macro?: MacroSnapshot };
+            const payload = (await r.json()) as { macro?: MacroSnapshot; weather?: WeatherSnapshot };
             if (payload.macro) {
               setMacro(payload.macro);
+              if (payload.weather) setWeather(payload.weather);
               setFormInput((prev) => ({
                 ...prev,
                 DXY_Index: payload.macro!.DXY_Index,
@@ -172,12 +187,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             }
           }
         }
-        // 2. Try Cloudflare Pages Function (/api/datamining/macro)
         const edgeResp = await fetch('/api/datamining/macro');
         if (edgeResp.ok) {
-          const edgeJson = (await edgeResp.json()) as { macro?: MacroSnapshot };
+          const edgeJson = (await edgeResp.json()) as { macro?: MacroSnapshot; weather?: WeatherSnapshot };
           if (edgeJson.macro) {
             setMacro(edgeJson.macro);
+            if (edgeJson.weather) setWeather(edgeJson.weather);
             setFormInput((prev) => ({
               ...prev,
               DXY_Index: edgeJson.macro!.DXY_Index,
@@ -196,6 +211,39 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     [pythonApiUrl, pythonOnline]
   );
 
+  const triggerRealtimeRetrain = async () => {
+    if (!pythonOnline) {
+      setCsvError('Hubungkan API Python Tunnel terlebih dahulu untuk retraining XGBoost-RF real-time.');
+      return;
+    }
+    setRetrainingRealtime(true);
+    setCsvError(null);
+    setCsvTrainMessage(null);
+    try {
+      const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/train/realtime`, {
+        method: 'POST',
+      });
+      const body = (await resp.json()) as {
+        status: string;
+        message?: string;
+        artifacts?: DataminingArtifacts;
+      };
+      if (resp.ok && body.status === 'success' && body.artifacts) {
+        setArtifacts(body.artifacts);
+        setMacro(body.artifacts.macro_snapshot);
+        if (body.artifacts.weather_snapshot) setWeather(body.artifacts.weather_snapshot);
+        setCsvTrainMessage(body.message || 'Retraining real-time berhasil.');
+        await runPrediction();
+      } else {
+        setCsvError(body.message || 'Gagal menjalankan retraining real-time.');
+      }
+    } catch (err) {
+      setCsvError(err instanceof Error ? err.message : 'Error koneksi saat retraining real-time.');
+    } finally {
+      setRetrainingRealtime(false);
+    }
+  };
+
   useEffect(() => {
     localStorage.setItem('riuph_dm_api_url', pythonApiUrl);
   }, [pythonApiUrl]);
@@ -203,10 +251,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const ok = await probePythonBackend(pythonApiUrl);
-      if (mounted && ok) {
+      const activeUrl = await probePythonBackend(pythonApiUrl);
+      if (mounted && activeUrl) {
         try {
-          const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
+          const resp = await fetch(`${activeUrl.replace(/\/$/, '')}/api/predict`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(formInput),
@@ -218,7 +266,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         } catch {
           // Retain edge prediction
         }
-      } else if (mounted && !ok) {
+      } else if (mounted && !activeUrl) {
         await refreshLiveMacro(false);
       }
     })();
@@ -274,7 +322,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       next = {
         Water_Source: 'Sumur Gali',
         Water_pH: 5.4,
-        Water_Turbidity: 'Keruh Tinggi',
+        Water_Turbidity: 'Berbau',
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 420000,
         Room_Type: 'Kamar AC',
@@ -366,7 +414,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const downloadCsvTemplate = () => {
     const header = ['Tenant_ID', ...REQUIRED_CSV_COLUMNS, 'Payment_Status'].join(',');
     const rows = [
-      `KST-REAL-01,Sumur Bor,5.85,Keruh Ringan,1,210000,Kamar AC,Token Mandiri,1500000,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},1`,
+      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,Kamar AC,Token Mandiri,1500000,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},1`,
       `KST-REAL-02,PDAM,7.05,Jernih,0,0,Non-AC,All-in Tagihan Pemilik,850000,0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},0`,
     ];
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -539,7 +587,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               {[
                 {
                   label: 'DXY Dollar Index',
@@ -584,6 +632,28 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="text-[10px] font-mono text-[#657285]">{item.sub}</div>
                 </div>
               ))}
+
+              {/* Semarang Real-Time Weather & Thermal AC Load */}
+              <div className="col-span-2 lg:col-span-1 rounded-xl bg-[#06070A] border border-white/[0.07] p-3.5 space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#8E9CB0]">
+                  <span className="inline-flex items-center gap-1">
+                    <Thermometer className="w-3 h-3 text-teal-400" />
+                    <span>Cuaca Semarang</span>
+                  </span>
+                  <span className={weather?.ac_heat_stress ? 'text-amber-300' : 'text-emerald-400'}>
+                    {weather?.ac_heat_stress ? 'AC Load Tinggi' : 'Normal'}
+                  </span>
+                </div>
+                <div className="text-lg sm:text-xl font-display font-bold text-white tabular-nums">
+                  {weather ? `${weather.temperature_c}°C` : '29.0°C'}{' '}
+                  <span className="text-xs font-mono font-normal text-[#8E9CB0]">
+                    (Terasa {weather ? `${weather.apparent_temp_c}°C` : '32°C'})
+                  </span>
+                </div>
+                <div className="text-[10px] font-mono text-[#657285]">
+                  {weather?.source || 'Open-Meteo Semarang'} · RH {weather?.humidity_pct ?? 80}%
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -807,8 +877,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             className="w-full px-2.5 py-1.5 rounded-lg bg-[#0C0F14] border border-white/[0.1] text-xs font-mono text-white"
                           >
                             <option value="Jernih">Jernih</option>
-                            <option value="Keruh Ringan">Keruh Ringan</option>
-                            <option value="Keruh Tinggi">Keruh Tinggi</option>
+                            <option value="Keruh">Keruh</option>
+                            <option value="Berbau">Berbau</option>
                           </select>
                         </div>
                         <div>
@@ -1062,9 +1132,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                                 Verified DB
                               </span>
                             )}
+                            {t.db_source && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/[0.05] text-[#8E9CB0] border border-white/[0.08]">
+                                {t.db_source.split(' ')[0]}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] font-mono text-[#657285]">
                             {t.kost_name} · {t.email}
+                            {typeof t.iot_kwh === 'number' ? ` · IoT ${t.iot_kwh} kWh` : ''}
                           </div>
                         </td>
                         <td className="py-3 px-3 font-mono">
@@ -1136,14 +1212,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       Unggah CSV berisi 14 fitur standar proposal (+ kolom opsional <code className="text-teal-300">Payment_Status</code>). Jika API Python terhubung, seluruh model XGBoost-RF akan dilatih ulang dari nol.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={downloadCsvTemplate}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121720] border border-white/[0.12] hover:border-teal-400/50 text-xs font-mono text-teal-300 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Unduh Template CSV</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={retrainingRealtime}
+                      onClick={() => void triggerRealtimeRetrain()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#06070A] font-semibold text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${retrainingRealtime ? 'animate-spin' : ''}`} />
+                      <span>{retrainingRealtime ? 'Melatih Ulang...' : 'Sync & Retrain Realtime (DB + Makro)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadCsvTemplate}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121720] border border-white/[0.12] hover:border-teal-400/50 text-xs font-mono text-teal-300 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Unduh Template CSV</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="rounded-xl border-2 border-dashed border-white/[0.15] hover:border-teal-400/50 bg-[#06070A] p-6 text-center space-y-3 transition-colors">

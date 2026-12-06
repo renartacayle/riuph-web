@@ -116,7 +116,53 @@ export const onRequestGet = async () => {
   result.live = result.fetched_symbols.length >= 2;
   result.source = result.live ? 'Cloudflare Edge · Yahoo Finance Live' : 'Cached Market Baseline';
 
-  return new Response(JSON.stringify({ status: 'success', macro: result }), {
+  let weather: Record<string, unknown> = {
+    location: 'Semarang Tengah (Kostku Residence Udinus)',
+    temperature_c: 29.0,
+    apparent_temp_c: 32.5,
+    humidity_pct: 80,
+    precipitation_mm: 0,
+    ac_heat_stress: true,
+    source: 'Cached Weather Baseline',
+    live: false,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    const wResp = await fetch(
+      'https://api.open-meteo.com/v1/forecast?latitude=-6.9826&longitude=110.4091&current=temperature_2m,relative_humidity_2m,precipitation,apparent_temperature&timezone=Asia%2FJakarta',
+      { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RIUPH-Telemetry/1.0)' } }
+    );
+    if (wResp.ok) {
+      const wJson = (await wResp.json()) as {
+        current?: {
+          temperature_2m?: number;
+          apparent_temperature?: number;
+          relative_humidity_2m?: number;
+          precipitation?: number;
+        };
+      };
+      const cur = wJson.current;
+      if (cur && typeof cur.temperature_2m === 'number') {
+        const apparent = typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : cur.temperature_2m + 3;
+        weather = {
+          location: 'Semarang Tengah (Kostku Residence Udinus)',
+          temperature_c: Number(cur.temperature_2m.toFixed(1)),
+          apparent_temp_c: Number(apparent.toFixed(1)),
+          humidity_pct: cur.relative_humidity_2m ?? 80,
+          precipitation_mm: cur.precipitation ?? 0,
+          ac_heat_stress: apparent >= 31.0,
+          source: 'Open-Meteo Semarang Live',
+          live: true,
+          updated_at: new Date().toISOString(),
+        };
+      }
+    }
+  } catch {
+    // Retain cached weather fallback
+  }
+
+  return new Response(JSON.stringify({ status: 'success', macro: result, weather }), {
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'public, max-age=180',

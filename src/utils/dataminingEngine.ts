@@ -260,9 +260,80 @@ export interface EdgeSurrogate {
   fin_surrogate?: LinearSurrogateHead | null;
 }
 
+export interface EmpiricalUciBenchmarkItem {
+  name: string;
+  threshold: number;
+  tn: number;
+  fp: number;
+  fn: number;
+  tp: number;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc: number;
+  pr_auc: number;
+  brier_score: number;
+}
+
+export interface KostKuLedgerSlice {
+  transactions: number;
+  tx_settled: number;
+  tx_pending: number;
+  unique_rooms: number;
+  pos_orders: number;
+  pos_paid: number;
+  pos_unpaid: number;
+  partner_orders: number;
+  invoices: number;
+  invoices_paid: number;
+  invoices_unpaid: number;
+  kosts: number;
+  iot_meters: number;
+  complaints: number;
+  volume_idr: number;
+  total_records: number;
+}
+
+export interface EmpiricalProvenance {
+  honest_disclosure: string;
+  uci_benchmark: {
+    source: string;
+    total_rows: number;
+    train_rows: number;
+    holdout_rows: number;
+    default_count: number;
+    safe_count: number;
+    default_rate_pct: number;
+    calibrated_threshold: number;
+    hierarchical_metrics: Omit<EmpiricalUciBenchmarkItem, 'name'>;
+    baseline_benchmarks: EmpiricalUciBenchmarkItem[];
+  };
+  kostku_ledger_stats: {
+    production: KostKuLedgerSlice;
+    mitra_network: KostKuLedgerSlice;
+    combined_ledger_records: number;
+    combined_transactions: number;
+    combined_pos_orders: number;
+    combined_invoices: number;
+    combined_volume_idr: number;
+  };
+  historical_series_stats: {
+    yahoo_trading_days: number;
+    weather_archive_days: number;
+    combined_daily_points: number;
+    yahoo_date_range: string;
+    weather_date_range: string;
+    bapanas_live_commodities: number;
+  };
+  calibration_cohort_rows: number;
+}
+
 export interface DataminingArtifacts {
   generated_at: string;
   dataset_source: string;
+  empirical_provenance?: EmpiricalProvenance;
   dataset_stats: {
     total_rows: number;
     train_rows: number;

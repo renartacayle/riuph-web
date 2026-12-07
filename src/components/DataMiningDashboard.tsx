@@ -2008,7 +2008,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-semibold text-[#161615]">
-                    Confusion Matrix Holdout (N = {artifacts.dataset_stats.holdout_rows})
+                    Confusion Matrix Holdout (N = {artifacts.dataset_stats.holdout_rows.toLocaleString('id-ID')})
                   </h2>
                   <p className="text-xs text-[#787774]">
                     Kalibrasi ambang OOF pada <code className="font-mono text-[#161615]">τ = {primaryMetrics.threshold}</code> mengunci Zero False Accusation.
@@ -2018,25 +2018,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="rounded-md bg-[#EDF3EC] border border-[#BFE0C2] p-4">
                     <div className="text-[10px] uppercase text-[#346538]">TN · Aman Benar</div>
                     <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
-                      {primaryMetrics.tn}
+                      {primaryMetrics.tn.toLocaleString('id-ID')}
                     </div>
                   </div>
                   <div className="rounded-md bg-[#FDEBEC] border border-[#F5C2C4] p-4">
                     <div className="text-[10px] uppercase text-[#9F2F2D]">FP · Salah Tuduh</div>
                     <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
-                      {primaryMetrics.fp}
+                      {primaryMetrics.fp.toLocaleString('id-ID')}
                     </div>
                   </div>
                   <div className="rounded-md bg-[#FBF3DB] border border-[#EDD99E] p-4">
                     <div className="text-[10px] uppercase text-[#956400]">FN · Dialihkan Tier 2/1</div>
                     <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
-                      {primaryMetrics.fn}
+                      {primaryMetrics.fn.toLocaleString('id-ID')}
                     </div>
                   </div>
                   <div className="rounded-md bg-[#E1F3FE] border border-[#B7DEF9] p-4">
                     <div className="text-[10px] uppercase text-[#1F6C9F]">TP · Kritis Tepat</div>
                     <div className="text-2xl font-semibold text-[#161615] tabular-nums mt-1">
-                      {primaryMetrics.tp}
+                      {primaryMetrics.tp.toLocaleString('id-ID')}
                     </div>
                   </div>
                 </div>
@@ -2051,7 +2051,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       <div className="flex items-center justify-between font-mono">
                         <strong className="font-sans text-[#161615]">{ts.tier}</strong>
                         <span className="text-[#5C5B57]">
-                          {ts.total} kasus ({ts.actual_default} default · {ts.precision_in_tier}%)
+                          {ts.total.toLocaleString('id-ID')} kasus ({ts.actual_default.toLocaleString('id-ID')} default · {ts.precision_in_tier}%)
                         </span>
                       </div>
                       <div className="text-[11px] text-[#787774] mt-0.5">{ts.action}</div>
@@ -2184,6 +2184,97 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </div>
 
+            {(artifacts.tier2_evaluation || (artifacts.learning_curve && artifacts.learning_curve.length > 0)) && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {artifacts.tier2_evaluation && (
+                  <div className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-[#161615]">
+                        Evaluasi Batas Preventif Tier 2 (Waspada)
+                      </h2>
+                      <p className="text-xs text-[#787774]">
+                        Kalibrasi Youden-J pada <code className="font-mono text-[#161615]">τ_warn = {artifacts.tier2_evaluation.warning_threshold}</code> untuk menangkap risiko gagal bayar lebih dini sebelum mencapai Tier 3 (<code className="font-mono text-[#161615]">τ = {artifacts.tier2_evaluation.critical_threshold}</code>).
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 font-mono">
+                      <div className="rounded-md bg-[#FBF3DB] border border-[#EDD99E] p-3.5">
+                        <div className="text-[10px] uppercase text-[#956400]">Recall Gabungan (T2+T3)</div>
+                        <div className="text-xl font-semibold text-[#161615] tabular-nums mt-1">
+                          {(artifacts.tier2_evaluation.combined_tier2_plus.recall * 100).toFixed(2)}%
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-[#F7F6F3] border border-[#E5E5E0] p-3.5">
+                        <div className="text-[10px] uppercase text-[#5C5B57]">Presisi Gabungan (T2+T3)</div>
+                        <div className="text-xl font-semibold text-[#161615] tabular-nums mt-1">
+                          {(artifacts.tier2_evaluation.combined_tier2_plus.precision * 100).toFixed(2)}%
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-[#EDF3EC] border border-[#BFE0C2] p-3.5">
+                        <div className="text-[10px] uppercase text-[#346538]">Spesifisitas Preventif</div>
+                        <div className="text-xl font-semibold text-[#161615] tabular-nums mt-1">
+                          {(artifacts.tier2_evaluation.combined_tier2_plus.specificity * 100).toFixed(2)}%
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-[#E1F3FE] border border-[#B7DEF9] p-3.5">
+                        <div className="text-[10px] uppercase text-[#1F6C9F]">Pangsa Default Tier 2</div>
+                        <div className="text-xl font-semibold text-[#161615] tabular-nums mt-1">
+                          {artifacts.tier2_evaluation.tier2_only.capture_share_of_defaults_pct.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] font-mono text-[#5C5B57] pt-2 border-t border-[#EAEAEA] flex flex-wrap justify-between gap-2">
+                      <span>
+                        Khusus Tier 2: {artifacts.tier2_evaluation.tier2_only.actual_default.toLocaleString('id-ID')}/{artifacts.tier2_evaluation.tier2_only.total.toLocaleString('id-ID')} kasus ({(artifacts.tier2_evaluation.tier2_only.precision * 100).toFixed(1)}% presisi)
+                      </span>
+                      <span>F1 Preventif: {(artifacts.tier2_evaluation.combined_tier2_plus.f1_score * 100).toFixed(2)}%</span>
+                    </div>
+                  </div>
+                )}
+
+                {artifacts.learning_curve && artifacts.learning_curve.length > 0 && (
+                  <div className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-[#161615]">
+                        Kurva Pembelajaran Skala Data (2.400 → {artifacts.dataset_stats.train_rows.toLocaleString('id-ID')} Baris Latih)
+                      </h2>
+                      <p className="text-xs text-[#787774]">
+                        Diukur pada himpunan uji holdout terkunci yang identik (N = {artifacts.dataset_stats.holdout_rows.toLocaleString('id-ID')}).
+                      </p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-[#E5E5E0] text-[11px] font-mono text-[#787774] uppercase">
+                            <th className="py-2 pr-3">N Latih</th>
+                            <th className="py-2 px-2.5 text-right">ROC-AUC</th>
+                            <th className="py-2 px-2.5 text-right">PR-AUC</th>
+                            <th className="py-2 px-2.5 text-right">Presisi T3</th>
+                            <th className="py-2 px-2.5 text-right">FP T3</th>
+                            <th className="py-2 pl-2.5 text-right">Recall T2+T3</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                          {artifacts.learning_curve.map((lc, idx) => {
+                            const isMax = idx === artifacts.learning_curve!.length - 1;
+                            return (
+                              <tr key={lc.train_rows} className={isMax ? 'bg-[#F7F6F3] font-semibold' : ''}>
+                                <td className="py-2.5 pr-3 text-[#161615]">{lc.train_rows.toLocaleString('id-ID')}</td>
+                                <td className="py-2.5 px-2.5 text-right">{lc.roc_auc.toFixed(4)}</td>
+                                <td className="py-2.5 px-2.5 text-right">{lc.pr_auc.toFixed(4)}</td>
+                                <td className="py-2.5 px-2.5 text-right text-[#346538]">{(lc.tier3_precision * 100).toFixed(2)}%</td>
+                                <td className={`py-2.5 px-2.5 text-right ${lc.tier3_fp === 0 ? 'text-[#346538]' : 'text-[#9F2F2D]'}`}>{lc.tier3_fp}</td>
+                                <td className="py-2.5 pl-2.5 text-right">{(lc.tier2_plus_recall * 100).toFixed(2)}%</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {artifacts.normalization_stats && artifacts.normalization_stats.features.length > 0 && (
               <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -2284,7 +2375,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="text-sm text-[#161615]">
                   Unggah file CSV dari 5 mitra kost Semarang/Ungaran atau{' '}
                   <code className="font-mono text-xs bg-[#F2F1EC] px-1.5 py-0.5 rounded">
-                    dataset_kostku_12000.csv
+                    dataset_kostku_1000000.csv
                   </code>
                 </div>
                 <button

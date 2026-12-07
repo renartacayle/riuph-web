@@ -111,6 +111,48 @@ export interface TierSummaryItem {
   action: string;
 }
 
+export interface LearningCurvePoint {
+  train_rows: number;
+  calibrated_threshold: number;
+  warning_threshold: number;
+  roc_auc: number;
+  pr_auc: number;
+  tier3_precision: number;
+  tier3_tp: number;
+  tier3_fp: number;
+  tier2_plus_recall: number;
+  tier2_plus_precision: number;
+  brier_score: number;
+}
+
+export interface Tier2Evaluation {
+  warning_threshold: number;
+  critical_threshold: number;
+  combined_tier2_plus: {
+    threshold: number;
+    tn: number;
+    fp: number;
+    fn: number;
+    tp: number;
+    accuracy: number;
+    balanced_accuracy: number;
+    precision: number;
+    recall: number;
+    f1_score: number;
+    roc_auc: number;
+    pr_auc: number;
+    specificity: number;
+    alert_rate_pct: number;
+  };
+  tier2_only: {
+    total: number;
+    actual_default: number;
+    actual_safe: number;
+    precision: number;
+    capture_share_of_defaults_pct: number;
+  };
+}
+
 export interface PredictionInput {
   Water_Source: string;
   Water_pH: number;
@@ -204,6 +246,8 @@ export interface DataminingArtifacts {
   };
   benchmarks: ModelBenchmark[];
   ablation: AblationStage[];
+  learning_curve?: LearningCurvePoint[];
+  tier2_evaluation?: Tier2Evaluation;
   feature_importance: FeatureImportanceItem[];
   tier_summary: TierSummaryItem[];
   roc_curve: Array<{ fpr: number; tpr: number }>;

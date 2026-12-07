@@ -1,0 +1,147 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  type DataminingArtifacts,
+  type PredictionInput,
+  formatIdr,
+  parseAndEvaluateCsv,
+  predictEdgeCalibrated,
+} from '../dataminingEngine.ts';
+
+const artifactsPath = path.resolve(import.meta.dirname, '../../data/dataminingArtifacts.json');
+const artifacts = JSON.parse(fs.readFileSync(artifactsPath, 'utf-8')) as DataminingArtifacts;
+
+const baseSafeInput: PredictionInput = {
+  Water_Source: 'PDAM',
+  Water_pH: 7.1,
+  Water_Turbidity: 'Jernih',
+  Health_Issue_Last3M: 0,
+  Medical_Shock_Cost: 0,
+  Medical_Visit_Count: 0,
+  BPJS_Status: 'Ditanggung BPJS',
+  Room_Type: 'Non-AC',
+  Electricity_Model: 'All-in Tagihan Pemilik',
+  Monthly_Rent: 800000,
+  Basic_Living_Cost: 900000,
+  Dependents_Count: 0,
+  Support_Own_Family: 0,
+  Support_InLaw_Family: 0,
+  Support_Distant_Family: 0,
+  Rent_to_Income_Ratio: 0.24,
+  Late_History_Count: 0,
+  DXY_Index: artifacts.macro_snapshot.DXY_Index,
+  USD_IDR_Rate: artifacts.macro_snapshot.USD_IDR_Rate,
+  JPY_Vol_Idx: artifacts.macro_snapshot.JPY_Vol_Idx,
+  IHSG_Composite: artifacts.macro_snapshot.IHSG_Composite,
+};
+
+describe('formatIdr', () => {
+  it('formats IDR values with Rp prefix and dot thousand separators', () => {
+    assert.equal(formatIdr(1000), 'Rp 1.000');
+    assert.equal(formatIdr(1000000), 'Rp 1.000.000');
+    assert.equal(formatIdr(0), 'Rp 0');
+  });
+});
+
+describe('predictEdgeCalibrated', () => {
+  it('scores a low-risk PDAM zero-late tenant below high-risk tenant', () => {
+    const safeRes = predictEdgeCalibrated(baseSafeInput, artifacts);
+    assert.equal(safeRes.status, 'success');
+    assert.equal(safeRes.tier_badge, 'success');
+    assert.ok(safeRes.prob_default_pct < 30, `Expected low prob, got ${safeRes.prob_default_pct}`);
+
+    const highRiskInput: PredictionInput = {
+      ...baseSafeInput,
+      Water_Source: 'Sumur Gali',
+      Water_pH: 5.5,
+      Water_Turbidity: 'Berbau',
+      Health_Issue_Last3M: 1,
+      Medical_Shock_Cost: 1000000,
+      Medical_Visit_Count: 3,
+      BPJS_Status: 'Mandiri / Non-BPJS',
+      Room_Type: 'Kamar AC',
+      Electricity_Model: 'Token Mandiri',
+      Monthly_Rent: 1500000,
+      Basic_Living_Cost: 1200000,
+      Dependents_Count: 3,
+      Support_Own_Family: 1,
+      Support_InLaw_Family: 1,
+      Support_Distant_Family: 1,
+      Rent_to_Income_Ratio: 0.65,
+      Late_History_Count: 4,
+    };
+    const riskRes = predictEdgeCalibrated(highRiskInput, artifacts);
+    assert.equal(riskRes.status, 'success');
+    assert.ok(riskRes.prob_default_pct > safeRes.prob_default_pct);
+    assert.ok(riskRes.prob_default_pct >= 65, `Expected high prob, got ${riskRes.prob_default_pct}`);
+    assert.equal(riskRes.audit_metrics.acid_water_flag, 1);
+    assert.equal(riskRes.audit_metrics.ac_token_flag, 1);
+  });
+
+  it('applies 85% BPJS out-of-pocket medical cost reduction and respects dependents ceiling', () => {
+    const nonBpjs = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Health_Issue_Last3M: 1,
+        Medical_Shock_Cost: 1000000,
+        Medical_Visit_Count: 2,
+        BPJS_Status: 'Mandiri / Non-BPJS',
+        Dependents_Count: 1,
+        Support_Own_Family: 1,
+        Support_InLaw_Family: 1,
+        Support_Distant_Family: 1,
+      },
+      artifacts
+    );
+    const bpjs = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Health_Issue_Last3M: 1,
+        Medical_Shock_Cost: 1000000,
+        Medical_Visit_Count: 2,
+        BPJS_Status: 'Ditanggung BPJS',
+        Dependents_Count: 1,
+        Support_Own_Family: 1,
+        Support_InLaw_Family: 1,
+        Support_Distant_Family: 1,
+      },
+      artifacts
+    );
+
+    assert.equal(nonBpjs.audit_metrics.effective_medical_oop_idr, 1000000);
+    assert.equal(bpjs.audit_metrics.effective_medical_oop_idr, 150000);
+    assert.equal(bpjs.audit_metrics.bpjs_savings_idr, 850000);
+    // Dependents_Count=1 must cap active family types at 1
+    assert.equal(nonBpjs.audit_metrics.support_own_family, 1);
+    assert.equal(nonBpjs.audit_metrics.support_inlaw_family, 0);
+    assert.equal(nonBpjs.audit_metrics.support_distant_family, 0);
+    assert.ok(nonBpjs.prob_default_pct >= bpjs.prob_default_pct);
+  });
+});
+
+describe('parseAndEvaluateCsv', () => {
+  it('evaluates valid CSV rows with ground-truth Payment_Status and builds confusion stats', () => {
+    const csv = [
+      'Tenant_ID,Water_Source,Water_pH,Water_Turbidity,Health_Issue_Last3M,Medical_Shock_Cost,Medical_Visit_Count,BPJS_Status,Room_Type,Electricity_Model,Monthly_Rent,Basic_Living_Cost,Dependents_Count,Support_Own_Family,Support_InLaw_Family,Support_Distant_Family,Rent_to_Income_Ratio,Late_History_Count,DXY_Index,USD_IDR_Rate,JPY_Vol_Idx,IHSG_Composite,Payment_Status',
+      'T-01,PDAM,7.2,Jernih,0,0,0,Ditanggung BPJS,Non-AC,All-in Tagihan Pemilik,800000,850000,0,0,0,0,0.22,0,104.9,16400,14.5,7300,0',
+      'T-02,Sumur Gali,5.4,Berbau,1,950000,3,Mandiri / Non-BPJS,Kamar AC,Token Mandiri,1800000,1300000,3,1,1,1,0.68,4,107.0,17500,19.0,6800,1',
+    ].join('\n');
+
+    const evalRes = parseAndEvaluateCsv(csv, 'cohort_test.csv', artifacts);
+    assert.equal(evalRes.totalRows, 2);
+    assert.equal(evalRes.hasGroundTruth, true);
+    assert.equal(evalRes.defaultRatePct, 50);
+    assert.ok(evalRes.confusion);
+    assert.equal(evalRes.sampleRows.length, 2);
+    assert.ok(evalRes.sampleRows[0].probDefaultPct >= evalRes.sampleRows[1].probDefaultPct);
+  });
+
+  it('throws clear validation error when required columns are missing', () => {
+    assert.throws(
+      () => parseAndEvaluateCsv('Tenant_ID,Monthly_Rent\nT-1,1000000', 'bad.csv', artifacts),
+      /Kolom wajib tidak lengkap/
+    );
+  });
+});

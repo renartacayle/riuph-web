@@ -103,28 +103,33 @@ describe('Smart Dependents & Family Relation Checkbox Quota', () => {
 });
 
 describe('Real/Dummy Data Split & Tester Name Privacy Masking', () => {
-  it('masks tester names and emails safely for blurred tester page', () => {
-    assert.equal(maskAndBlurName('Oscar Herdian Wijaya'), 'O**** H****** W*****');
-    assert.equal(maskAndBlurName('Budi'), 'B***');
-    assert.equal(maskAndBlurName(''), 'P****** A*****');
-    assert.equal(maskEmail('oscarwijaya156@gmail.com'), 'o***@g***.com');
+  it('fully censors tester names and emails with zero readable PII letters', () => {
+    assert.equal(maskAndBlurName('Oscar Herdian Wijaya'), '█████ ███████ ██████');
+    assert.equal(maskAndBlurName('Budi'), '████');
+    assert.equal(maskAndBlurName(''), '██████ ██████');
+    assert.equal(maskEmail('oscarwijaya156@gmail.com'), '•••••@••••.███');
     assert.equal(maskEmail('-'), '-');
   });
 
-  it('splits real verified production records cleanly from dummy/demo records', () => {
+  it('splits real, dummy, and tester/QA accounts cleanly', () => {
     const sample = [
-      { id: 1, is_real_verified: true },
-      { id: 2, is_real_verified: false },
-      { id: 3 },
+      { id: 1, is_real_verified: true, name: 'Real User', email: 'real@kostku.id' },
+      { id: 2, is_real_verified: false, name: 'Annisa Rahmawati', email: 'penghuni@kostku.id' },
+      { id: 3, is_real_verified: false, name: 'Budi Test Tenant', email: 'test.tenant@gmail.com' },
+      { id: 4, is_real_verified: false, name: 'Pemilik Kode Referral', email: 'ref@example.com' },
     ];
-    const { realTenants, dummyTenants } = splitRealVsDummyTenants(sample);
+    const { realTenants, dummyTenants, testerTenants } = splitRealVsDummyTenants(sample);
     assert.deepEqual(
       realTenants.map((r) => r.id),
       [1]
     );
     assert.deepEqual(
       dummyTenants.map((r) => r.id),
-      [2, 3]
+      [2]
+    );
+    assert.deepEqual(
+      testerTenants.map((r) => r.id),
+      [3, 4]
     );
   });
 });

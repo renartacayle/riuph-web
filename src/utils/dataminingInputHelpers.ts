@@ -100,49 +100,57 @@ export function toggleFamilyRelationQuota<T extends DependentsQuotaState>(
 }
 
 /**
- * Mask a person's or tenant's name with initial + asterisks so raw PII never appears in DOM text
- * even before CSS blur is applied.
+ * Censor a person's or tenant's name completely using block characters ("█████ ████")
+ * so zero characters or initials remain readable in DOM text, even without CSS blur.
  */
 export function maskAndBlurName(rawName: string | undefined | null): string {
   const cleaned = String(rawName ?? '').trim();
-  if (!cleaned) return 'P****** A*****';
+  if (!cleaned) return '██████ ██████';
   return cleaned
     .split(/\s+/)
-    .map((word) => {
-      if (word.length <= 1) return '*';
-      return `${word[0]}${'*'.repeat(Math.min(7, Math.max(3, word.length - 1)))}`;
-    })
+    .map((word) => '█'.repeat(Math.min(8, Math.max(4, word.length))))
     .join(' ');
 }
 
 /**
- * Mask an email address keeping only the initial character and masked host hint.
+ * Fully censor an email address ("•••••@••••.███") for public/anonymized display.
  */
 export function maskEmail(rawEmail: string | undefined | null): string {
   const cleaned = String(rawEmail ?? '').trim();
-  if (!cleaned || cleaned === '-' || !cleaned.includes('@')) return cleaned === '-' ? '-' : 'a***@***.id';
-  const [local, domain] = cleaned.split('@');
-  const maskedLocal = `${local[0] || '*'}***`;
-  const parts = (domain || '').split('.');
-  const domainHead = parts[0] ? `${parts[0][0]}***` : '***';
-  const tld = parts.length > 1 ? parts.slice(1).join('.') : 'id';
-  return `${maskedLocal}@${domainHead}.${tld}`;
+  if (!cleaned || cleaned === '-') return '-';
+  if (!cleaned.includes('@')) return '••••••••';
+  return '•••••@••••.███';
 }
 
+const TESTER_ACCOUNT_PATTERN =
+  /\b(test|tester|referral|referrer|pembeli|antiabuse|google user|ref|buy)\b/i;
+
 /**
- * Separate verified production real records from dummy/demo/seed accounts cleanly.
+ * Separate operational records cleanly into 3 buckets:
+ * 1) realTenants: verified production tenants (is_real_verified === true)
+ * 2) dummyTenants: clean fictional demo profiles from demo_db.json (excluding test/QA accounts)
+ * 3) testerTenants: QA/test/referral/Google test accounts for the blurred Tester page
  */
-export function splitRealVsDummyTenants<T extends { is_real_verified?: boolean }>(
+export function splitRealVsDummyTenants<
+  T extends { is_real_verified?: boolean; name?: string; email?: string; db_source?: string }
+>(
   records: readonly T[] | undefined | null
-): { realTenants: T[]; dummyTenants: T[] } {
+): { realTenants: T[]; dummyTenants: T[]; testerTenants: T[] } {
   const realTenants: T[] = [];
   const dummyTenants: T[] = [];
+  const testerTenants: T[] = [];
   for (const rec of records ?? []) {
     if (rec.is_real_verified === true) {
       realTenants.push(rec);
+    } else if (
+      TESTER_ACCOUNT_PATTERN.test(rec.name ?? '') ||
+      TESTER_ACCOUNT_PATTERN.test(rec.email ?? '') ||
+      (rec.email ?? '').endsWith('@example.com')
+    ) {
+      testerTenants.push(rec);
     } else {
       dummyTenants.push(rec);
     }
   }
-  return { realTenants, dummyTenants };
+  return { realTenants, dummyTenants, testerTenants };
 }

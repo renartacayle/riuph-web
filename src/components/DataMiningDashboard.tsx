@@ -174,7 +174,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
-  const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>('Oscar · Kamar 122 (DB)');
+  const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
+    'Penghuni Real #01 · Kamar 122 (Disensor)'
+  );
   const [testerNameInput, setTesterNameInput] = useState<string>('');
   const [testerLogs, setTesterLogs] = useState<TesterLogEntry[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -550,7 +552,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       };
     } else if (preset === 'oscar') {
       const oscar = artifacts.kostku_operational?.[0];
-      setSelectedTenantLabel('Oscar · Kamar 122 (DB)');
+      setSelectedTenantLabel('Penghuni Real #01 · Kamar 122 (Disensor)');
       next = oscar
         ? {
             ...oscar.features,
@@ -626,7 +628,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       JPY_Vol_Idx: macro.JPY_Vol_Idx,
       IHSG_Composite: macro.IHSG_Composite,
     };
-    setSelectedTenantLabel(`${tenant.name} · Kamar ${tenant.room_number}`);
+    setSelectedTenantLabel(
+      tenant.is_real_verified
+        ? `Penghuni Real · Kamar ${tenant.room_number} (Disensor)`
+        : `${tenant.name} · Kamar ${tenant.room_number}`
+    );
     setFormInput(updated);
     setCustomIncomeInput(
       String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
@@ -692,7 +698,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     URL.revokeObjectURL(url);
   };
 
-  const { realTenants, dummyTenants } = useMemo(
+  const { realTenants, dummyTenants, testerTenants } = useMemo(
     () => splitRealVsDummyTenants(artifacts.kostku_operational || []),
     [artifacts.kostku_operational]
   );
@@ -730,8 +736,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     () => filterOperationalList(dummyTenants),
     [filterOperationalList, dummyTenants]
   );
+  const filteredTesterTenants = useMemo(
+    () => filterOperationalList(testerTenants),
+    [filterOperationalList, testerTenants]
+  );
   const realTierCounts = useMemo(() => countByTier(realTenants), [realTenants]);
   const dummyTierCounts = useMemo(() => countByTier(dummyTenants), [dummyTenants]);
+  const testerTierCounts = useMemo(() => countByTier(testerTenants), [testerTenants]);
 
   const renderOperationalCohortSection = ({
     title,
@@ -821,18 +832,29 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </td>
               </tr>
             ) : (
-              list.map((t) => (
+              list.map((t) => {
+                const censorPii = t.is_real_verified;
+                return (
                 <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA] transition-colors">
                   <td className="py-3.5 pr-4">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-[#161615]">{t.name}</span>
+                      {censorPii ? (
+                        <span
+                          aria-label="Nama penghuni real disensor untuk privasi"
+                          className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded"
+                        >
+                          {maskAndBlurName(t.name)}
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-[#161615]">{t.name}</span>
+                      )}
                       {t.is_real_verified ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF3EC] text-[#346538] border border-[#BFE0C2]">
-                          Verified Real DB
+                          Verified Real DB · Disensor
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E]">
-                          Dummy / Seed
+                          Dummy Fiktif
                         </span>
                       )}
                       {t.db_source && (
@@ -842,7 +864,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       )}
                     </div>
                     <div className="text-[11px] font-mono text-[#787774] mt-0.5">
-                      {t.kost_name} · {t.email}
+                      {t.kost_name} ·{' '}
+                      {censorPii ? (
+                        <span className="blur-[5px] select-none pointer-events-none inline-block bg-[#F2F1EC] px-1 rounded">
+                          {maskEmail(t.email)}
+                        </span>
+                      ) : (
+                        t.email
+                      )}
                       {typeof t.iot_kwh === 'number' ? ` · IoT ${t.iot_kwh} kWh` : ''}
                     </div>
                   </td>
@@ -899,7 +928,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </button>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
@@ -1095,7 +1125,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             onClick={() => applyPreset('oscar')}
             className="px-2 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
           >
-            Oscar · 122
+            Real #01 · 122
           </button>
           <button
             type="button"
@@ -1867,7 +1897,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           {[
             { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
-            { id: 'tester' as const, label: 'Uji Publik (Nama Diblur)', icon: EyeOff },
+            { id: 'tester' as const, label: `Orang yang Test · Diblur (${testerTierCounts.total + testerLogs.length})`, icon: EyeOff },
             { id: 'simulator' as const, label: 'Input Nilai & Simulasi', icon: Sliders },
             { id: 'diagnostics' as const, label: 'Diagnostik Model & Kurva ROC', icon: BarChart3 },
             { id: 'csv' as const, label: 'Upload CSV & Retraining', icon: FileSpreadsheet },
@@ -2211,11 +2241,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   </label>
                   <input
                     id="tester-name-input"
-                    aria-label="Nama atau Inisial Penguji (Akan Diblur)"
-                    type="text"
+                    aria-label="Nama atau Inisial Penguji (Otomatis Disensor)"
+                    type="password"
+                    autoComplete="off"
                     value={testerNameInput}
                     onChange={(e) => setTesterNameInput(e.target.value)}
-                    placeholder="Contoh: Budi Santoso (opsional — kosong = Penguji Anonim)"
+                    placeholder="Ketik nama Anda (otomatis disensor ••• & diblur)"
                     className="w-full px-3 py-2 rounded-md bg-white border border-[#D8D7D2] text-xs text-[#161615] focus:border-[#161615] outline-none"
                   />
                 </div>
@@ -2224,11 +2255,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="flex items-center gap-2">
                     <span
                       aria-label="Nama penguji tersamar dan diblur"
-                      className="text-xs font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none px-1.5 py-0.5 rounded bg-[#EAEAEA]/60"
+                      className="text-xs font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none px-1.5 py-0.5 rounded bg-[#EAEAEA]"
                     >
                       {maskAndBlurName(testerNameInput || 'Penguji Anonim')}
                     </span>
-                    <span className="text-[10px] font-mono text-[#787774]">(Diblur)</span>
+                    <span className="text-[10px] font-mono text-[#787774]">(Disensor &amp; Diblur)</span>
                   </div>
                 </div>
               </div>
@@ -2285,12 +2316,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         <tr key={log.id} className="hover:bg-[#FBFBFA]">
                           <td className="py-3 pr-3 font-mono text-[#787774] whitespace-nowrap">{log.timestamp}</td>
                           <td className="py-3 px-3">
-                            <span className="font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none inline-block bg-[#F2F1EC] px-1.5 py-0.5 rounded">
+                            <span className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
                               {log.testerNameMasked}
                             </span>
                           </td>
                           <td className="py-3 px-3">
-                            <span className="font-mono text-[#5C5B57] blur-[4px] select-none pointer-events-none inline-block bg-[#F7F6F3] px-1.5 py-0.5 rounded">
+                            <span className="font-mono text-[#5C5B57] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
                               {log.subjectLabelMasked}
                             </span>
                           </td>
@@ -2317,14 +2348,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-[#161615]">
-                    Arsip Subjek Uji Terdaftar (Semua Nama &amp; Email Diblur · {(artifacts.kostku_operational || []).length} Subjek)
+                    Daftar Akun / Orang yang Mengetes Sistem (Semua Nama &amp; Email Disensor + Diblur · {filteredTesterTenants.length} Akun Uji)
                   </h3>
                   <p className="text-xs text-[#787774]">
-                    Menampilkan skor seluruh subjek uji operasional maupun dummy tanpa menampilkan nama asli atau email secara terbuka.
+                    Menampilkan akun uji &amp; sesi pengetesan (<code className="font-mono text-[#161615]">Google User</code>, <code className="font-mono text-[#161615]">Test Tenant</code>, <code className="font-mono text-[#161615]">AntiAbuse</code>, <code className="font-mono text-[#161615]">Referral</code>) tanpa menampilkan nama asli atau email secara terbuka.
                   </p>
                 </div>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
-                  DOM Masked + CSS Blur 5px
+                  Sensor Blok █ + CSS Blur 7px
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -2332,24 +2363,24 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <thead>
                     <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
                       <th className="py-2 pr-3">ID Tes</th>
-                      <th className="py-2 px-3">Nama Subjek (Diblur)</th>
-                      <th className="py-2 px-3">Email / Sumber (Diblur)</th>
+                      <th className="py-2 px-3">Nama Penguji (Disensor &amp; Diblur)</th>
+                      <th className="py-2 px-3">Email (Disensor &amp; Diblur)</th>
                       <th className="py-2 px-3 text-right">Skor Risiko</th>
                       <th className="py-2 px-3">Tier SLA</th>
                       <th className="py-2 pl-3 text-right">Uji Ulang</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAEAEA]">
-                    {(artifacts.kostku_operational || []).map((t, i) => (
+                    {filteredTesterTenants.map((t, i) => (
                       <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA]">
-                        <td className="py-2.5 pr-3 font-mono text-[#787774]">SUBJ-{String(i + 1).padStart(2, '0')}</td>
+                        <td className="py-2.5 pr-3 font-mono text-[#787774]">TEST-{String(i + 1).padStart(2, '0')}</td>
                         <td className="py-2.5 px-3">
-                          <span className="font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none inline-block bg-[#F2F1EC] px-1.5 py-0.5 rounded">
+                          <span className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
                             {maskAndBlurName(t.name)}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[#787774]">
-                          <span className="blur-[4px] select-none pointer-events-none inline-block bg-[#F7F6F3] px-1.5 py-0.5 rounded">
+                          <span className="blur-[6px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
                             {maskEmail(t.email)}
                           </span>
                         </td>

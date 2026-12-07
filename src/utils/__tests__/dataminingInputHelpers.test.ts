@@ -1,0 +1,100 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  formatThousandDigits,
+  parseThousandDigitsInput,
+  applyDependentsCountQuota,
+  toggleFamilyRelationQuota,
+} from '../dataminingInputHelpers.ts';
+
+describe('formatThousandDigits', () => {
+  it('formats standard Rupiah amounts with dot separators', () => {
+    assert.equal(formatThousandDigits(1000), '1.000');
+    assert.equal(formatThousandDigits(1000000), '1.000.000');
+    assert.equal(formatThousandDigits(1500000), '1.500.000');
+    assert.equal(formatThousandDigits(185000), '185.000');
+  });
+
+  it('rounds floats cleanly before formatting so decimals do not inflate digits', () => {
+    assert.equal(formatThousandDigits(18415.0), '18.415');
+    assert.equal(formatThousandDigits(16250.6), '16.251');
+  });
+
+  it('handles zero, empty, and leading zeros safely', () => {
+    assert.equal(formatThousandDigits(0), '0');
+    assert.equal(formatThousandDigits('', false), '0');
+    assert.equal(formatThousandDigits('', true), '');
+    assert.equal(formatThousandDigits('0001000'), '1.000');
+    assert.equal(formatThousandDigits('Rp 2.500.000'), '2.500.000');
+  });
+});
+
+describe('parseThousandDigitsInput', () => {
+  it('strips non-digits and clamps to max without corrupting intermediate zero-min typing', () => {
+    assert.deepEqual(parseThousandDigitsInput('1.000.000', 0, 25000000), {
+      digits: '1000000',
+      numericVal: 1000000,
+    });
+    assert.deepEqual(parseThousandDigitsInput('99.000.000', 0, 25000000), {
+      digits: '25000000',
+      numericVal: 25000000,
+    });
+    assert.deepEqual(parseThousandDigitsInput('', 0, 25000000), {
+      digits: '',
+      numericVal: 0,
+    });
+  });
+});
+
+describe('Smart Dependents & Family Relation Checkbox Quota', () => {
+  it('auto-bumps Dependents_Count to 1 when checking a relation from 0', () => {
+    const start = {
+      Dependents_Count: 0,
+      Support_Own_Family: 0,
+      Support_InLaw_Family: 0,
+      Support_Distant_Family: 0,
+    };
+    const next = toggleFamilyRelationQuota(start, 'Support_Own_Family');
+    assert.equal(next.Dependents_Count, 1);
+    assert.equal(next.Support_Own_Family, 1);
+    assert.equal(next.Support_InLaw_Family, 0);
+  });
+
+  it('prevents checking more relation checkboxes than Dependents_Count allows', () => {
+    const twoDeps = {
+      Dependents_Count: 2,
+      Support_Own_Family: 1,
+      Support_InLaw_Family: 1,
+      Support_Distant_Family: 0,
+    };
+    const blocked = toggleFamilyRelationQuota(twoDeps, 'Support_Distant_Family');
+    assert.equal(blocked.Support_Distant_Family, 0);
+    assert.deepEqual(blocked, twoDeps);
+
+    // Unchecking one frees quota for another
+    const unchecked = toggleFamilyRelationQuota(twoDeps, 'Support_Own_Family');
+    assert.equal(unchecked.Support_Own_Family, 0);
+    const swapped = toggleFamilyRelationQuota(unchecked, 'Support_Distant_Family');
+    assert.equal(swapped.Support_Distant_Family, 1);
+  });
+
+  it('trims excess relation checkboxes cleanly when Dependents_Count decreases', () => {
+    const threeDeps = {
+      Dependents_Count: 3,
+      Support_Own_Family: 1,
+      Support_InLaw_Family: 1,
+      Support_Distant_Family: 1,
+    };
+    const downToOne = applyDependentsCountQuota(threeDeps, 1);
+    assert.equal(downToOne.Dependents_Count, 1);
+    assert.equal(downToOne.Support_Own_Family, 1);
+    assert.equal(downToOne.Support_InLaw_Family, 0);
+    assert.equal(downToOne.Support_Distant_Family, 0);
+
+    const downToZero = applyDependentsCountQuota(threeDeps, 0);
+    assert.equal(downToZero.Dependents_Count, 0);
+    assert.equal(downToZero.Support_Own_Family, 0);
+    assert.equal(downToZero.Support_InLaw_Family, 0);
+    assert.equal(downToZero.Support_Distant_Family, 0);
+  });
+});

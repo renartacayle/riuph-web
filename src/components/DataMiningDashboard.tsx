@@ -33,6 +33,13 @@ import {
   parseAndEvaluateCsv,
   predictEdgeCalibrated,
 } from '../utils/dataminingEngine';
+import {
+  FamilyRelationField,
+  applyDependentsCountQuota,
+  formatThousandDigits,
+  parseThousandDigitsInput,
+  toggleFamilyRelationQuota,
+} from '../utils/dataminingInputHelpers';
 
 interface DataMiningDashboardProps {
   onBackHome: () => void;
@@ -49,13 +56,6 @@ const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
   success: 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]',
 };
 
-function formatThousandDigits(val: number | string | undefined | null, allowEmpty = false): string {
-  const rawStr = typeof val === 'number' ? String(Math.round(val)) : String(val ?? '');
-  const digits = rawStr.replace(/\D/g, '');
-  if (!digits) return allowEmpty ? '' : '0';
-  return digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
 interface ThousandNumberInputProps {
   value: number | string;
   onValueChange: (rawDigits: string, numericVal: number) => void;
@@ -64,6 +64,7 @@ interface ThousandNumberInputProps {
   allowEmpty?: boolean;
   className?: string;
   placeholder?: string;
+  ariaLabel?: string;
 }
 
 const ThousandNumberInput: React.FC<ThousandNumberInputProps> = ({
@@ -74,16 +75,13 @@ const ThousandNumberInput: React.FC<ThousandNumberInputProps> = ({
   allowEmpty = false,
   className = '',
   placeholder,
+  ariaLabel,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formattedValue = formatThousandDigits(value, allowEmpty);
 
   const commitRaw = (raw: string, digitsBeforeCursor: number) => {
-    let digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-    if (digits !== '' && max !== undefined) {
-      digits = String(Math.min(max, Number(digits)));
-    }
-    const numericVal = digits === '' ? 0 : Math.max(min, Number(digits));
+    const { digits, numericVal } = parseThousandDigitsInput(raw, min, max);
     const nextFormatted = formatThousandDigits(
       digits === '' ? (allowEmpty ? '' : min) : numericVal,
       allowEmpty
@@ -120,6 +118,7 @@ const ThousandNumberInput: React.FC<ThousandNumberInputProps> = ({
       ref={inputRef}
       type="text"
       inputMode="numeric"
+      aria-label={ariaLabel}
       placeholder={placeholder}
       value={formattedValue}
       onChange={(e) => {
@@ -228,52 +227,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   };
 
   const setDependentsCountSmart = (rawVal: number) => {
-    const count = Math.max(0, Math.floor(Number(rawVal) || 0));
-    updateFormInput((p) => {
-      let own = Number(p.Support_Own_Family ?? 0) > 0 ? 1 : 0;
-      let inlaw = Number(p.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
-      let dist = Number(p.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
-      if (count === 0) {
-        own = 0;
-        inlaw = 0;
-        dist = 0;
-      } else if (own + inlaw + dist > count) {
-        let rem = count;
-        own = own && rem > 0 ? (rem--, 1) : 0;
-        inlaw = inlaw && rem > 0 ? (rem--, 1) : 0;
-        dist = dist && rem > 0 ? (rem--, 1) : 0;
-      }
-      return {
-        ...p,
-        Dependents_Count: count,
-        Support_Own_Family: own,
-        Support_InLaw_Family: inlaw,
-        Support_Distant_Family: dist,
-      };
-    });
+    updateFormInput((p) => applyDependentsCountQuota(p, rawVal));
   };
 
-  const toggleFamilyRelationCheckbox = (
-    field: 'Support_Own_Family' | 'Support_InLaw_Family' | 'Support_Distant_Family'
-  ) => {
-    updateFormInput((p) => {
-      const depCount = Math.max(0, Math.floor(Number(p.Dependents_Count) || 0));
-      const isChecked = Number(p[field] ?? 0) > 0;
-      if (isChecked) {
-        return { ...p, [field]: 0 };
-      }
-      const own = Number(p.Support_Own_Family ?? 0) > 0 ? 1 : 0;
-      const inlaw = Number(p.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
-      const dist = Number(p.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
-      const activeCount = own + inlaw + dist;
-      if (depCount === 0) {
-        return { ...p, Dependents_Count: 1, [field]: 1 };
-      }
-      if (activeCount >= depCount) {
-        return p;
-      }
-      return { ...p, [field]: 1 };
-    });
+  const toggleFamilyRelationCheckbox = (field: FamilyRelationField) => {
+    updateFormInput((p) => toggleFamilyRelationQuota(p, field));
   };
 
   // Operational Table Filter & Search
@@ -893,6 +851,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Tarif Sewa / Bulan (Rp)</label>
           <ThousandNumberInput
+            ariaLabel="Tarif Sewa per Bulan (Rp)"
             min={0}
             max={25000000}
             value={formInput.Monthly_Rent}
@@ -916,6 +875,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Pendapatan / Uang Saku per Bulan (Rp)
           </label>
           <ThousandNumberInput
+            ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
             min={0}
             max={100000000}
             allowEmpty
@@ -938,6 +898,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)
           </label>
           <ThousandNumberInput
+            ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
             min={0}
             value={
               formInput.Basic_Living_Cost ??
@@ -972,6 +933,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Rent-to-Income Ratio (0.05–1.00)
           </label>
           <input
+            aria-label="Rent-to-Income Ratio (0.05-1.00)"
             type="number"
             min={0.05}
             max={1.0}
@@ -997,6 +959,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
             <div className="flex items-center gap-1.5">
               <input
+                aria-label="Jumlah Tanggungan Saat Ngekost (Orang)"
                 type="number"
                 min={0}
                 step={1}
@@ -1117,6 +1080,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Riwayat Telat Bayar (kali)</label>
           <input
+            aria-label="Riwayat Telat Bayar (kali)"
             type="number"
             min={0}
             max={24}
@@ -1136,6 +1100,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Riwayat Berobat 3 Bulan Terakhir (kali)
           </label>
           <input
+            aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
             type="number"
             min={0}
             max={30}
@@ -1158,6 +1123,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Harga Obat &amp; Biaya Berobat (Rp)
           </label>
           <ThousandNumberInput
+            ariaLabel="Harga Obat dan Biaya Berobat (Rp)"
             min={0}
             max={50000000}
             value={formInput.Medical_Shock_Cost}
@@ -1176,6 +1142,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             Cakupan Obat &amp; Berobat (BPJS)
           </label>
           <select
+            aria-label="Cakupan Obat dan Berobat (BPJS)"
             value={formInput.BPJS_Status ?? 'Mandiri / Non-BPJS'}
             onChange={(e) =>
               updateFormInput((p) => ({
@@ -1192,6 +1159,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Tipe Kamar</label>
           <select
+            aria-label="Tipe Kamar"
             value={formInput.Room_Type}
             onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
@@ -1388,8 +1356,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>riuph.me</span>
             </button>
-            <span className="text-[#D4D3CE]">/</span>
-            <span className="text-xs font-mono font-medium text-[#161615] truncate">
+            <span className="hidden sm:inline text-[#D4D3CE]">/</span>
+            <span className="hidden sm:inline text-xs font-mono font-medium text-[#161615] truncate">
               datamining · KostKu Risk Intelligence
             </span>
           </div>
@@ -1398,7 +1366,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <button
               type="button"
               onClick={() => setShowApiConfig((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
                 pythonOnline
                   ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
                   : 'bg-[#E1F3FE] text-[#1F6C9F] border-[#B7DEF9]'
@@ -1420,7 +1388,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium transition-colors cursor-pointer"
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span>Input Nilai &amp; Simulasi</span>
+              <span className="hidden sm:inline">Input Nilai &amp; Simulasi</span>
+              <span className="sm:hidden">Simulasi</span>
             </button>
           </div>
         </div>
@@ -1871,6 +1840,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="relative">
                     <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
+                      aria-label="Cari penghuni, nama kost, atau nomor kamar"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -2314,7 +2284,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="text-sm text-[#161615]">
                   Unggah file CSV dari 5 mitra kost Semarang/Ungaran atau{' '}
                   <code className="font-mono text-xs bg-[#F2F1EC] px-1.5 py-0.5 rounded">
-                    dataset_kostku_2400.csv
+                    dataset_kostku_12000.csv
                   </code>
                 </div>
                 <button

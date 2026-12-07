@@ -2996,9 +2996,7 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    const hideFox =
-      window.location.pathname.startsWith("/datamining") ||
-      document.documentElement.dataset.hideFox === "true";
+    const hideFox = document.documentElement.dataset.hideFox === "true";
     if (hideFox) {
       sprite.style.display = "none";
       shadowEl.style.display = "none";

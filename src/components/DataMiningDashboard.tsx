@@ -49,6 +49,103 @@ const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
   success: 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]',
 };
 
+function formatThousandDigits(val: number | string | undefined | null, allowEmpty = false): string {
+  const rawStr = typeof val === 'number' ? String(Math.round(val)) : String(val ?? '');
+  const digits = rawStr.replace(/\D/g, '');
+  if (!digits) return allowEmpty ? '' : '0';
+  return digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+interface ThousandNumberInputProps {
+  value: number | string;
+  onValueChange: (rawDigits: string, numericVal: number) => void;
+  min?: number;
+  max?: number;
+  allowEmpty?: boolean;
+  className?: string;
+  placeholder?: string;
+}
+
+const ThousandNumberInput: React.FC<ThousandNumberInputProps> = ({
+  value,
+  onValueChange,
+  min = 0,
+  max,
+  allowEmpty = false,
+  className = '',
+  placeholder,
+}) => {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const formattedValue = formatThousandDigits(value, allowEmpty);
+
+  const commitRaw = (raw: string, digitsBeforeCursor: number) => {
+    let digits = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    if (digits !== '' && max !== undefined) {
+      digits = String(Math.min(max, Number(digits)));
+    }
+    const numericVal = digits === '' ? 0 : Math.max(min, Number(digits));
+    const nextFormatted = formatThousandDigits(
+      digits === '' ? (allowEmpty ? '' : min) : numericVal,
+      allowEmpty
+    );
+
+    onValueChange(digits, numericVal);
+
+    requestAnimationFrame(() => {
+      const node = inputRef.current;
+      if (!node || document.activeElement !== node) return;
+      if (digits === '' && !allowEmpty) {
+        node.setSelectionRange(nextFormatted.length, nextFormatted.length);
+        return;
+      }
+      let seen = 0;
+      let nextPos = nextFormatted.length;
+      if (digitsBeforeCursor <= 0) {
+        nextPos = 0;
+      } else {
+        for (let i = 0; i < nextFormatted.length; i++) {
+          if (/\d/.test(nextFormatted[i])) seen++;
+          if (seen >= digitsBeforeCursor) {
+            nextPos = i + 1;
+            break;
+          }
+        }
+      }
+      node.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      inputMode="numeric"
+      placeholder={placeholder}
+      value={formattedValue}
+      onChange={(e) => {
+        const el = e.target;
+        const selStart = el.selectionStart ?? el.value.length;
+        const digitsBeforeCursor = el.value.slice(0, selStart).replace(/\D/g, '').length;
+        commitRaw(el.value, digitsBeforeCursor);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Backspace') {
+          const el = e.currentTarget;
+          const s = el.selectionStart ?? 0;
+          const end = el.selectionEnd ?? 0;
+          if (s === end && s >= 2 && el.value[s - 1] === '.') {
+            e.preventDefault();
+            const nextRaw = el.value.slice(0, s - 2) + el.value.slice(s);
+            const digitsBefore = Math.max(0, el.value.slice(0, s - 2).replace(/\D/g, '').length);
+            commitRaw(nextRaw, digitsBefore);
+          }
+        }
+      }}
+      className={className}
+    />
+  );
+};
+
 export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBackHome }) => {
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
     rawArtifacts as unknown as DataminingArtifacts
@@ -795,14 +892,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Tarif Sewa / Bulan (Rp)</label>
-          <input
-            type="number"
+          <ThousandNumberInput
             min={0}
             max={25000000}
-            step={50000}
             value={formInput.Monthly_Rent}
-            onChange={(e) => {
-              const rent = Math.max(0, Number(e.target.value) || 0);
+            onValueChange={(_, rent) => {
               const inc = Number(customIncomeInput);
               const nextRatio =
                 inc > 0 && rent > 0
@@ -821,16 +915,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <label className="block text-xs text-[#5C5B57] mb-1">
             Pendapatan / Uang Saku per Bulan (Rp)
           </label>
-          <input
-            type="number"
-            min={100000}
+          <ThousandNumberInput
+            min={0}
             max={100000000}
-            step={100000}
+            allowEmpty
             value={customIncomeInput}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setCustomIncomeInput(raw);
-              const inc = Number(raw);
+            onValueChange={(rawDigits, inc) => {
+              setCustomIncomeInput(rawDigits);
               if (Number.isFinite(inc) && inc > 0) {
                 const nextRatio = Math.min(
                   1.0,
@@ -846,19 +937,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <label className="block text-xs text-[#5C5B57] mb-1">
             Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)
           </label>
-          <input
-            type="number"
+          <ThousandNumberInput
             min={0}
-            step={25000}
             value={
               formInput.Basic_Living_Cost ??
               livingBenchmark?.monthly_kost_living_idr ??
               1045000
             }
-            onChange={(e) =>
+            onValueChange={(_, cost) =>
               updateFormInput((p) => ({
                 ...p,
-                Basic_Living_Cost: Math.max(0, Number(e.target.value) || 0),
+                Basic_Living_Cost: cost,
               }))
             }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
@@ -1068,20 +1157,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <label className="block text-xs text-[#5C5B57] mb-1">
             Harga Obat &amp; Biaya Berobat (Rp)
           </label>
-          <input
-            type="number"
+          <ThousandNumberInput
             min={0}
             max={50000000}
-            step={10000}
             value={formInput.Medical_Shock_Cost}
-            onChange={(e) => {
-              const cost = Math.max(0, Number(e.target.value) || 0);
+            onValueChange={(_, cost) =>
               updateFormInput((p) => ({
                 ...p,
                 Medical_Shock_Cost: cost,
                 Health_Issue_Last3M: cost > 0 || (p.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
-              }));
-            }}
+              }))
+            }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
         </div>
@@ -1216,12 +1302,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
                 Kurs USD/IDR (Rp)
               </label>
-              <input
-                type="number"
-                step={10}
+              <ThousandNumberInput
+                min={0}
                 value={formInput.USD_IDR_Rate}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, USD_IDR_Rate: Number(e.target.value) || 0 }))
+                onValueChange={(_, rate) =>
+                  updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }))
                 }
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />

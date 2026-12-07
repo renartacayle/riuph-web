@@ -8,13 +8,17 @@ import {
   CheckCircle2,
   Database,
   Download,
+  EyeOff,
   FileSpreadsheet,
   FlaskConical,
+  Layers,
   RefreshCw,
   Search,
   Server,
+  ShieldCheck,
   Sliders,
   Thermometer,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -37,7 +41,10 @@ import {
   FamilyRelationField,
   applyDependentsCountQuota,
   formatThousandDigits,
+  maskAndBlurName,
+  maskEmail,
   parseThousandDigitsInput,
+  splitRealVsDummyTenants,
   toggleFamilyRelationQuota,
 } from '../utils/dataminingInputHelpers';
 
@@ -45,7 +52,23 @@ interface DataMiningDashboardProps {
   onBackHome: () => void;
 }
 
-type ActiveTab = 'overview' | 'simulator' | 'diagnostics' | 'csv';
+type ActiveTab = 'overview' | 'dummy' | 'tester' | 'simulator' | 'diagnostics' | 'csv';
+
+interface TesterLogEntry {
+  id: string;
+  timestamp: string;
+  testerNameMasked: string;
+  subjectLabelMasked: string;
+  monthlyRent: number;
+  dependentsCount: number;
+  medicalShockCost: number;
+  probDefaultPct: number;
+  tierTitle: string;
+  tierBadge: 'danger' | 'warning' | 'success';
+  engine: string;
+}
+
+const TESTER_LOG_STORAGE_KEY = 'riuph_dm_tester_logs_v1';
 
 const DEFAULT_PYTHON_API = 'https://api-ml.riuph.me';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
@@ -152,6 +175,28 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>('Oscar · Kamar 122 (DB)');
+  const [testerNameInput, setTesterNameInput] = useState<string>('');
+  const [testerLogs, setTesterLogs] = useState<TesterLogEntry[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(TESTER_LOG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as TesterLogEntry[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TESTER_LOG_STORAGE_KEY, JSON.stringify(testerLogs.slice(0, 30)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [testerLogs]);
 
   // Backend connection state
   const [pythonApiUrl, setPythonApiUrl] = useState<string>(() => {
@@ -381,8 +426,37 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
   }, [probePythonBackend, pythonApiUrl, refreshLiveMacro]);
 
-  const runPrediction = async (inputOverride?: PredictionInput) => {
+  const recordTesterRun = useCallback(
+    (res: PredictionResult, payload: PredictionInput, subjectOverride?: string) => {
+      const subjectRaw = subjectOverride || selectedTenantLabel || 'Input Custom Pengguna';
+      const entry: TesterLogEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+        testerNameMasked: maskAndBlurName(testerNameInput || 'Penguji Publik'),
+        subjectLabelMasked: maskAndBlurName(subjectRaw),
+        monthlyRent: Number(payload.Monthly_Rent) || 0,
+        dependentsCount: Math.max(0, Math.floor(Number(payload.Dependents_Count) || 0)),
+        medicalShockCost: Number(payload.Medical_Shock_Cost) || 0,
+        probDefaultPct: res.prob_default_pct,
+        tierTitle: res.tier_title,
+        tierBadge: res.tier_badge,
+        engine: res.engine,
+      };
+      setTesterLogs((prev) => [entry, ...prev].slice(0, 30));
+    },
+    [selectedTenantLabel, testerNameInput]
+  );
+
+  const runPrediction = async (
+    inputOverride?: PredictionInput,
+    options?: { recordLog?: boolean; subjectLabel?: string }
+  ) => {
     const payload = inputOverride || formInput;
+    const shouldRecord = options?.recordLog ?? true;
     setPredicting(true);
     try {
       if (pythonOnline) {
@@ -395,14 +469,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           const res = (await resp.json()) as PredictionResult;
           if (res.status === 'success') {
             setPrediction(res);
+            if (shouldRecord) recordTesterRun(res, payload, options?.subjectLabel);
             setPredicting(false);
             return;
           }
         }
       }
-      setPrediction(predictEdgeCalibrated(payload, artifacts));
+      const edgeRes = predictEdgeCalibrated(payload, artifacts);
+      setPrediction(edgeRes);
+      if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
     } catch {
-      setPrediction(predictEdgeCalibrated(payload, artifacts));
+      const edgeRes = predictEdgeCalibrated(payload, artifacts);
+      setPrediction(edgeRes);
+      if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
     } finally {
       setPredicting(false);
     }
@@ -431,7 +510,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         if (body.artifacts.weather_snapshot) setWeather(body.artifacts.weather_snapshot);
         if (body.artifacts.living_benchmark) setLivingBenchmark(body.artifacts.living_benchmark);
         setCsvTrainMessage(body.message || 'Retraining real-time berhasil.');
-        await runPrediction();
+        await runPrediction(undefined, { recordLog: false });
       } else {
         setCsvError(body.message || 'Gagal menjalankan retraining real-time.');
       }
@@ -613,32 +692,220 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     URL.revokeObjectURL(url);
   };
 
-  const filteredTenants = useMemo(() => {
-    const list = artifacts.kostku_operational || [];
-    return list.filter((t) => {
-      if (tierFilter !== 'all' && t.severity !== tierFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          t.name.toLowerCase().includes(q) ||
-          t.kost_name.toLowerCase().includes(q) ||
-          t.room_number.toLowerCase().includes(q) ||
-          t.email.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [artifacts.kostku_operational, tierFilter, searchQuery]);
+  const { realTenants, dummyTenants } = useMemo(
+    () => splitRealVsDummyTenants(artifacts.kostku_operational || []),
+    [artifacts.kostku_operational]
+  );
 
-  const tenantTierCounts = useMemo(() => {
-    const list = artifacts.kostku_operational || [];
-    return {
-      total: list.length,
-      danger: list.filter((t) => t.severity === 'danger').length,
-      warning: list.filter((t) => t.severity === 'warning').length,
-      success: list.filter((t) => t.severity === 'success').length,
-    };
-  }, [artifacts.kostku_operational]);
+  const filterOperationalList = useCallback(
+    (list: KostKuTenantRecord[]) =>
+      list.filter((t) => {
+        if (tierFilter !== 'all' && t.severity !== tierFilter) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            t.name.toLowerCase().includes(q) ||
+            t.kost_name.toLowerCase().includes(q) ||
+            t.room_number.toLowerCase().includes(q) ||
+            t.email.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      }),
+    [tierFilter, searchQuery]
+  );
+
+  const countByTier = (list: KostKuTenantRecord[]) => ({
+    total: list.length,
+    danger: list.filter((t) => t.severity === 'danger').length,
+    warning: list.filter((t) => t.severity === 'warning').length,
+    success: list.filter((t) => t.severity === 'success').length,
+  });
+
+  const filteredRealTenants = useMemo(
+    () => filterOperationalList(realTenants),
+    [filterOperationalList, realTenants]
+  );
+  const filteredDummyTenants = useMemo(
+    () => filterOperationalList(dummyTenants),
+    [filterOperationalList, dummyTenants]
+  );
+  const realTierCounts = useMemo(() => countByTier(realTenants), [realTenants]);
+  const dummyTierCounts = useMemo(() => countByTier(dummyTenants), [dummyTenants]);
+
+  const renderOperationalCohortSection = ({
+    title,
+    subtitle,
+    badgeLabel,
+    badgeTone,
+    list,
+    counts,
+    emptyMessage,
+  }: {
+    title: string;
+    subtitle: React.ReactNode;
+    badgeLabel: string;
+    badgeTone: 'success' | 'warning';
+    list: KostKuTenantRecord[];
+    counts: { total: number; danger: number; warning: number; success: number };
+    emptyMessage: string;
+  }) => (
+    <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-[#161615]">{title}</h2>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[badgeTone]}`}>
+              {badgeLabel}
+            </span>
+          </div>
+          <p className="text-xs text-[#787774] mt-0.5">{subtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              aria-label="Cari penghuni, nama kost, atau nomor kamar"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama, kost, kamar..."
+              className="pl-8 pr-3 py-1.5 rounded-md bg-[#FBFBFA] border border-[#E5E5E0] text-xs text-[#161615] placeholder:text-[#8E8D88] focus:border-[#161615] outline-none w-48"
+            />
+          </div>
+
+          <div className="inline-flex rounded-md border border-[#E5E5E0] bg-[#F7F6F3] p-0.5 text-[11px] font-mono">
+            {(
+              [
+                { id: 'all', label: `Semua (${counts.total})` },
+                { id: 'danger', label: `Tier 3 (${counts.danger})` },
+                { id: 'warning', label: `Tier 2 (${counts.warning})` },
+                { id: 'success', label: `Tier 1 (${counts.success})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setTierFilter(f.id)}
+                className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                  tierFilter === f.id
+                    ? 'bg-white text-[#161615] font-semibold border border-[#E5E5E0]'
+                    : 'text-[#5C5B57] hover:text-[#161615]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
+              <th className="py-2.5 pr-4 font-medium">Penghuni &amp; Properti</th>
+              <th className="py-2.5 px-3 font-medium">Kamar &amp; Sewa</th>
+              <th className="py-2.5 px-3 font-medium">Tagihan &amp; Keluhan DB</th>
+              <th className="py-2.5 px-3 font-medium text-right">Skor Risiko</th>
+              <th className="py-2.5 px-3 font-medium">Tier SLA</th>
+              <th className="py-2.5 pl-3 font-medium text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EAEAEA]">
+            {list.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-xs text-[#787774]">
+                  {emptyMessage}
+                </td>
+              </tr>
+            ) : (
+              list.map((t) => (
+                <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA] transition-colors">
+                  <td className="py-3.5 pr-4">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-[#161615]">{t.name}</span>
+                      {t.is_real_verified ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF3EC] text-[#346538] border border-[#BFE0C2]">
+                          Verified Real DB
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E]">
+                          Dummy / Seed
+                        </span>
+                      )}
+                      {t.db_source && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
+                          {t.db_source.split(' ')[0]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#787774] mt-0.5">
+                      {t.kost_name} · {t.email}
+                      {typeof t.iot_kwh === 'number' ? ` · IoT ${t.iot_kwh} kWh` : ''}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3 font-mono">
+                    <div className="text-[#161615]">
+                      Kamar {t.room_number} ({t.features.Room_Type})
+                    </div>
+                    <div className="text-[11px] text-[#787774]">
+                      {formatIdr(t.features.Monthly_Rent)}/bln
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <div className="text-[#161615]">
+                      Belum Lunas:{' '}
+                      <strong className={t.unpaid_invoices > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'}>
+                        {t.unpaid_invoices}
+                      </strong>{' '}
+                      / {t.total_invoices} invoice
+                    </div>
+                    <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
+                      Keluhan ({t.complaints_count}): {t.complaint_summary}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3 text-right font-mono tabular-nums">
+                    <div className="font-semibold text-[#161615]">{t.prob_default_pct.toFixed(2)}%</div>
+                    <div className="w-20 ml-auto h-1.5 bg-[#F2F1EC] rounded-sm overflow-hidden mt-1">
+                      <div
+                        className={`h-full ${
+                          t.severity === 'danger'
+                            ? 'bg-[#9F2F2D]'
+                            : t.severity === 'warning'
+                            ? 'bg-[#956400]'
+                            : 'bg-[#346538]'
+                        }`}
+                        style={{ width: `${Math.min(100, t.prob_default_pct)}%` }}
+                      />
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <span
+                      className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}
+                    >
+                      {t.tier}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pl-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadTenantToSimulator(t)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F7F6F3] hover:bg-[#161615] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] hover:text-white transition-colors cursor-pointer"
+                    >
+                      <span>Simulasikan</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 
   const macroStressIdx = useMemo(() => {
     const val =
@@ -1598,7 +1865,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           className="flex flex-wrap items-center gap-6 border-b border-[#E5E5E0]"
         >
           {[
-            { id: 'overview' as const, label: 'Ringkasan & Penghuni KostKu', icon: Database },
+            { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
+            { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
+            { id: 'tester' as const, label: 'Uji Publik (Nama Diblur)', icon: EyeOff },
             { id: 'simulator' as const, label: 'Input Nilai & Simulasi', icon: Sliders },
             { id: 'diagnostics' as const, label: 'Diagnostik Model & Kurva ROC', icon: BarChart3 },
             { id: 'csv' as const, label: 'Upload CSV & Retraining', icon: FileSpreadsheet },
@@ -1823,147 +2092,299 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </section>
 
-            {/* Operational KostKu Tenant Cohort Table */}
-            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Operational Real KostKu Tenant Cohort Table (Strictly Separated from Dummy) */}
+            {renderOperationalCohortSection({
+              title: `Data Real Penghuni & Kamar KostKu (${realTierCounts.total} Record Terverifikasi)`,
+              subtitle: (
+                <>
+                  Hanya menampilkan penghuni produksi terverifikasi dari{' '}
+                  <code className="font-mono text-[#161615]">db.json</code> (invoice, keluhan fasilitas, dan pembacaan meter IoT). Data dummy &amp; seed dipisahkan ke tab{' '}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('dummy')}
+                    className="underline text-[#161615] hover:text-[#346538] cursor-pointer font-medium"
+                  >
+                    Data Dummy ({dummyTierCounts.total})
+                  </button>
+                  .
+                </>
+              ),
+              badgeLabel: 'Verified Production Real',
+              badgeTone: 'success',
+              list: filteredRealTenants,
+              counts: realTierCounts,
+              emptyMessage: 'Tidak ada data penghuni real yang sesuai filter pencarian.',
+            })}
+          </div>
+        )}
+
+        {/* ================= TAB 1B: DEDICATED DUMMY & SYNTHETIC COHORT PAGE ================= */}
+        {activeTab === 'dummy' && (
+          <div className="space-y-6">
+            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-[#161615]">
-                    Daftar Penghuni &amp; Kamar Operasional KostKu ({tenantTierCounts.total} Record)
+                    Ringkasan Cohort Dummy &amp; Data Latih Sintetik ({artifacts.dataset_stats.total_rows.toLocaleString('id-ID')} Baris)
                   </h2>
                   <p className="text-xs text-[#787774] mt-0.5">
-                    Diekstrak dari <code className="font-mono text-[#161615]">db.json</code> &amp;{' '}
-                    <code className="font-mono text-[#161615]">demo_db.json</code> (invoice, keluhan fasilitas, dan pembacaan meter IoT).
+                    Halaman khusus data dummy (<code className="font-mono text-[#161615]">demo_db.json</code>, akun seed testing, serta cohort sintetik kausal{' '}
+                    <code className="font-mono text-[#161615]">dataset_kostku_1000000.csv</code>), terpisah sepenuhnya dari data operasional real.
                   </p>
                 </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E]">
+                  Dummy &amp; Simulasi Cohort
+                </span>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      aria-label="Cari penghuni, nama kost, atau nomor kamar"
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cari nama, kost, kamar..."
-                      className="pl-8 pr-3 py-1.5 rounded-md bg-[#FBFBFA] border border-[#E5E5E0] text-xs text-[#161615] placeholder:text-[#8E8D88] focus:border-[#161615] outline-none w-48"
-                    />
-                  </div>
-
-                  <div className="inline-flex rounded-md border border-[#E5E5E0] bg-[#F7F6F3] p-0.5 text-[11px] font-mono">
-                    {(
-                      [
-                        { id: 'all', label: `Semua (${tenantTierCounts.total})` },
-                        { id: 'danger', label: `Tier 3 (${tenantTierCounts.danger})` },
-                        { id: 'warning', label: `Tier 2 (${tenantTierCounts.warning})` },
-                        { id: 'success', label: `Tier 1 (${tenantTierCounts.success})` },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setTierFilter(f.id)}
-                        className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
-                          tierFilter === f.id
-                            ? 'bg-white text-[#161615] font-semibold border border-[#E5E5E0]'
-                            : 'text-[#5C5B57] hover:text-[#161615]'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div className="text-[10px] uppercase text-[#787774]">Total Observasi Sintetik</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-1">
+                    {artifacts.dataset_stats.total_rows.toLocaleString('id-ID')}
                   </div>
                 </div>
+                <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div className="text-[10px] uppercase text-[#787774]">Split Latih / Holdout</div>
+                  <div className="text-sm font-semibold text-[#161615] tabular-nums mt-1">
+                    {artifacts.dataset_stats.train_rows.toLocaleString('id-ID')} / {artifacts.dataset_stats.holdout_rows.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-md bg-[#EDF3EC] border border-[#BFE0C2]">
+                  <div className="text-[10px] uppercase text-[#346538]">Cohort Aman / Default</div>
+                  <div className="text-sm font-semibold text-[#161615] tabular-nums mt-1">
+                    {artifacts.dataset_stats.safe_count.toLocaleString('id-ID')} / {artifacts.dataset_stats.default_count.toLocaleString('id-ID')}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-md bg-[#FBF3DB] border border-[#EDD99E]">
+                  <div className="text-[10px] uppercase text-[#956400]">Akun Dummy &amp; Seed DB</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-1">
+                    {dummyTierCounts.total}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {renderOperationalCohortSection({
+              title: `Daftar Penghuni Dummy & Akun Seed Testing (${dummyTierCounts.total} Record)`,
+              subtitle: (
+                <>
+                  Diekstrak dari <code className="font-mono text-[#161615]">demo_db.json</code> &amp; akun uji/referral <code className="font-mono text-[#161615]">db.json</code> (<code className="font-mono text-[#161615]">is_real_verified = false</code>) untuk pengujian tanpa mencemari daftar real.
+                </>
+              ),
+              badgeLabel: 'Dummy / Demo Data Only',
+              badgeTone: 'warning',
+              list: filteredDummyTenants,
+              counts: dummyTierCounts,
+              emptyMessage: 'Tidak ada data dummy yang sesuai filter pencarian.',
+            })}
+          </div>
+        )}
+
+        {/* ================= TAB 1C: DEDICATED TESTER PAGE (BLURRED / ANONYMIZED NAMES) ================= */}
+        {activeTab === 'tester' && (
+          <div className="space-y-6">
+            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.05em] text-[#346538]">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Privasi Penguji Aktif · Anti-Doxxing</span>
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-[#161615]">
+                    Halaman Tes Publik (Nama Penguji &amp; Subjek Diblur)
+                  </h2>
+                  <p className="text-xs text-[#787774] max-w-[70ch]">
+                    Halaman khusus bagi orang yang mencoba/mengetes model. Seluruh nama penguji maupun nama subjek penghuni disamarkan di DOM (<code className="font-mono text-[#161615]">O**** W*****</code>) sekaligus diberi efek blur visual agar privasi penguji terjaga.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0]">
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span>Identitas Diblur Otomatis</span>
+                </span>
+              </div>
+
+              <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex-1 space-y-1">
+                  <label htmlFor="tester-name-input" className="block text-xs font-medium text-[#161615]">
+                    Nama / Inisial Anda Saat Mengetes (Akan Diblur di Riwayat Tes)
+                  </label>
+                  <input
+                    id="tester-name-input"
+                    aria-label="Nama atau Inisial Penguji (Akan Diblur)"
+                    type="text"
+                    value={testerNameInput}
+                    onChange={(e) => setTesterNameInput(e.target.value)}
+                    placeholder="Contoh: Budi Santoso (opsional — kosong = Penguji Anonim)"
+                    className="w-full px-3 py-2 rounded-md bg-white border border-[#D8D7D2] text-xs text-[#161615] focus:border-[#161615] outline-none"
+                  />
+                </div>
+                <div className="sm:w-64 p-3 rounded-md bg-white border border-[#E5E5E0] space-y-1">
+                  <div className="text-[10px] font-mono uppercase text-[#787774]">Pratinjau Tampilan Publik:</div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-label="Nama penguji tersamar dan diblur"
+                      className="text-xs font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none px-1.5 py-0.5 rounded bg-[#EAEAEA]/60"
+                    >
+                      {maskAndBlurName(testerNameInput || 'Penguji Anonim')}
+                    </span>
+                    <span className="text-[10px] font-mono text-[#787774]">(Diblur)</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-7">{simulatorFormPanel}</div>
+              <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
+            </div>
+
+            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-[#161615]">
+                    Riwayat Uji Coba Penguji (Nama Diblur · {testerLogs.length} Tes Sesi Ini)
+                  </h3>
+                  <p className="text-xs text-[#787774]">
+                    Setiap klik tombol prediksi/preset pada halaman tes atau simulator otomatis tercatat dengan identitas diblur.
+                  </p>
+                </div>
+                {testerLogs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTesterLogs([])}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#D8D7D2] hover:border-[#9F2F2D] text-xs font-mono text-[#5C5B57] hover:text-[#9F2F2D] cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Bersihkan Log Tes</span>
+                  </button>
+                )}
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
-                      <th className="py-2.5 pr-4 font-medium">Penghuni &amp; Properti</th>
-                      <th className="py-2.5 px-3 font-medium">Kamar &amp; Sewa</th>
-                      <th className="py-2.5 px-3 font-medium">Tagihan &amp; Keluhan DB</th>
-                      <th className="py-2.5 px-3 font-medium text-right">Skor Risiko</th>
-                      <th className="py-2.5 px-3 font-medium">Tier SLA</th>
-                      <th className="py-2.5 pl-3 font-medium text-right">Aksi</th>
+                      <th className="py-2 pr-3">Waktu</th>
+                      <th className="py-2 px-3">Nama Penguji (Diblur)</th>
+                      <th className="py-2 px-3">Subjek / Skenario (Diblur)</th>
+                      <th className="py-2 px-3 text-right">Sewa / Tanggungan / Obat</th>
+                      <th className="py-2 px-3 text-right">Skor Risiko</th>
+                      <th className="py-2 pl-3">Hasil Tier SLA</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAEAEA]">
-                    {filteredTenants.map((t) => (
-                      <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA] transition-colors">
-                        <td className="py-3.5 pr-4">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#161615]">{t.name}</span>
-                            {t.is_real_verified && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF3EC] text-[#346538] border border-[#BFE0C2]">
-                                Verified DB
-                              </span>
-                            )}
-                            {t.db_source && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
-                                {t.db_source.split(' ')[0]}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] font-mono text-[#787774] mt-0.5">
-                            {t.kost_name} · {t.email}
-                            {typeof t.iot_kwh === 'number' ? ` · IoT ${t.iot_kwh} kWh` : ''}
-                          </div>
+                    {testerLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-6 text-center text-xs text-[#787774]">
+                          Belum ada riwayat tes manual di sesi ini. Isi parameter di atas lalu klik tombol hitung untuk mencatat hasil tes anonim.
                         </td>
-                        <td className="py-3.5 px-3 font-mono">
-                          <div className="text-[#161615]">
-                            Kamar {t.room_number} ({t.features.Room_Type})
-                          </div>
-                          <div className="text-[11px] text-[#787774]">
-                            {formatIdr(t.features.Monthly_Rent)}/bln
-                          </div>
+                      </tr>
+                    ) : (
+                      testerLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-[#FBFBFA]">
+                          <td className="py-3 pr-3 font-mono text-[#787774] whitespace-nowrap">{log.timestamp}</td>
+                          <td className="py-3 px-3">
+                            <span className="font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none inline-block bg-[#F2F1EC] px-1.5 py-0.5 rounded">
+                              {log.testerNameMasked}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <span className="font-mono text-[#5C5B57] blur-[4px] select-none pointer-events-none inline-block bg-[#F7F6F3] px-1.5 py-0.5 rounded">
+                              {log.subjectLabelMasked}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#5C5B57] whitespace-nowrap">
+                            {formatIdr(log.monthlyRent)} · {log.dependentsCount} org · {formatIdr(log.medicalShockCost)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-[#161615]">
+                            {log.probDefaultPct.toFixed(2)}%
+                          </td>
+                          <td className="py-3 pl-3">
+                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[log.tierBadge]}`}>
+                              {log.tierTitle.split('(')[0].trim()}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold text-[#161615]">
+                    Arsip Subjek Uji Terdaftar (Semua Nama &amp; Email Diblur · {(artifacts.kostku_operational || []).length} Subjek)
+                  </h3>
+                  <p className="text-xs text-[#787774]">
+                    Menampilkan skor seluruh subjek uji operasional maupun dummy tanpa menampilkan nama asli atau email secara terbuka.
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
+                  DOM Masked + CSS Blur 5px
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
+                      <th className="py-2 pr-3">ID Tes</th>
+                      <th className="py-2 px-3">Nama Subjek (Diblur)</th>
+                      <th className="py-2 px-3">Email / Sumber (Diblur)</th>
+                      <th className="py-2 px-3 text-right">Skor Risiko</th>
+                      <th className="py-2 px-3">Tier SLA</th>
+                      <th className="py-2 pl-3 text-right">Uji Ulang</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAEAEA]">
+                    {(artifacts.kostku_operational || []).map((t, i) => (
+                      <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA]">
+                        <td className="py-2.5 pr-3 font-mono text-[#787774]">SUBJ-{String(i + 1).padStart(2, '0')}</td>
+                        <td className="py-2.5 px-3">
+                          <span className="font-mono font-semibold text-[#161615] blur-[5px] select-none pointer-events-none inline-block bg-[#F2F1EC] px-1.5 py-0.5 rounded">
+                            {maskAndBlurName(t.name)}
+                          </span>
                         </td>
-                        <td className="py-3.5 px-3">
-                          <div className="text-[#161615]">
-                            Belum Lunas:{' '}
-                            <strong
-                              className={
-                                t.unpaid_invoices > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'
-                              }
-                            >
-                              {t.unpaid_invoices}
-                            </strong>{' '}
-                            / {t.total_invoices} invoice
-                          </div>
-                          <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
-                            Keluhan ({t.complaints_count}): {t.complaint_summary}
-                          </div>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-[#787774]">
+                          <span className="blur-[4px] select-none pointer-events-none inline-block bg-[#F7F6F3] px-1.5 py-0.5 rounded">
+                            {maskEmail(t.email)}
+                          </span>
                         </td>
-                        <td className="py-3.5 px-3 text-right font-mono tabular-nums">
-                          <div className="font-semibold text-[#161615]">
-                            {t.prob_default_pct.toFixed(2)}%
-                          </div>
-                          <div className="w-20 ml-auto h-1.5 bg-[#F2F1EC] rounded-sm overflow-hidden mt-1">
-                            <div
-                              className={`h-full ${
-                                t.severity === 'danger'
-                                  ? 'bg-[#9F2F2D]'
-                                  : t.severity === 'warning'
-                                  ? 'bg-[#956400]'
-                                  : 'bg-[#346538]'
-                              }`}
-                              style={{ width: `${Math.min(100, t.prob_default_pct)}%` }}
-                            />
-                          </div>
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums">
+                          {t.prob_default_pct.toFixed(2)}%
                         </td>
-                        <td className="py-3.5 px-3">
-                          <span
-                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}
-                          >
+                        <td className="py-2.5 px-3">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}>
                             {t.tier}
                           </span>
                         </td>
-                        <td className="py-3.5 pl-3 text-right">
+                        <td className="py-2.5 pl-3 text-right">
                           <button
                             type="button"
-                            onClick={() => handleLoadTenantToSimulator(t)}
+                            onClick={() => {
+                              const updated: PredictionInput = {
+                                ...t.features,
+                                DXY_Index: macro.DXY_Index,
+                                USD_IDR_Rate: macro.USD_IDR_Rate,
+                                JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                                IHSG_Composite: macro.IHSG_Composite,
+                              };
+                              setSelectedTenantLabel(`Subjek Uji #${String(i + 1).padStart(2, '0')}`);
+                              setFormInput(updated);
+                              setCustomIncomeInput(
+                                String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
+                              );
+                              void runPrediction(updated, {
+                                recordLog: true,
+                                subjectLabel: t.name,
+                              });
+                            }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F7F6F3] hover:bg-[#161615] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] hover:text-white transition-colors cursor-pointer"
                           >
-                            <span>Simulasikan</span>
+                            <span>Tes Profil</span>
                             <ArrowRight className="w-3 h-3" />
                           </button>
                         </td>

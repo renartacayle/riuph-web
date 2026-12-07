@@ -5,6 +5,9 @@ import {
   parseThousandDigitsInput,
   applyDependentsCountQuota,
   toggleFamilyRelationQuota,
+  maskAndBlurName,
+  maskEmail,
+  splitRealVsDummyTenants,
 } from '../dataminingInputHelpers.ts';
 
 describe('formatThousandDigits', () => {
@@ -96,5 +99,32 @@ describe('Smart Dependents & Family Relation Checkbox Quota', () => {
     assert.equal(downToZero.Support_Own_Family, 0);
     assert.equal(downToZero.Support_InLaw_Family, 0);
     assert.equal(downToZero.Support_Distant_Family, 0);
+  });
+});
+
+describe('Real/Dummy Data Split & Tester Name Privacy Masking', () => {
+  it('masks tester names and emails safely for blurred tester page', () => {
+    assert.equal(maskAndBlurName('Oscar Herdian Wijaya'), 'O**** H****** W*****');
+    assert.equal(maskAndBlurName('Budi'), 'B***');
+    assert.equal(maskAndBlurName(''), 'P****** A*****');
+    assert.equal(maskEmail('oscarwijaya156@gmail.com'), 'o***@g***.com');
+    assert.equal(maskEmail('-'), '-');
+  });
+
+  it('splits real verified production records cleanly from dummy/demo records', () => {
+    const sample = [
+      { id: 1, is_real_verified: true },
+      { id: 2, is_real_verified: false },
+      { id: 3 },
+    ];
+    const { realTenants, dummyTenants } = splitRealVsDummyTenants(sample);
+    assert.deepEqual(
+      realTenants.map((r) => r.id),
+      [1]
+    );
+    assert.deepEqual(
+      dummyTenants.map((r) => r.id),
+      [2, 3]
+    );
   });
 });

@@ -98,3 +98,51 @@ export function toggleFamilyRelationQuota<T extends DependentsQuotaState>(
   }
   return { ...prev, [field]: 1 };
 }
+
+/**
+ * Mask a person's or tenant's name with initial + asterisks so raw PII never appears in DOM text
+ * even before CSS blur is applied.
+ */
+export function maskAndBlurName(rawName: string | undefined | null): string {
+  const cleaned = String(rawName ?? '').trim();
+  if (!cleaned) return 'P****** A*****';
+  return cleaned
+    .split(/\s+/)
+    .map((word) => {
+      if (word.length <= 1) return '*';
+      return `${word[0]}${'*'.repeat(Math.min(7, Math.max(3, word.length - 1)))}`;
+    })
+    .join(' ');
+}
+
+/**
+ * Mask an email address keeping only the initial character and masked host hint.
+ */
+export function maskEmail(rawEmail: string | undefined | null): string {
+  const cleaned = String(rawEmail ?? '').trim();
+  if (!cleaned || cleaned === '-' || !cleaned.includes('@')) return cleaned === '-' ? '-' : 'a***@***.id';
+  const [local, domain] = cleaned.split('@');
+  const maskedLocal = `${local[0] || '*'}***`;
+  const parts = (domain || '').split('.');
+  const domainHead = parts[0] ? `${parts[0][0]}***` : '***';
+  const tld = parts.length > 1 ? parts.slice(1).join('.') : 'id';
+  return `${maskedLocal}@${domainHead}.${tld}`;
+}
+
+/**
+ * Separate verified production real records from dummy/demo/seed accounts cleanly.
+ */
+export function splitRealVsDummyTenants<T extends { is_real_verified?: boolean }>(
+  records: readonly T[] | undefined | null
+): { realTenants: T[]; dummyTenants: T[] } {
+  const realTenants: T[] = [];
+  const dummyTenants: T[] = [];
+  for (const rec of records ?? []) {
+    if (rec.is_real_verified === true) {
+      realTenants.push(rec);
+    } else {
+      dummyTenants.push(rec);
+    }
+  }
+  return { realTenants, dummyTenants };
+}

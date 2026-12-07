@@ -9,6 +9,10 @@ import {
   parseAndEvaluateCsv,
   predictEdgeCalibrated,
 } from '../dataminingEngine.ts';
+import {
+  resolveMedicationPricelistTier,
+  searchPopularMedications,
+} from '../medicationPricelistHelper.ts';
 
 const artifactsPath = path.resolve(import.meta.dirname, '../../data/dataminingArtifacts.json');
 const artifacts = JSON.parse(fs.readFileSync(artifactsPath, 'utf-8')) as DataminingArtifacts;
@@ -160,5 +164,23 @@ describe('parseAndEvaluateCsv', () => {
       typeof medOopWeight.surrogate_weight === 'number' && Number.isFinite(medOopWeight.surrogate_weight),
       'Effective_Medical_OOP should carry finite surrogate_weight'
     );
+  });
+
+  it('searches popular Indonesian drugs and resolves pricelist tiers cleanly', () => {
+    const amox = searchPopularMedications('Amoxicillin');
+    assert.ok(amox.length >= 1);
+    assert.equal(amox[0].estimatedPriceIdr, 185000);
+    assert.equal(amox[0].tierId, 'paket_klinik_antibiotik');
+
+    const paracetamol = searchPopularMedications('paracetamol');
+    assert.ok(paracetamol.length >= 1);
+    assert.equal(paracetamol[0].estimatedPriceIdr, 15000);
+    assert.equal(paracetamol[0].bpjsEligible, false);
+
+    const tifus = searchPopularMedications('Tifus');
+    assert.ok(tifus.some((item) => item.estimatedPriceIdr >= 750000));
+
+    const icuTier = resolveMedicationPricelistTier(150000000, artifacts.medication_pricelist);
+    assert.equal(icuTier?.id, 'tindakan_berat_icu');
   });
 });

@@ -47,6 +47,10 @@ import {
   splitRealVsDummyTenants,
   toggleFamilyRelationQuota,
 } from '../utils/dataminingInputHelpers';
+import {
+  resolveMedicationPricelistTier,
+  searchPopularMedications,
+} from '../utils/medicationPricelistHelper';
 
 interface DataMiningDashboardProps {
   onBackHome: () => void;
@@ -62,6 +66,8 @@ interface TesterLogEntry {
   monthlyRent: number;
   dependentsCount: number;
   medicalShockCost: number;
+  pricelistCategory?: string;
+  syncStatus?: string;
   probDefaultPct: number;
   tierTitle: string;
   tierBadge: 'danger' | 'warning' | 'success';
@@ -212,6 +218,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
   const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
+  const [drugSearchQuery, setDrugSearchQuery] = useState<string>('');
+  const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
   const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
@@ -429,29 +437,117 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
   }, [probePythonBackend, pythonApiUrl, refreshLiveMacro]);
 
+  const matchedPopularDrugs = useMemo(
+    () => searchPopularMedications(drugSearchQuery),
+    [drugSearchQuery]
+  );
+
+  const mandiriVsBpjsComparison = useMemo(() => {
+    const rawCost = Number(formInput.Medical_Shock_Cost) || 0;
+    const basePayload: PredictionInput = {
+      ...formInput,
+      Health_Issue_Last3M: rawCost > 0 || (formInput.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
+    };
+    const mandiri = predictEdgeCalibrated(
+      { ...basePayload, BPJS_Status: 'Mandiri / Non-BPJS' },
+      artifacts
+    );
+    const bpjs = predictEdgeCalibrated(
+      { ...basePayload, BPJS_Status: 'Ditanggung BPJS' },
+      artifacts
+    );
+    const deltaRiskPct = Number((mandiri.prob_default_pct - bpjs.prob_default_pct).toFixed(2));
+    return {
+      rawCost,
+      mandiri,
+      bpjs,
+      deltaRiskPct,
+    };
+  }, [artifacts, formInput]);
+
   const recordTesterRun = useCallback(
     (res: PredictionResult, payload: PredictionInput, subjectOverride?: string) => {
       const subjectRaw = subjectOverride || selectedTenantLabel || 'Input Custom Pengguna';
+      const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const matchedTier = resolveMedicationPricelistTier(
+        Number(payload.Medical_Shock_Cost) || 0,
+        artifacts.medication_pricelist
+      );
+      const pricelistCategory = matchedTier ? matchedTier.category : 'Custom Nominal Obat';
+      const testerMasked = maskAndBlurName(testerNameInput || 'Penguji Publik');
+      const subjectMasked = maskAndBlurName(subjectRaw);
       const entry: TesterLogEntry = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: entryId,
         timestamp: new Date().toLocaleTimeString('id-ID', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
         }),
-        testerNameMasked: maskAndBlurName(testerNameInput || 'Penguji Publik'),
-        subjectLabelMasked: maskAndBlurName(subjectRaw),
+        testerNameMasked: testerMasked,
+        subjectLabelMasked: subjectMasked,
         monthlyRent: Number(payload.Monthly_Rent) || 0,
         dependentsCount: Math.max(0, Math.floor(Number(payload.Dependents_Count) || 0)),
         medicalShockCost: Number(payload.Medical_Shock_Cost) || 0,
+        pricelistCategory,
+        syncStatus: 'Menyimpan Privat...',
         probDefaultPct: res.prob_default_pct,
         tierTitle: res.tier_title,
         tierBadge: res.tier_badge,
         engine: res.engine,
       };
       setTesterLogs((prev) => [entry, ...prev].slice(0, 30));
+
+      const baseApi = pythonApiUrl.replace(/\/$/, '');
+      void fetch(`${baseApi}/api/verification-log`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tester_masked: testerMasked,
+          subject_masked: subjectMasked,
+          pricelist_tier_id: matchedTier ? matchedTier.id : 'custom',
+          pricelist_category: pricelistCategory,
+          medical_shock_cost_idr: Number(payload.Medical_Shock_Cost) || 0,
+          effective_medical_oop_idr:
+            res.audit_metrics.effective_medical_oop_idr ?? (Number(payload.Medical_Shock_Cost) || 0),
+          bpjs_status: payload.BPJS_Status ?? 'Mandiri / Non-BPJS',
+          monthly_rent_idr: Number(payload.Monthly_Rent) || 0,
+          dependents_count: Math.max(0, Math.floor(Number(payload.Dependents_Count) || 0)),
+          prob_default_pct: res.prob_default_pct,
+          tier_title: res.tier_title,
+          tier_badge: res.tier_badge,
+          engine: res.engine,
+        }),
+      })
+        .then(async (resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = (await resp.json()) as {
+            firebase_synced?: boolean;
+            firebase_status?: string;
+            private_backend_logged?: boolean;
+          };
+          const statusText = data.firebase_synced
+            ? 'Firebase RTDB Sync'
+            : data.private_backend_logged
+              ? `Privat ML Server (RTDB ${data.firebase_status || 'pending'})`
+              : 'Privat Lokal Browser';
+          setTesterLogs((prev) =>
+            prev.map((item) => (item.id === entryId ? { ...item, syncStatus: statusText } : item))
+          );
+          setLastSyncNotice(
+            data.firebase_synced
+              ? 'Verifikasi ML tersensor tersinkron privat ke Firebase RTDB.'
+              : `Log tersensor tersimpan privat di ML Verification Store (Firebase RTDB: ${data.firebase_status || 'auth_required'}).`
+          );
+        })
+        .catch(() => {
+          setTesterLogs((prev) =>
+            prev.map((item) =>
+              item.id === entryId ? { ...item, syncStatus: 'Privat Lokal Browser' } : item
+            )
+          );
+        });
     },
-    [selectedTenantLabel, testerNameInput]
+    [artifacts.medication_pricelist, pythonApiUrl, selectedTenantLabel, testerNameInput]
   );
 
   const runPrediction = async (
@@ -1542,6 +1638,59 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
+          <div className="mt-2 p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="drug-search-input"
+                type="text"
+                aria-label="Cari nama obat populer di pricelist"
+                value={drugSearchQuery}
+                onChange={(e) => setDrugSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matchedPopularDrugs.length > 0) {
+                    e.preventDefault();
+                    const top = matchedPopularDrugs[0];
+                    updateFormInput((p) => ({
+                      ...p,
+                      Medical_Shock_Cost: top.estimatedPriceIdr,
+                      Medical_Visit_Count: top.typicalVisits,
+                      Health_Issue_Last3M: 1,
+                      BPJS_Status: top.bpjsEligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
+                    }));
+                  }
+                }}
+                placeholder="Cari obat populer (Paracetamol, Amoxicillin, Tifus)..."
+                className="w-full pl-7 pr-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-[11px] text-[#161615] focus:border-[#161615] outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {matchedPopularDrugs.slice(0, 4).map((drug) => (
+                <button
+                  key={drug.id}
+                  type="button"
+                  onClick={() =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Medical_Shock_Cost: drug.estimatedPriceIdr,
+                      Medical_Visit_Count: drug.typicalVisits,
+                      Health_Issue_Last3M: 1,
+                      BPJS_Status: drug.bpjsEligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
+                    }))
+                  }
+                  className="px-2 py-0.5 rounded text-[10px] bg-white border border-[#E5E5E0] hover:border-[#161615] text-[#161615] cursor-pointer text-left"
+                >
+                  {drug.drugName.split('(')[0].trim()} ·{' '}
+                  <span className="font-mono font-semibold">{formatIdr(drug.estimatedPriceIdr)}</span>
+                </button>
+              ))}
+              {matchedPopularDrugs.length === 0 && (
+                <span className="text-[10px] text-[#787774]">
+                  Tidak ada preset cocok — ketik nominal penuh secara manual di atas.
+                </span>
+              )}
+            </div>
+          </div>
           {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {artifacts.medication_pricelist.map((item) => {
@@ -2456,6 +2605,130 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
             </div>
 
+            {lastSyncNotice && (
+              <div className="px-4 py-2.5 rounded-lg bg-[#EEF5EE] border border-[#CFE3D0] text-xs text-[#346538] font-mono flex items-center justify-between gap-2">
+                <span>{lastSyncNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setLastSyncNotice(null)}
+                  className="text-[11px] underline cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
+
+            <section
+              data-fox-surface="true"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                    Simulasi Head-to-Head · Harga Obat Full {formatIdr(mandiriVsBpjsComparison.rawCost)}
+                  </div>
+                  <h3 className="text-base font-semibold text-[#161615]">
+                    Perbandingan Risiko Mandiri vs Ditanggung BPJS (Diskon 85%)
+                  </h3>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Rawat Inap Rp 6,5jt', cost: 6500000, visits: 4 },
+                    { label: 'Spesialis Rp 25jt', cost: 25000000, visits: 5 },
+                    { label: 'ICU Rp 150jt', cost: 150000000, visits: 6 },
+                  ].map((preset) => {
+                    const active = formInput.Medical_Shock_Cost === preset.cost;
+                    return (
+                      <button
+                        key={preset.cost}
+                        type="button"
+                        onClick={() =>
+                          updateFormInput((p) => ({
+                            ...p,
+                            Medical_Shock_Cost: preset.cost,
+                            Medical_Visit_Count: preset.visits,
+                            Health_Issue_Last3M: 1,
+                          }))
+                        }
+                        className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#161615] text-white border-[#161615]'
+                            : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  {
+                    title: 'Mandiri / Non-BPJS (Bayar Full 100%)',
+                    res: mandiriVsBpjsComparison.mandiri,
+                    badgeNote: 'Tanggung Sendiri 100%',
+                  },
+                  {
+                    title: 'Ditanggung BPJS (Diskon 85% · OOP 15%)',
+                    res: mandiriVsBpjsComparison.bpjs,
+                    badgeNote: `Hemat ${formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}`,
+                  },
+                ].map((side) => (
+                  <div
+                    key={side.title}
+                    className="p-4 rounded-lg bg-[#FBFBFA] border border-[#E5E5E0] space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#161615]">{side.title}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[side.res.tier_badge]}`}
+                      >
+                        {side.res.tier_title.split('(')[0].trim()}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-2xl font-semibold text-[#161615] tabular-nums">
+                        {side.res.prob_default_pct.toFixed(2)}%
+                      </span>
+                      <span className="text-[11px] font-mono text-[#5C5B57]">{side.badgeNote}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
+                      <div>
+                        Beban Obat OOP:{' '}
+                        <strong className="text-[#161615]">
+                          {formatIdr(side.res.audit_metrics.effective_medical_oop_idr ?? 0)}
+                        </strong>
+                      </div>
+                      <div>
+                        Kas Bebas Riil:{' '}
+                        <strong
+                          className={
+                            side.res.audit_metrics.discretionary_cash_idr < 0
+                              ? 'text-[#9F2F2D]'
+                              : 'text-[#346538]'
+                          }
+                        >
+                          {formatIdr(side.res.audit_metrics.discretionary_cash_idr)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="px-3 py-2 rounded bg-[#F7F6F3] border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Efek Proteksi BPJS pada nominal {formatIdr(mandiriVsBpjsComparison.rawCost)}:
+                </span>
+                <strong className="text-[#346538]">
+                  Reduksi Risiko {mandiriVsBpjsComparison.deltaRiskPct >= 0 ? '-' : '+'}
+                  {Math.abs(mandiriVsBpjsComparison.deltaRiskPct).toFixed(2)}% poin · Hemat OOP{' '}
+                  {formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}
+                </strong>
+              </div>
+            </section>
+
             {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
               <section
                 data-fox-surface="true"
@@ -2569,6 +2842,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         <th className="py-2 px-3">Skenario (Diblur)</th>
                         <th className="py-2 px-3 text-right">Sewa / Tanggungan / Obat Full</th>
                         <th className="py-2 px-3 text-right">Skor Risiko</th>
+                        <th className="py-2 px-3">Kategori Obat &amp; Sinkron</th>
                         <th className="py-2 pl-3">Hasil Tier SLA</th>
                       </tr>
                     </thead>
@@ -2591,6 +2865,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                           </td>
                           <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-[#161615]">
                             {log.probDefaultPct.toFixed(2)}%
+                          </td>
+                          <td className="py-3 px-3 text-[11px] font-mono text-[#5C5B57]">
+                            <div>{log.pricelistCategory || 'Custom Nominal'}</div>
+                            <div className="text-[10px] text-[#787774]">{log.syncStatus || 'Privat Lokal'}</div>
                           </td>
                           <td className="py-3 pl-3">
                             <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[log.tierBadge]}`}>

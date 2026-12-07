@@ -178,7 +178,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
     rawArtifacts as unknown as DataminingArtifacts
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('simulator');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
@@ -250,8 +250,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   );
   const [macroLoading, setMacroLoading] = useState<boolean>(false);
 
-  // Inference Form State
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+  // Inference Form State (All 21 inputs expanded & live auto-sync enabled on landing)
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(true);
+  const [autoSyncLive, setAutoSyncLive] = useState<boolean>(true);
+  const autoSyncLiveRef = useRef<boolean>(true);
+  useEffect(() => {
+    autoSyncLiveRef.current = autoSyncLive;
+  }, [autoSyncLive]);
   const defaultInput: PredictionInput =
     (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
       Water_Source: 'Sumur Bor',
@@ -343,6 +348,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           setMacro(data.macro_snapshot);
           if (data.weather_snapshot) setWeather(data.weather_snapshot);
           if (data.living_benchmark) setLivingBenchmark(data.living_benchmark);
+          if (autoSyncLiveRef.current) {
+            setFormInput((prev) => ({
+              ...prev,
+              DXY_Index: data.macro_snapshot.DXY_Index,
+              USD_IDR_Rate: data.macro_snapshot.USD_IDR_Rate,
+              JPY_Vol_Idx: data.macro_snapshot.JPY_Vol_Idx,
+              IHSG_Composite: data.macro_snapshot.IHSG_Composite,
+              Basic_Living_Cost:
+                data.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost,
+            }));
+          }
           if (candidate !== baseUrl) setPythonApiUrl(candidate);
           setPythonOnline(true);
           setEngineLabel('Python XGBoost-RF Live');
@@ -381,8 +397,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 USD_IDR_Rate: payload.macro!.USD_IDR_Rate,
                 JPY_Vol_Idx: payload.macro!.JPY_Vol_Idx,
                 IHSG_Composite: payload.macro!.IHSG_Composite,
-                Basic_Living_Cost:
-                  prev.Basic_Living_Cost ?? payload.living_benchmark?.monthly_kost_living_idr,
+                Basic_Living_Cost: autoSyncLiveRef.current
+                  ? (payload.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
+                  : prev.Basic_Living_Cost,
               }));
               setMacroLoading(false);
               return;
@@ -406,8 +423,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               USD_IDR_Rate: edgeJson.macro!.USD_IDR_Rate,
               JPY_Vol_Idx: edgeJson.macro!.JPY_Vol_Idx,
               IHSG_Composite: edgeJson.macro!.IHSG_Composite,
-              Basic_Living_Cost:
-                prev.Basic_Living_Cost ?? edgeJson.living_benchmark?.monthly_kost_living_idr,
+              Basic_Living_Cost: autoSyncLiveRef.current
+                ? (edgeJson.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
+                : prev.Basic_Living_Cost,
             }));
           }
         }
@@ -1436,6 +1454,91 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
+        <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
+                Input Otomatis Live &amp; Kalkulasi AI Real-Time
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !autoSyncLive;
+                  setAutoSyncLive(next);
+                  autoSyncLiveRef.current = next;
+                  if (next) {
+                    setFormInput((p) => ({
+                      ...p,
+                      DXY_Index: macro.DXY_Index,
+                      USD_IDR_Rate: macro.USD_IDR_Rate,
+                      JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                      IHSG_Composite: macro.IHSG_Composite,
+                      Basic_Living_Cost:
+                        livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                    }));
+                    void refreshLiveMacro(true);
+                  }
+                }}
+                className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                  autoSyncLive
+                    ? 'bg-[#346538] text-white border-[#346538]'
+                    : 'bg-white text-[#5C5B57] border-[#D8D7D2]'
+                }`}
+              >
+                {autoSyncLive ? 'Auto-Sync Live: ON' : 'Auto-Sync Live: Manual'}
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] font-mono">
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Otomatis · KHL Bapanas</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Otomatis · USD/IDR · DXY</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                Rp {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {formInput.DXY_Index.toFixed(2)}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Otomatis · Cuaca &amp; AC</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                {weather ? `${weather.temperature_c}°C` : '30.9°C'} ·{' '}
+                {prediction.audit_metrics.ac_token_flag ? 'AC+Token' : 'Standar'}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto-Hitung · Est. Gaji</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                {formatIdr(prediction.audit_metrics.income_est_idr)}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto-Hitung · OOP Obat</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                {formatIdr(prediction.audit_metrics.effective_medical_oop_idr ?? 0)}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto-Hitung · Kas Bebas</div>
+              <div
+                className={`font-semibold tabular-nums ${
+                  prediction.audit_metrics.discretionary_cash_idr < 0
+                    ? 'text-[#9F2F2D]'
+                    : 'text-[#346538]'
+                }`}
+              >
+                {formatIdr(prediction.audit_metrics.discretionary_cash_idr)}
+              </div>
+            </div>
+          </div>
+        </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">Tarif Sewa / Bulan (Rp)</label>
@@ -1483,8 +1586,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           />
         </div>
         <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#EEF5EE] text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
+              {autoSyncLive ? 'Otomatis Live' : 'Manual'}
+            </span>
           </label>
           <ThousandNumberInput
             ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
@@ -1494,12 +1600,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               livingBenchmark?.monthly_kost_living_idr ??
               1045000
             }
-            onValueChange={(_, cost) =>
+            onValueChange={(_, cost) => {
+              setAutoSyncLive(false);
+              autoSyncLiveRef.current = false;
               updateFormInput((p) => ({
                 ...p,
                 Basic_Living_Cost: cost,
-              }))
-            }
+              }));
+            }}
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
           {livingBenchmark && (
@@ -1931,73 +2039,87 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">DXY Index</label>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                DXY Index <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
+              </label>
               <input
                 type="number"
                 step={0.05}
                 value={formInput.DXY_Index}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, DXY_Index: Number(e.target.value) || 0 }))
-                }
+                onChange={(e) => {
+                  setAutoSyncLive(false);
+                  autoSyncLiveRef.current = false;
+                  updateFormInput((p) => ({ ...p, DXY_Index: Number(e.target.value) || 0 }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
             <div>
               <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Kurs USD/IDR (Rp)
+                Kurs USD/IDR (Rp) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
               </label>
               <ThousandNumberInput
                 min={0}
                 value={formInput.USD_IDR_Rate}
-                onValueChange={(_, rate) =>
-                  updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }))
-                }
+                onValueChange={(_, rate) => {
+                  setAutoSyncLive(false);
+                  autoSyncLiveRef.current = false;
+                  updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
             <div>
               <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                JPY Volatility (%)
+                JPY Volatility (%) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
               </label>
               <input
                 type="number"
                 step={0.05}
                 value={formInput.JPY_Vol_Idx}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, JPY_Vol_Idx: Number(e.target.value) || 0 }))
-                }
+                onChange={(e) => {
+                  setAutoSyncLive(false);
+                  autoSyncLiveRef.current = false;
+                  updateFormInput((p) => ({ ...p, JPY_Vol_Idx: Number(e.target.value) || 0 }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
             <div>
               <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                IHSG Composite
+                IHSG Composite <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
               </label>
               <input
                 type="number"
                 step={1}
                 value={formInput.IHSG_Composite}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, IHSG_Composite: Number(e.target.value) || 0 }))
-                }
+                onChange={(e) => {
+                  setAutoSyncLive(false);
+                  autoSyncLiveRef.current = false;
+                  updateFormInput((p) => ({ ...p, IHSG_Composite: Number(e.target.value) || 0 }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
             <div className="flex items-end">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  setAutoSyncLive(true);
+                  autoSyncLiveRef.current = true;
                   updateFormInput((p) => ({
                     ...p,
                     DXY_Index: macro.DXY_Index,
                     USD_IDR_Rate: macro.USD_IDR_Rate,
                     JPY_Vol_Idx: macro.JPY_Vol_Idx,
                     IHSG_Composite: macro.IHSG_Composite,
-                  }))
-                }
+                    Basic_Living_Cost:
+                      livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                  }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
               >
-                Sinkronkan ke Makro Live
+                Sinkronkan ke Makro &amp; KHL Live
               </button>
             </div>
           </div>
@@ -2293,9 +2415,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           className="flex items-center gap-5 sm:gap-6 border-b border-[#E5E5E0] overflow-x-auto whitespace-nowrap"
         >
           {[
+            { id: 'simulator' as const, label: 'Semua Input & Simulasi (Diblur)', icon: Sliders },
             { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
-            { id: 'simulator' as const, label: 'Simulasi & Penguji (Diblur)', icon: Sliders },
             ...(advancedMode
               ? [
                   { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },

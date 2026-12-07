@@ -2649,7 +2649,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </div>
                 <p className="leading-relaxed text-[#5C5B57]">
                   Seluruh data uji dan identitas penguji disimpan secara privat di basis data{' '}
-                  <strong className="text-[#161615]">Firebase</strong> dan{' '}
+                  <strong className="text-[#161615]">Firebase KostKu (kostku-10966 · /kostku_db/ml_verification_logs)</strong> dan{' '}
                   <strong className="text-[#161615]">tidak ditampilkan secara publik</strong>. Nama penguji otomatis{' '}
                   <strong className="text-[#161615]">disensor (████) &amp; diblur</strong>, dan data hanya digunakan untuk{' '}
                   <strong className="text-[#161615]">keperluan verifikasi serta evaluasi akurasi Machine Learning</strong>.
@@ -3393,20 +3393,42 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       Mode Teknis · Statistik Privat Tanpa PII
                     </div>
                     <h2 className="text-base font-semibold text-[#161615]">
-                      Agregasi Log Verifikasi ML (ml_verification_logs)
+                      Agregasi Log Verifikasi ML (kostku-10966 · /kostku_db/ml_verification_logs)
                     </h2>
                   </div>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${
-                      verificationStats.firebase_rtdb_secret_configured
-                        ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
-                        : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
-                    }`}
-                  >
-                    {verificationStats.firebase_rtdb_secret_configured
-                      ? 'Firebase RTDB Secret Aktif (HTTP 200)'
-                      : 'Firebase RTDB: Menunggu FIREBASE_DATABASE_SECRET'}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${
+                        verificationStats.firebase_rtdb_secret_configured
+                          ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
+                          : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
+                      }`}
+                    >
+                      {verificationStats.firebase_rtdb_secret_configured
+                        ? 'Firebase RTDB Secret Aktif (HTTP 200)'
+                        : 'Firebase RTDB: Menunggu FIREBASE_DATABASE_SECRET'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/verification-log/flush-firebase`, {
+                          method: 'POST',
+                        })
+                          .then((r) => (r.ok ? r.json() : null))
+                          .then((res) => {
+                            if (res && res.status === 'success') {
+                              setLastSyncNotice(
+                                `Flush Firebase KostKu (kostku_db/ml_verification_logs): ${res.flushed} tersinkron, ${res.pending} antrean (${res.last_status}).`
+                              );
+                            }
+                          })
+                          .catch(() => {});
+                      }}
+                      className="px-2.5 py-1 rounded text-[10px] font-mono bg-[#F7F6F3] hover:bg-[#EAEAEA] text-[#161615] border border-[#D8D7D2] cursor-pointer"
+                    >
+                      Sync Antrean ke Firebase
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">

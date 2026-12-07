@@ -76,6 +76,16 @@ interface TesterLogEntry {
 
 const TESTER_LOG_STORAGE_KEY = 'riuph_dm_tester_logs_v1';
 
+const estimateMedicalVisitsFromCost = (costIdr: number): number => {
+  if (!Number.isFinite(costIdr) || costIdr <= 0) return 0;
+  if (costIdr <= 120000) return 1;
+  if (costIdr <= 350000) return 2;
+  if (costIdr <= 1500000) return 3;
+  if (costIdr <= 12000000) return 4;
+  if (costIdr <= 45000000) return 5;
+  return 6;
+};
+
 const DEFAULT_PYTHON_API = 'https://api-ml.riuph.me';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
 
@@ -250,8 +260,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   );
   const [macroLoading, setMacroLoading] = useState<boolean>(false);
 
-  // Inference Form State (All 21 inputs expanded & live auto-sync enabled on landing)
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(true);
+  // Inference Form State (15 automated variables auto-synced/computed; optional manual override drawer collapsed)
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [autoSyncLive, setAutoSyncLive] = useState<boolean>(true);
   const autoSyncLiveRef = useRef<boolean>(true);
   useEffect(() => {
@@ -301,6 +311,31 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       return next;
     });
   };
+
+  useEffect(() => {
+    if (!pythonOnline || activeTab !== 'simulator') return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formInput),
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null))
+        .then((res) => {
+          if (!cancelled && res && res.status === 'success') {
+            setPrediction(res);
+          }
+        })
+        .catch(() => {
+          // Retain synchronous edge prediction
+        });
+    }, 260);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeTab, formInput, pythonApiUrl, pythonOnline]);
 
   const setDependentsCountSmart = (rawVal: number) => {
     updateFormInput((p) => applyDependentsCountQuota(p, rawVal));
@@ -1459,7 +1494,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
               <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
-                Input Otomatis Live &amp; Kalkulasi AI Real-Time
+                Variabel Otomatis Sistem (15 Fitur · Tanpa Input Manual)
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -1492,40 +1527,52 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </button>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] font-mono">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono">
             <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Otomatis · KHL Bapanas</div>
+              <div className="text-[#787774]">Auto API · KHL Bapanas</div>
               <div className="font-semibold text-[#161615] tabular-nums">
                 {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}
               </div>
             </div>
             <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Otomatis · USD/IDR · DXY</div>
+              <div className="text-[#787774]">Auto API · USD/IDR · DXY</div>
               <div className="font-semibold text-[#161615] tabular-nums">
                 Rp {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {formInput.DXY_Index.toFixed(2)}
               </div>
             </div>
             <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Otomatis · Cuaca &amp; AC</div>
+              <div className="text-[#787774]">Auto API · JPY · IHSG</div>
+              <div className="font-semibold text-[#161615] tabular-nums">
+                {formInput.JPY_Vol_Idx.toFixed(2)}% · {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto API · Cuaca Semarang</div>
               <div className="font-semibold text-[#161615] tabular-nums">
                 {weather ? `${weather.temperature_c}°C` : '30.9°C'} ·{' '}
-                {prediction.audit_metrics.ac_token_flag ? 'AC+Token' : 'Standar'}
+                {weather?.ac_heat_stress ? 'Beban AC Tinggi' : 'Normal'}
               </div>
             </div>
             <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto-Hitung · Est. Gaji</div>
+              <div className="text-[#787774]">Auto Sensor · Air &amp; pH</div>
+              <div className="font-semibold text-[#161615] tabular-nums truncate">
+                {formInput.Water_Source} · pH {formInput.Water_pH} ({formInput.Water_Turbidity})
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto Kamar · Listrik</div>
+              <div className="font-semibold text-[#161615] truncate">
+                {formInput.Room_Type} · {formInput.Electricity_Model === 'Token Mandiri' ? 'Token' : 'All-in'}
+              </div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[#787774]">Auto Hitung · Rasio &amp; Gaji</div>
               <div className="font-semibold text-[#161615] tabular-nums">
-                {formatIdr(prediction.audit_metrics.income_est_idr)}
+                {(formInput.Rent_to_Income_Ratio * 100).toFixed(1)}% · {formatIdr(prediction.audit_metrics.income_est_idr)}
               </div>
             </div>
             <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto-Hitung · OOP Obat</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                {formatIdr(prediction.audit_metrics.effective_medical_oop_idr ?? 0)}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto-Hitung · Kas Bebas</div>
+              <div className="text-[#787774]">Auto Klinis · OOP &amp; Kas</div>
               <div
                 className={`font-semibold tabular-nums ${
                   prediction.audit_metrics.discretionary_cash_idr < 0
@@ -1533,11 +1580,78 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     : 'text-[#346538]'
                 }`}
               >
-                {formatIdr(prediction.audit_metrics.discretionary_cash_idr)}
+                {formInput.Medical_Visit_Count ?? 0}x · OOP {formatIdr(prediction.audit_metrics.effective_medical_oop_idr ?? 0)}
               </div>
             </div>
           </div>
         </div>
+
+      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono text-[#5C5B57] uppercase">
+            1-Klik Profil Kamar &amp; Sensor Otomatis (Isi Kamar, Listrik &amp; Air Sekaligus)
+          </span>
+          <span className="text-[10px] font-mono text-[#346538]">
+            {formInput.Room_Type} · {formInput.Electricity_Model} · {formInput.Water_Source} pH {formInput.Water_pH}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            {
+              label: 'Kamar AC · Token · Sumur Bor (pH 5.95)',
+              room: 'Kamar AC',
+              elec: 'Token Mandiri',
+              ws: 'Sumur Bor',
+              ph: 5.95,
+              turb: 'Keruh',
+            },
+            {
+              label: 'Non-AC · All-in · PDAM (pH 7.2 Jernih)',
+              room: 'Non-AC',
+              elec: 'All-in Tagihan Pemilik',
+              ws: 'PDAM',
+              ph: 7.2,
+              turb: 'Jernih',
+            },
+            {
+              label: 'Kamar AC · Token · Sumur Gali (pH 5.5 Berbau)',
+              room: 'Kamar AC',
+              elec: 'Token Mandiri',
+              ws: 'Sumur Gali',
+              ph: 5.5,
+              turb: 'Berbau',
+            },
+          ].map((prof) => {
+            const active =
+              formInput.Water_Source === prof.ws &&
+              formInput.Room_Type === prof.room &&
+              formInput.Electricity_Model === prof.elec;
+            return (
+              <button
+                key={prof.label}
+                type="button"
+                onClick={() =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Room_Type: prof.room,
+                    Electricity_Model: prof.elec,
+                    Water_Source: prof.ws,
+                    Water_pH: prof.ph,
+                    Water_Turbidity: prof.turb,
+                  }))
+                }
+                className={`px-2.5 py-1 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#161615] text-white border-[#161615]'
+                    : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
+                }`}
+              >
+                {prof.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -1581,65 +1695,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 );
                 updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: nextRatio }));
               }
-            }}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Harga Pokok Hidup / Bln (Rp · Bebas Min/Max)</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#EEF5EE] text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
-              {autoSyncLive ? 'Otomatis Live' : 'Manual'}
-            </span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
-            min={0}
-            value={
-              formInput.Basic_Living_Cost ??
-              livingBenchmark?.monthly_kost_living_idr ??
-              1045000
-            }
-            onValueChange={(_, cost) => {
-              setAutoSyncLive(false);
-              autoSyncLiveRef.current = false;
-              updateFormInput((p) => ({
-                ...p,
-                Basic_Living_Cost: cost,
-              }));
-            }}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-          {livingBenchmark && (
-            <button
-              type="button"
-              onClick={() =>
-                updateFormInput((p) => ({
-                  ...p,
-                  Basic_Living_Cost: livingBenchmark.monthly_kost_living_idr,
-                }))
-              }
-              className="mt-1 text-[10px] font-mono text-[#346538] hover:underline cursor-pointer"
-            >
-              Ambil KHL Live Bapanas: {formatIdr(livingBenchmark.monthly_kost_living_idr)}
-            </button>
-          )}
-        </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Rent-to-Income Ratio (0.05–1.00)
-          </label>
-          <input
-            aria-label="Rent-to-Income Ratio (0.05-1.00)"
-            type="number"
-            min={0.05}
-            max={1.0}
-            step={0.01}
-            value={formInput.Rent_to_Income_Ratio}
-            onChange={(e) => {
-              const r = Math.min(1.0, Math.max(0.05, Number(e.target.value) || 0.05));
-              setCustomIncomeInput(String(Math.round(formInput.Monthly_Rent / r)));
-              updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: r }));
             }}
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
@@ -1794,30 +1849,29 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">
-            Riwayat Berobat 3 Bulan Terakhir (kali)
+            Cakupan Obat &amp; Berobat (BPJS)
           </label>
-          <input
-            aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
-            type="number"
-            min={0}
-            max={30}
-            step={1}
-            value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
-            onChange={(e) => {
-              const visits = Math.max(0, Math.floor(Number(e.target.value) || 0));
+          <select
+            aria-label="Cakupan Obat dan Berobat (BPJS)"
+            value={formInput.BPJS_Status ?? 'Mandiri / Non-BPJS'}
+            onChange={(e) =>
               updateFormInput((p) => ({
                 ...p,
-                Medical_Visit_Count: visits,
-                Health_Issue_Last3M: visits > 0 ? 1 : 0,
-                Medical_Shock_Cost: visits === 0 ? 0 : p.Medical_Shock_Cost || visits * 125000,
-              }));
-            }}
+                BPJS_Status: e.target.value as 'Ditanggung BPJS' | 'Mandiri / Non-BPJS',
+              }))
+            }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
+          >
+            <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar Penuh)</option>
+            <option value="Ditanggung BPJS">Ditanggung BPJS (Diskon ~85%)</option>
+          </select>
         </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Harga Obat &amp; Biaya Berobat Full (Rp · Bebas Min/Max)
+        <div className="sm:col-span-2">
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Harga Obat &amp; Biaya Berobat Full (Rp · Bebas Min/Max)</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#F7F6F3] text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
+              Auto Kunjungan: {formInput.Medical_Visit_Count ?? 0}x
+            </span>
           </label>
           <ThousandNumberInput
             ariaLabel="Harga Obat dan Biaya Berobat Full (Rp)"
@@ -1827,7 +1881,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               updateFormInput((p) => ({
                 ...p,
                 Medical_Shock_Cost: cost,
-                Health_Issue_Last3M: cost > 0 || (p.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
+                Medical_Visit_Count: estimateMedicalVisitsFromCost(cost),
+                Health_Issue_Last3M: cost > 0 ? 1 : 0,
               }))
             }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
@@ -1921,37 +1976,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
           )}
         </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Cakupan Obat &amp; Berobat (BPJS)
-          </label>
-          <select
-            aria-label="Cakupan Obat dan Berobat (BPJS)"
-            value={formInput.BPJS_Status ?? 'Mandiri / Non-BPJS'}
-            onChange={(e) =>
-              updateFormInput((p) => ({
-                ...p,
-                BPJS_Status: e.target.value as 'Ditanggung BPJS' | 'Mandiri / Non-BPJS',
-              }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          >
-            <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar Penuh)</option>
-            <option value="Ditanggung BPJS">Ditanggung BPJS (Diskon ~85%)</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">Tipe Kamar</label>
-          <select
-            aria-label="Tipe Kamar"
-            value={formInput.Room_Type}
-            onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          >
-            <option value="Kamar AC">Kamar AC</option>
-            <option value="Non-AC">Non-AC</option>
-          </select>
-        </div>
       </div>
 
       <button
@@ -1960,18 +1984,100 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
       >
         {showAdvanced
-          ? '− Sembunyikan parameter fasilitas air, listrik & makro'
-          : '+ Input manual parameter air sumur, listrik & indeks makro'}
+          ? '− Sembunyikan override manual 15 variabel otomatis (KHL, rasio, sensor, makro)'
+          : '+ Override manual variabel otomatis (KHL, rasio sewa, sensor air, listrik & makro)'}
       </button>
 
       {showAdvanced && (
         <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air</label>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                Harga Pokok Hidup / Bln (KHL · {autoSyncLive ? 'Auto Live' : 'Manual'})
+              </label>
+              <ThousandNumberInput
+                ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
+                min={0}
+                value={
+                  formInput.Basic_Living_Cost ??
+                  livingBenchmark?.monthly_kost_living_idr ??
+                  1045000
+                }
+                onValueChange={(_, cost) => {
+                  setAutoSyncLive(false);
+                  autoSyncLiveRef.current = false;
+                  updateFormInput((p) => ({ ...p, Basic_Living_Cost: cost }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                Rent-to-Income Ratio (Auto Sewa/Gaji · 0.05–1.00)
+              </label>
+              <input
+                aria-label="Rent-to-Income Ratio (0.05-1.00)"
+                type="number"
+                min={0.05}
+                max={1.0}
+                step={0.01}
+                value={formInput.Rent_to_Income_Ratio}
+                onChange={(e) => {
+                  const r = Math.min(1.0, Math.max(0.05, Number(e.target.value) || 0.05));
+                  setCustomIncomeInput(String(Math.round(formInput.Monthly_Rent / r)));
+                  updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: r }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                Riwayat Berobat 3 Bln (Auto dari Harga Obat)
+              </label>
+              <input
+                aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
+                type="number"
+                min={0}
+                max={30}
+                step={1}
+                value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
+                onChange={(e) => {
+                  const visits = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                  updateFormInput((p) => ({
+                    ...p,
+                    Medical_Visit_Count: visits,
+                    Health_Issue_Last3M: visits > 0 ? 1 : 0,
+                  }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tipe Kamar</label>
+              <select
+                aria-label="Tipe Kamar"
+                value={formInput.Room_Type}
+                onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="Kamar AC">Kamar AC</option>
+                <option value="Non-AC">Non-AC</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air (Auto-Set pH)</label>
               <select
                 value={formInput.Water_Source}
-                onChange={(e) => updateFormInput((p) => ({ ...p, Water_Source: e.target.value }))}
+                onChange={(e) => {
+                  const ws = e.target.value;
+                  const defaults =
+                    ws === 'PDAM'
+                      ? { Water_pH: 7.2, Water_Turbidity: 'Jernih' }
+                      : ws === 'Sumur Gali'
+                        ? { Water_pH: 5.5, Water_Turbidity: 'Berbau' }
+                        : { Water_pH: 5.95, Water_Turbidity: 'Keruh' };
+                  updateFormInput((p) => ({ ...p, Water_Source: ws, ...defaults }));
+                }}
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               >
                 <option value="Sumur Bor">Sumur Bor</option>
@@ -2132,10 +2238,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         className="w-full py-2.5 px-4 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
       >
         {predicting
-          ? 'Menghitung via Engine...'
+          ? 'Menyimpan & Memverifikasi...'
           : pythonOnline
-          ? 'Hitung Skor via Python XGBoost-RF Live'
-          : 'Jalankan Prediksi Ulang'}
+          ? 'Simpan & Catat Verifikasi Uji Privat (Python XGBoost-RF)'
+          : 'Simpan & Catat Verifikasi Uji Privat'}
       </button>
     </form>
   );
@@ -2494,19 +2600,24 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </ul>
                   </div>
 
-                  <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                  <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">2. Operasional Real db.json &amp; IoT (6 Input)</span>
-                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
-                        Database
+                      <span className="font-semibold text-[#161615]">2. Otomatis Database db.json &amp; IoT (6 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
+                        Auto-DB
                       </span>
                     </div>
-                    <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Sumber Air &amp; Kualitas: <strong className="text-[#161615]">Sumber, Kadar pH Air, Kekeruhan</strong></li>
-                      <li>• Spesifikasi Kamar: <strong className="text-[#161615]">Tipe Kamar (AC/Non-AC), Model Listrik</strong></li>
-                      <li>• Rekam Tagihan: <strong className="text-[#161615]">Riwayat Keterlambatan (Late_History_Count)</strong></li>
-                      <li>• Deteksi Flag Otomatis: <strong className="text-[#161615]">Air Asam (&lt;6.2) &amp; AC+Token</strong></li>
-                    </ul>
+                    {(() => {
+                      const realSample = realTenants[0]?.features;
+                      return (
+                        <ul className="space-y-1 text-[11px] text-[#5C5B57] font-mono">
+                          <li>• Sumber &amp; pH Air: <strong className="text-[#161615]">{realSample ? `${realSample.Water_Source} · pH ${realSample.Water_pH} (${realSample.Water_Turbidity})` : 'Sumur Bor · pH 5.95'}</strong></li>
+                          <li>• Kamar &amp; Listrik: <strong className="text-[#161615]">{realSample ? `${realSample.Room_Type} · ${realSample.Electricity_Model}` : 'Kamar AC · Token Mandiri'}</strong></li>
+                          <li>• Telat &amp; Sewa DB: <strong className="text-[#161615]">{realSample ? `${realSample.Late_History_Count}x telat · ${formatIdr(realSample.Monthly_Rent)}` : '1x telat · Rp 1.500.000'}</strong></li>
+                          <li>• Flag Otomatis: <strong className="text-[#161615]">{realSample && realSample.Water_pH < 6.2 ? 'Air Asam (<6.2)' : 'Air Normal'} · {realSample?.Room_Type === 'Kamar AC' && realSample?.Electricity_Model === 'Token Mandiri' ? 'AC+Token' : 'Reguler'}</strong></li>
+                        </ul>
+                      );
+                    })()}
                   </div>
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
@@ -2525,15 +2636,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">4. Finansial &amp; Turunan Otomatis (5+6 Fitur)</span>
-                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
-                        Auto Hitung
+                      <span className="font-semibold text-[#161615]">4. Input Inti Penguji + Turunan Otomatis AI</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#161615] font-mono text-[9px] border border-[#E5E5E0]">
+                        5 Input Inti
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Sewa &amp; Rasio: <strong className="text-[#161615]">Tarif Sewa, Rent-to-Income Ratio</strong></li>
-                      <li>• Tanggungan: <strong className="text-[#161615]">Jumlah Orang + 3 Hubungan Keluarga</strong></li>
-                      <li>• Dihitung Otomatis AI: <strong className="text-[#161615]">Est. Gaji, Per Kapita, Beban OOP, Kas Bebas Riil</strong></li>
+                      <li>• Cukup Isi Manual: <strong className="text-[#161615]">Profil Kamar, Sewa &amp; Gaji, Tanggungan, Obat/BPJS, Telat</strong></li>
+                      <li>• 15 Variabel Lain Otomatis: <strong className="text-[#161615]">Makro, KHL, Cuaca, Rasio, Visit, Air, OOP, Kas Bebas</strong></li>
                     </ul>
                   </div>
                 </div>

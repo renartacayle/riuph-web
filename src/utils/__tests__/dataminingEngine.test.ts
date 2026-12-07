@@ -182,5 +182,19 @@ describe('parseAndEvaluateCsv', () => {
 
     const icuTier = resolveMedicationPricelistTier(150000000, artifacts.medication_pricelist);
     assert.equal(icuTier?.id, 'tindakan_berat_icu');
+
+    const icuBpjs = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Monthly_Rent: 1500000,
+        Rent_to_Income_Ratio: 0.5,
+        Health_Issue_Last3M: 1,
+        Medical_Shock_Cost: 150000000,
+        Medical_Visit_Count: 6,
+        BPJS_Status: 'Ditanggung BPJS',
+      },
+      artifacts
+    );
+    assert.ok(icuBpjs.prob_default_pct >= 50, `Expected elevated risk for 22.5M OOP, got ${icuBpjs.prob_default_pct}`);
   });
 });

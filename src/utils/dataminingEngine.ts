@@ -498,12 +498,17 @@ export function predictEdgeCalibrated(
   for (let i = 0; i < sur.num_cols.length; i++) {
     const col = sur.num_cols[i] as keyof typeof eng;
     const rawVal = Number(eng[col] ?? 0);
-    const scaled = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
-    featureVec.push(scaled);
+    const rawZ = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
+    // Bound linear surrogate extrapolation to mirror decision-tree quantile saturation cleanly
+    const clampedZ =
+      col === 'BPJS_Savings'
+        ? Math.max(-2.0, Math.min(2.0, rawZ))
+        : Math.max(-3.5, Math.min(4.5, rawZ));
+    featureVec.push(clampedZ);
     normVector.push({
       key: String(sur.num_cols[i]),
       raw: Number(rawVal.toFixed(2)),
-      z_score: Number(scaled.toFixed(3)),
+      z_score: Number(rawZ.toFixed(3)),
     });
   }
   normVector.sort((a, b) => Math.abs(b.z_score) - Math.abs(a.z_score));

@@ -442,7 +442,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     [drugSearchQuery]
   );
 
-  const mandiriVsBpjsComparison = useMemo(() => {
+  const edgeMandiriVsBpjs = useMemo(() => {
     const rawCost = Number(formInput.Medical_Shock_Cost) || 0;
     const basePayload: PredictionInput = {
       ...formInput,
@@ -456,14 +456,68 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       { ...basePayload, BPJS_Status: 'Ditanggung BPJS' },
       artifacts
     );
-    const deltaRiskPct = Number((mandiri.prob_default_pct - bpjs.prob_default_pct).toFixed(2));
     return {
       rawCost,
       mandiri,
       bpjs,
-      deltaRiskPct,
+      deltaRiskPct: Number((mandiri.prob_default_pct - bpjs.prob_default_pct).toFixed(2)),
     };
   }, [artifacts, formInput]);
+
+  const [liveMandiriVsBpjs, setLiveMandiriVsBpjs] = useState<{
+    rawCost: number;
+    mandiri: PredictionResult;
+    bpjs: PredictionResult;
+    deltaRiskPct: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!pythonOnline) {
+      setLiveMandiriVsBpjs(null);
+      return;
+    }
+    let cancelled = false;
+    const rawCost = Number(formInput.Medical_Shock_Cost) || 0;
+    const basePayload: PredictionInput = {
+      ...formInput,
+      Health_Issue_Last3M: rawCost > 0 || (formInput.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
+    };
+    const timer = window.setTimeout(() => {
+      const apiBase = pythonApiUrl.replace(/\/$/, '');
+      void Promise.all([
+        fetch(`${apiBase}/api/predict`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...basePayload, BPJS_Status: 'Mandiri / Non-BPJS' }),
+        }).then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null)),
+        fetch(`${apiBase}/api/predict`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...basePayload, BPJS_Status: 'Ditanggung BPJS' }),
+        }).then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null)),
+      ])
+        .then(([mandiriRes, bpjsRes]) => {
+          if (cancelled || !mandiriRes || !bpjsRes) return;
+          if (mandiriRes.status === 'success' && bpjsRes.status === 'success') {
+            setLiveMandiriVsBpjs({
+              rawCost,
+              mandiri: mandiriRes,
+              bpjs: bpjsRes,
+              deltaRiskPct: Number((mandiriRes.prob_default_pct - bpjsRes.prob_default_pct).toFixed(2)),
+            });
+          }
+        })
+        .catch(() => {
+          // Keep synchronous edge comparison
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [formInput, pythonApiUrl, pythonOnline]);
+
+  const mandiriVsBpjsComparison = liveMandiriVsBpjs ?? edgeMandiriVsBpjs;
 
   const recordTesterRun = useCallback(
     (res: PredictionResult, payload: PredictionInput, subjectOverride?: string) => {

@@ -242,12 +242,18 @@ describe('parseAndEvaluateCsv', () => {
         ...baseSafeInput,
         Monthly_Rent: 0,
         Income_Est: 4500000,
+        Side_Income_IDR: 500000,
+        Emergency_Savings_IDR: 3000000,
+        Monthly_Debt_Installment_IDR: 200000,
+        Internet_Utility_IDR: 150000,
         Rent_to_Income_Ratio: 0,
         Medical_Shock_Cost: 0,
       },
       artifacts
     );
     assert.equal(nonKostUser.audit_metrics.income_est_idr, 4500000);
-    assert.ok(nonKostUser.audit_metrics.discretionary_cash_idr > 3000000);
+    assert.equal(nonKostUser.audit_metrics.total_income_idr, 5000000);
+    assert.equal(nonKostUser.audit_metrics.monthly_debt_installment_idr, 200000);
+    assert.ok(nonKostUser.audit_metrics.discretionary_cash_idr > 2800000);
   });
 });

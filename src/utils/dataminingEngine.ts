@@ -182,19 +182,35 @@ export interface PredictionInput {
   Non_Claim_Personal_Cost?: number;
   Room_Type: string;
   Electricity_Model: string;
+  Monthly_Kwh_Estimate?: number;
+  Open_Complaints_Count?: number;
+  Facility_Late_Fee_IDR?: number;
   Monthly_Rent: number;
   Income_Est?: number;
+  Side_Income_IDR?: number;
+  Emergency_Savings_IDR?: number;
+  Monthly_Debt_Installment_IDR?: number;
+  Internet_Utility_IDR?: number;
   Basic_Living_Cost?: number;
   Dependents_Count?: number;
   Support_Own_Family?: number;
   Support_InLaw_Family?: number;
   Support_Distant_Family?: number;
+  Occupation_Status?: string;
+  Tenure_Months?: number;
+  Payday_Cycle?: string;
+  Has_Vehicle?: string;
   Rent_to_Income_Ratio: number;
   Late_History_Count: number;
   DXY_Index: number;
   USD_IDR_Rate: number;
   JPY_Vol_Idx: number;
   IHSG_Composite: number;
+  Local_Temp_C?: number;
+  Local_Humidity_Pct?: number;
+  Rice_Price_IDR?: number;
+  Egg_Price_IDR?: number;
+  Inflation_CPI_Pct?: number;
 }
 
 export interface KostKuTenantRecord {
@@ -297,6 +313,15 @@ export interface PredictionResult {
   };
   audit_metrics: {
     income_est_idr: number;
+    total_income_idr?: number;
+    side_income_idr?: number;
+    emergency_savings_idr?: number;
+    savings_buffer_months?: number;
+    monthly_debt_installment_idr?: number;
+    debt_service_ratio?: number;
+    internet_utility_idr?: number;
+    facility_late_fee_idr?: number;
+    monthly_kwh_estimate?: number;
     basic_living_cost_idr?: number;
     dependents_count?: number;
     support_own_family?: number;
@@ -366,20 +391,38 @@ export const TEMPLATE_CSV_COLUMNS = [
   'Medical_Shock_Cost',
   'Medical_Visit_Count',
   'BPJS_Status',
+  'Non_Claim_Personal_Cost',
   'Room_Type',
   'Electricity_Model',
+  'Monthly_Kwh_Estimate',
+  'Open_Complaints_Count',
+  'Facility_Late_Fee_IDR',
   'Monthly_Rent',
+  'Income_Est',
+  'Side_Income_IDR',
+  'Emergency_Savings_IDR',
+  'Monthly_Debt_Installment_IDR',
+  'Internet_Utility_IDR',
   'Basic_Living_Cost',
   'Dependents_Count',
   'Support_Own_Family',
   'Support_InLaw_Family',
   'Support_Distant_Family',
+  'Occupation_Status',
+  'Tenure_Months',
+  'Payday_Cycle',
+  'Has_Vehicle',
   'Rent_to_Income_Ratio',
   'Late_History_Count',
   'DXY_Index',
   'USD_IDR_Rate',
   'JPY_Vol_Idx',
   'IHSG_Composite',
+  'Local_Temp_C',
+  'Local_Humidity_Pct',
+  'Rice_Price_IDR',
+  'Egg_Price_IDR',
+  'Inflation_CPI_Pct',
 ];
 
 export function computeEngineeredFeatures(input: PredictionInput) {
@@ -420,6 +463,11 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const usdIdr = Number(input.USD_IDR_Rate) || 18400;
   const jpyVol = Number(input.JPY_Vol_Idx) || 4.92;
   const ihsg = Number(input.IHSG_Composite) || 5410.69;
+  const Local_Temp_C = Number(input.Local_Temp_C) || 29.4;
+  const Local_Humidity_Pct = Number(input.Local_Humidity_Pct) || 76;
+  const Rice_Price_IDR = Math.max(5000, Number(input.Rice_Price_IDR) || 13450);
+  const Egg_Price_IDR = Math.max(10000, Number(input.Egg_Price_IDR) || 28600);
+  const Inflation_CPI_Pct = Number(input.Inflation_CPI_Pct) || 2.35;
 
   const Income_Est =
     explicitIncome !== undefined
@@ -427,6 +475,37 @@ export function computeEngineeredFeatures(input: PredictionInput) {
       : rent > 0
       ? rent / Math.max(ratio, 0.05)
       : 3089888;
+  const Side_Income_IDR = Math.max(0, Number(input.Side_Income_IDR) || 0);
+  const Total_Income_Est = Income_Est + Side_Income_IDR;
+  const Emergency_Savings_IDR =
+    input.Emergency_Savings_IDR !== undefined && Number.isFinite(Number(input.Emergency_Savings_IDR))
+      ? Math.max(0, Number(input.Emergency_Savings_IDR))
+      : 750000;
+  const Monthly_Debt_Installment_IDR = Math.max(0, Number(input.Monthly_Debt_Installment_IDR) || 0);
+  const Internet_Utility_IDR =
+    input.Internet_Utility_IDR !== undefined && Number.isFinite(Number(input.Internet_Utility_IDR))
+      ? Math.max(0, Number(input.Internet_Utility_IDR))
+      : 150000;
+  const Monthly_Kwh_Estimate =
+    input.Monthly_Kwh_Estimate !== undefined && Number.isFinite(Number(input.Monthly_Kwh_Estimate))
+      ? Math.max(0, Number(input.Monthly_Kwh_Estimate))
+      : input.Room_Type === 'Kamar AC'
+      ? 185
+      : 65;
+  const Open_Complaints_Count = Math.max(0, Math.floor(Number(input.Open_Complaints_Count) || 0));
+  const Facility_Late_Fee_IDR =
+    input.Facility_Late_Fee_IDR !== undefined && Number.isFinite(Number(input.Facility_Late_Fee_IDR))
+      ? Math.max(0, Number(input.Facility_Late_Fee_IDR))
+      : late > 0
+      ? late * 35000
+      : 0;
+  const Occupation_Status = input.Occupation_Status || 'Pekerja Tetap';
+  const Tenure_Months = Math.max(1, Math.min(120, Math.floor(Number(input.Tenure_Months) || 6)));
+  const Payday_Cycle = input.Payday_Cycle || 'Tanggal 25-31';
+  const Has_Vehicle = input.Has_Vehicle || 'Motor Pribadi';
+  const Vehicle_Upkeep_Est =
+    Has_Vehicle === 'Mobil Pribadi' ? 650000 : Has_Vehicle === 'Motor Pribadi' ? 175000 : 75000;
+
   const rawLiving =
     input.Basic_Living_Cost !== undefined && Number.isFinite(Number(input.Basic_Living_Cost))
       ? Math.max(0, Number(input.Basic_Living_Cost))
@@ -434,7 +513,7 @@ export function computeEngineeredFeatures(input: PredictionInput) {
           const baseLiving = input.Room_Type === 'Kamar AC' ? 1045000 : 850000;
           return Math.max(0, Math.round((0.6 * baseLiving + 0.4 * (Income_Est * 0.3)) / 25000) * 25000);
         })();
-  const Living_Cost_Ratio = Math.max(0, rawLiving / Math.max(Income_Est, 1));
+  const Living_Cost_Ratio = Math.max(0, rawLiving / Math.max(Total_Income_Est, 1));
   const Dependents_Count = Math.max(0, Math.floor(Number(input.Dependents_Count) || 0));
   let Support_Own_Family = Number(input.Support_Own_Family ?? 0) > 0 ? 1 : 0;
   let Support_InLaw_Family = Number(input.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
@@ -456,18 +535,37 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     Support_Distant_Family * 200000;
   const unitRate = checkedCnt > 0 ? weightedSum / checkedCnt : 450000;
   const Dependent_Support_Cost = Dependents_Count > 0 ? Dependents_Count * unitRate : 0;
-  const Per_Capita_Income = Income_Est / (1 + Dependents_Count);
+  const Per_Capita_Income = Total_Income_Est / (1 + Dependents_Count);
+  const Debt_Service_Ratio = Math.min(2.0, Monthly_Debt_Installment_IDR / Math.max(Total_Income_Est, 1));
+  const monthlyObligations = Math.max(
+    rent + rawLiving + Monthly_Debt_Installment_IDR + Internet_Utility_IDR,
+    250000
+  );
+  const Savings_Buffer_Months = Math.min(12.0, Emergency_Savings_IDR / monthlyObligations);
 
-  const Discretionary_Cash = Income_Est - rent - effectiveMedCost - rawLiving - Dependent_Support_Cost;
+  const Discretionary_Cash =
+    Total_Income_Est -
+    rent -
+    effectiveMedCost -
+    rawLiving -
+    Dependent_Support_Cost -
+    Monthly_Debt_Installment_IDR -
+    Internet_Utility_IDR -
+    Facility_Late_Fee_IDR -
+    Vehicle_Upkeep_Est;
   const Late_Rent_Interact = late * ratio;
   const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
   const AC_Token_Flag =
     input.Room_Type === 'Kamar AC' && input.Electricity_Model === 'Token Mandiri' ? 1 : 0;
+  const Thermal_AC_Load = Monthly_Kwh_Estimate * (1.0 + Math.max(0.0, Local_Temp_C - 28.0) * 0.05);
+  const Food_Inflation_Pressure =
+    Rice_Price_IDR / 13200.0 - 1.0 + (Egg_Price_IDR / 28500.0 - 1.0) + Inflation_CPI_Pct / 100.0;
   const Macro_Stress_Idx =
     0.12 * (dxy - 104.0) +
     0.0004 * (usdIdr - 16000.0) +
     0.03 * (jpyVol - 16.0) -
-    0.0005 * (ihsg - 7400.0);
+    0.0005 * (ihsg - 7400.0) +
+    0.45 * Food_Inflation_Pressure;
 
   return {
     Water_pH: ph,
@@ -478,14 +576,37 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     BPJS_Savings: bpjsSavings,
     Medical_Visit_Count: visitCount,
     BPJS_Status: bpjsStatus,
+    Monthly_Kwh_Estimate,
+    Open_Complaints_Count,
+    Facility_Late_Fee_IDR,
     DXY_Index: dxy,
     USD_IDR_Rate: usdIdr,
     JPY_Vol_Idx: jpyVol,
     IHSG_Composite: ihsg,
+    Local_Temp_C,
+    Local_Humidity_Pct,
+    Rice_Price_IDR,
+    Egg_Price_IDR,
+    Inflation_CPI_Pct,
+    Thermal_AC_Load,
+    Food_Inflation_Pressure,
     Acid_Water_Flag,
     AC_Token_Flag,
     Macro_Stress_Idx,
     Monthly_Rent: rent,
+    Income_Est,
+    Side_Income_IDR,
+    Total_Income_Est,
+    Emergency_Savings_IDR,
+    Savings_Buffer_Months,
+    Monthly_Debt_Installment_IDR,
+    Debt_Service_Ratio,
+    Internet_Utility_IDR,
+    Occupation_Status,
+    Tenure_Months,
+    Payday_Cycle,
+    Has_Vehicle,
+    Vehicle_Upkeep_Est,
     Basic_Living_Cost: rawLiving,
     Living_Cost_Ratio,
     Dependents_Count,
@@ -496,7 +617,6 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     Per_Capita_Income,
     Rent_to_Income_Ratio: ratio,
     Late_History_Count: late,
-    Income_Est,
     Discretionary_Cash,
     Late_Rent_Interact,
   };
@@ -609,6 +729,15 @@ export function predictEdgeCalibrated(
     },
     audit_metrics: {
       income_est_idr: Math.round(eng.Income_Est),
+      total_income_idr: Math.round(eng.Total_Income_Est),
+      side_income_idr: Math.round(eng.Side_Income_IDR),
+      emergency_savings_idr: Math.round(eng.Emergency_Savings_IDR),
+      savings_buffer_months: Number(eng.Savings_Buffer_Months.toFixed(2)),
+      monthly_debt_installment_idr: Math.round(eng.Monthly_Debt_Installment_IDR),
+      debt_service_ratio: Number(eng.Debt_Service_Ratio.toFixed(4)),
+      internet_utility_idr: Math.round(eng.Internet_Utility_IDR),
+      facility_late_fee_idr: Math.round(eng.Facility_Late_Fee_IDR),
+      monthly_kwh_estimate: Number(eng.Monthly_Kwh_Estimate.toFixed(1)),
       basic_living_cost_idr: Math.round(eng.Basic_Living_Cost),
       dependents_count: eng.Dependents_Count,
       support_own_family: eng.Support_Own_Family,
@@ -717,7 +846,15 @@ export function parseAndEvaluateCsv(
       Non_Claim_Personal_Cost: idxMap['Non_Claim_Personal_Cost'] !== undefined ? Math.max(0, getNum('Non_Claim_Personal_Cost', 0)) : 0,
       Room_Type: getStr('Room_Type', 'Kamar AC'),
       Electricity_Model: getStr('Electricity_Model', 'Token Mandiri'),
+      Monthly_Kwh_Estimate: idxMap['Monthly_Kwh_Estimate'] !== undefined ? getNum('Monthly_Kwh_Estimate', 150) : undefined,
+      Open_Complaints_Count: idxMap['Open_Complaints_Count'] !== undefined ? getNum('Open_Complaints_Count', 0) : 0,
+      Facility_Late_Fee_IDR: idxMap['Facility_Late_Fee_IDR'] !== undefined ? getNum('Facility_Late_Fee_IDR', 0) : undefined,
       Monthly_Rent: getNum('Monthly_Rent', 850000),
+      Income_Est: idxMap['Income_Est'] !== undefined ? getNum('Income_Est', 0) : undefined,
+      Side_Income_IDR: idxMap['Side_Income_IDR'] !== undefined ? getNum('Side_Income_IDR', 0) : 0,
+      Emergency_Savings_IDR: idxMap['Emergency_Savings_IDR'] !== undefined ? getNum('Emergency_Savings_IDR', 750000) : 750000,
+      Monthly_Debt_Installment_IDR: idxMap['Monthly_Debt_Installment_IDR'] !== undefined ? getNum('Monthly_Debt_Installment_IDR', 0) : 0,
+      Internet_Utility_IDR: idxMap['Internet_Utility_IDR'] !== undefined ? getNum('Internet_Utility_IDR', 150000) : 150000,
       Basic_Living_Cost:
         idxMap['Basic_Living_Cost'] !== undefined
           ? getNum('Basic_Living_Cost', 1045000)
@@ -730,12 +867,21 @@ export function parseAndEvaluateCsv(
         idxMap['Support_InLaw_Family'] !== undefined ? (getNum('Support_InLaw_Family', 0) > 0 ? 1 : 0) : 0,
       Support_Distant_Family:
         idxMap['Support_Distant_Family'] !== undefined ? (getNum('Support_Distant_Family', 0) > 0 ? 1 : 0) : 0,
+      Occupation_Status: getStr('Occupation_Status', 'Pekerja Tetap'),
+      Tenure_Months: idxMap['Tenure_Months'] !== undefined ? getNum('Tenure_Months', 6) : 6,
+      Payday_Cycle: getStr('Payday_Cycle', 'Tanggal 25-31'),
+      Has_Vehicle: getStr('Has_Vehicle', 'Motor Pribadi'),
       Rent_to_Income_Ratio: getNum('Rent_to_Income_Ratio', 0.4),
       Late_History_Count: getNum('Late_History_Count', 0),
       DXY_Index: getNum('DXY_Index', artifacts.macro_snapshot.DXY_Index),
       USD_IDR_Rate: getNum('USD_IDR_Rate', artifacts.macro_snapshot.USD_IDR_Rate),
       JPY_Vol_Idx: getNum('JPY_Vol_Idx', artifacts.macro_snapshot.JPY_Vol_Idx),
       IHSG_Composite: getNum('IHSG_Composite', artifacts.macro_snapshot.IHSG_Composite),
+      Local_Temp_C: idxMap['Local_Temp_C'] !== undefined ? getNum('Local_Temp_C', 29.4) : 29.4,
+      Local_Humidity_Pct: idxMap['Local_Humidity_Pct'] !== undefined ? getNum('Local_Humidity_Pct', 76) : 76,
+      Rice_Price_IDR: idxMap['Rice_Price_IDR'] !== undefined ? getNum('Rice_Price_IDR', 13450) : 13450,
+      Egg_Price_IDR: idxMap['Egg_Price_IDR'] !== undefined ? getNum('Egg_Price_IDR', 28600) : 28600,
+      Inflation_CPI_Pct: idxMap['Inflation_CPI_Pct'] !== undefined ? getNum('Inflation_CPI_Pct', 2.35) : 2.35,
     };
 
     const pred = predictEdgeCalibrated(input, artifacts);

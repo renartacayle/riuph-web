@@ -266,6 +266,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   useEffect(() => {
     autoSyncLiveRef.current = autoSyncLive;
   }, [autoSyncLive]);
+  const liveRiceInit =
+    (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.commodities?.find(
+      (c) => c.id === 28
+    )?.price_today_idr ?? 13450;
+  const liveEggInit =
+    (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.commodities?.find(
+      (c) => c.id === 36
+    )?.price_today_idr ?? 28600;
+  const liveCpiInit =
+    (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.worldbank_cpi_pct ?? 2.35;
+
   const defaultInput: PredictionInput =
     (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
       Water_Source: 'Sumur Bor',
@@ -278,7 +289,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Non_Claim_Personal_Cost: 0,
       Room_Type: 'Kamar AC',
       Electricity_Model: 'Token Mandiri',
+      Monthly_Kwh_Estimate: 210,
+      Open_Complaints_Count: 1,
+      Facility_Late_Fee_IDR: 35000,
       Monthly_Rent: 1500000,
+      Income_Est: 3000000,
+      Side_Income_IDR: 0,
+      Emergency_Savings_IDR: 750000,
+      Monthly_Debt_Installment_IDR: 0,
+      Internet_Utility_IDR: 150000,
       Basic_Living_Cost:
         (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.monthly_kost_living_idr ??
         1045000,
@@ -286,12 +305,23 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Support_Own_Family: 0,
       Support_InLaw_Family: 0,
       Support_Distant_Family: 0,
+      Occupation_Status: 'Pekerja Tetap',
+      Tenure_Months: 6,
+      Payday_Cycle: 'Tanggal 25-31',
+      Has_Vehicle: 'Motor Pribadi',
       Rent_to_Income_Ratio: 0.5,
       Late_History_Count: 1,
       DXY_Index: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.DXY_Index,
       USD_IDR_Rate: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.USD_IDR_Rate,
       JPY_Vol_Idx: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.JPY_Vol_Idx,
       IHSG_Composite: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.IHSG_Composite,
+      Local_Temp_C:
+        (rawArtifacts as unknown as DataminingArtifacts).weather_snapshot?.temperature_c ?? 29.4,
+      Local_Humidity_Pct:
+        (rawArtifacts as unknown as DataminingArtifacts).weather_snapshot?.humidity_pct ?? 76,
+      Rice_Price_IDR: liveRiceInit,
+      Egg_Price_IDR: liveEggInit,
+      Inflation_CPI_Pct: liveCpiInit,
     };
 
   const [formInput, setFormInput] = useState<PredictionInput>(defaultInput);
@@ -384,6 +414,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           if (data.weather_snapshot) setWeather(data.weather_snapshot);
           if (data.living_benchmark) setLivingBenchmark(data.living_benchmark);
           if (autoSyncLiveRef.current) {
+            const rRice = data.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
+            const rEgg = data.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
             setFormInput((prev) => ({
               ...prev,
               DXY_Index: data.macro_snapshot.DXY_Index,
@@ -392,6 +424,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               IHSG_Composite: data.macro_snapshot.IHSG_Composite,
               Basic_Living_Cost:
                 data.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost,
+              Local_Temp_C: data.weather_snapshot?.temperature_c ?? prev.Local_Temp_C,
+              Local_Humidity_Pct: data.weather_snapshot?.humidity_pct ?? prev.Local_Humidity_Pct,
+              Rice_Price_IDR: rRice ?? prev.Rice_Price_IDR,
+              Egg_Price_IDR: rEgg ?? prev.Egg_Price_IDR,
+              Inflation_CPI_Pct:
+                data.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct,
             }));
           }
           if (candidate !== baseUrl) setPythonApiUrl(candidate);
@@ -426,6 +464,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               setMacro(payload.macro);
               if (payload.weather) setWeather(payload.weather);
               if (payload.living_benchmark) setLivingBenchmark(payload.living_benchmark);
+              const pRice =
+                payload.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
+              const pEgg =
+                payload.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
               setFormInput((prev) => ({
                 ...prev,
                 DXY_Index: payload.macro!.DXY_Index,
@@ -435,6 +477,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 Basic_Living_Cost: autoSyncLiveRef.current
                   ? (payload.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
                   : prev.Basic_Living_Cost,
+                Local_Temp_C: autoSyncLiveRef.current
+                  ? (payload.weather?.temperature_c ?? prev.Local_Temp_C)
+                  : prev.Local_Temp_C,
+                Local_Humidity_Pct: autoSyncLiveRef.current
+                  ? (payload.weather?.humidity_pct ?? prev.Local_Humidity_Pct)
+                  : prev.Local_Humidity_Pct,
+                Rice_Price_IDR: autoSyncLiveRef.current ? (pRice ?? prev.Rice_Price_IDR) : prev.Rice_Price_IDR,
+                Egg_Price_IDR: autoSyncLiveRef.current ? (pEgg ?? prev.Egg_Price_IDR) : prev.Egg_Price_IDR,
+                Inflation_CPI_Pct: autoSyncLiveRef.current
+                  ? (payload.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct)
+                  : prev.Inflation_CPI_Pct,
               }));
               setMacroLoading(false);
               return;
@@ -452,6 +505,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             setMacro(edgeJson.macro);
             if (edgeJson.weather) setWeather(edgeJson.weather);
             if (edgeJson.living_benchmark) setLivingBenchmark(edgeJson.living_benchmark);
+            const eRice =
+              edgeJson.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
+            const eEgg =
+              edgeJson.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
             setFormInput((prev) => ({
               ...prev,
               DXY_Index: edgeJson.macro!.DXY_Index,
@@ -461,6 +518,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               Basic_Living_Cost: autoSyncLiveRef.current
                 ? (edgeJson.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
                 : prev.Basic_Living_Cost,
+              Local_Temp_C: autoSyncLiveRef.current
+                ? (edgeJson.weather?.temperature_c ?? prev.Local_Temp_C)
+                : prev.Local_Temp_C,
+              Local_Humidity_Pct: autoSyncLiveRef.current
+                ? (edgeJson.weather?.humidity_pct ?? prev.Local_Humidity_Pct)
+                : prev.Local_Humidity_Pct,
+              Rice_Price_IDR: autoSyncLiveRef.current ? (eRice ?? prev.Rice_Price_IDR) : prev.Rice_Price_IDR,
+              Egg_Price_IDR: autoSyncLiveRef.current ? (eEgg ?? prev.Egg_Price_IDR) : prev.Egg_Price_IDR,
+              Inflation_CPI_Pct: autoSyncLiveRef.current
+                ? (edgeJson.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct)
+                : prev.Inflation_CPI_Pct,
             }));
           }
         }
@@ -761,6 +829,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   };
 
   const applyPreset = (preset: 'custom' | 'oscar' | 'critical' | 'safe') => {
+    const liveRice =
+      livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13450;
+    const liveEgg =
+      livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28600;
+    const liveCpi = livingBenchmark?.worldbank_cpi_pct ?? 2.35;
+    const liveTemp = weather?.temperature_c ?? 29.4;
+    const liveHum = weather?.humidity_pct ?? 76;
+    const liveTelemetryFields = {
+      DXY_Index: macro.DXY_Index,
+      USD_IDR_Rate: macro.USD_IDR_Rate,
+      JPY_Vol_Idx: macro.JPY_Vol_Idx,
+      IHSG_Composite: macro.IHSG_Composite,
+      Local_Temp_C: liveTemp,
+      Local_Humidity_Pct: liveHum,
+      Rice_Price_IDR: liveRice,
+      Egg_Price_IDR: liveEgg,
+      Inflation_CPI_Pct: liveCpi,
+    };
+
     let next: PredictionInput;
     if (preset === 'custom') {
       setSelectedTenantLabel('Input Custom Pengguna');
@@ -772,20 +859,30 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Medical_Shock_Cost: 0,
         Medical_Visit_Count: 0,
         BPJS_Status: 'Mandiri / Non-BPJS',
+        Non_Claim_Personal_Cost: 0,
         Room_Type: 'Kamar AC',
         Electricity_Model: 'Token Mandiri',
+        Monthly_Kwh_Estimate: 165,
+        Open_Complaints_Count: 0,
+        Facility_Late_Fee_IDR: 0,
         Monthly_Rent: 1000000,
+        Income_Est: 3000000,
+        Side_Income_IDR: 0,
+        Emergency_Savings_IDR: 750000,
+        Monthly_Debt_Installment_IDR: 0,
+        Internet_Utility_IDR: 150000,
         Basic_Living_Cost: livingBenchmark?.monthly_kost_living_idr ?? 1045000,
         Dependents_Count: 0,
         Support_Own_Family: 0,
         Support_InLaw_Family: 0,
         Support_Distant_Family: 0,
+        Occupation_Status: 'Pekerja Tetap',
+        Tenure_Months: 6,
+        Payday_Cycle: 'Tanggal 25-31',
+        Has_Vehicle: 'Motor Pribadi',
         Rent_to_Income_Ratio: 0.33,
         Late_History_Count: 0,
-        DXY_Index: macro.DXY_Index,
-        USD_IDR_Rate: macro.USD_IDR_Rate,
-        JPY_Vol_Idx: macro.JPY_Vol_Idx,
-        IHSG_Composite: macro.IHSG_Composite,
+        ...liveTelemetryFields,
       };
     } else if (preset === 'oscar') {
       const oscar = artifacts.kostku_operational?.[0];
@@ -793,12 +890,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       next = oscar
         ? {
             ...oscar.features,
-            DXY_Index: macro.DXY_Index,
-            USD_IDR_Rate: macro.USD_IDR_Rate,
-            JPY_Vol_Idx: macro.JPY_Vol_Idx,
-            IHSG_Composite: macro.IHSG_Composite,
+            ...liveTelemetryFields,
           }
-        : defaultInput;
+        : { ...defaultInput, ...liveTelemetryFields };
     } else if (preset === 'critical') {
       setSelectedTenantLabel('Simulasi Risiko Kritis');
       next = {
@@ -809,20 +903,30 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Medical_Shock_Cost: 420000,
         Medical_Visit_Count: 3,
         BPJS_Status: 'Mandiri / Non-BPJS',
+        Non_Claim_Personal_Cost: 50000,
         Room_Type: 'Kamar AC',
         Electricity_Model: 'Token Mandiri',
+        Monthly_Kwh_Estimate: 265,
+        Open_Complaints_Count: 2,
+        Facility_Late_Fee_IDR: 150000,
         Monthly_Rent: 1450000,
+        Income_Est: 2350000,
+        Side_Income_IDR: 0,
+        Emergency_Savings_IDR: 0,
+        Monthly_Debt_Installment_IDR: 850000,
+        Internet_Utility_IDR: 200000,
         Basic_Living_Cost: Math.max(livingBenchmark?.monthly_kost_living_idr ?? 1045000, 1175000),
         Dependents_Count: 2,
         Support_Own_Family: 1,
         Support_InLaw_Family: 1,
         Support_Distant_Family: 0,
+        Occupation_Status: 'Freelance / Gig',
+        Tenure_Months: 2,
+        Payday_Cycle: 'Tidak Tetap',
+        Has_Vehicle: 'Motor Pribadi',
         Rent_to_Income_Ratio: 0.62,
         Late_History_Count: 3,
-        DXY_Index: macro.DXY_Index,
-        USD_IDR_Rate: macro.USD_IDR_Rate,
-        JPY_Vol_Idx: macro.JPY_Vol_Idx,
-        IHSG_Composite: macro.IHSG_Composite,
+        ...liveTelemetryFields,
       };
     } else {
       setSelectedTenantLabel('Simulasi Penghuni Stabil');
@@ -834,20 +938,30 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Medical_Shock_Cost: 0,
         Medical_Visit_Count: 0,
         BPJS_Status: 'Ditanggung BPJS',
+        Non_Claim_Personal_Cost: 0,
         Room_Type: 'Non-AC',
         Electricity_Model: 'All-in Tagihan Pemilik',
+        Monthly_Kwh_Estimate: 55,
+        Open_Complaints_Count: 0,
+        Facility_Late_Fee_IDR: 0,
         Monthly_Rent: 800000,
+        Income_Est: 3350000,
+        Side_Income_IDR: 500000,
+        Emergency_Savings_IDR: 4500000,
+        Monthly_Debt_Installment_IDR: 0,
+        Internet_Utility_IDR: 100000,
         Basic_Living_Cost: Math.round((livingBenchmark?.monthly_kost_living_idr ?? 1045000) * 0.85),
         Dependents_Count: 0,
         Support_Own_Family: 0,
         Support_InLaw_Family: 0,
         Support_Distant_Family: 0,
+        Occupation_Status: 'Pekerja Tetap',
+        Tenure_Months: 18,
+        Payday_Cycle: 'Tanggal 25-31',
+        Has_Vehicle: 'Jalan Kaki / Umum',
         Rent_to_Income_Ratio: 0.24,
         Late_History_Count: 0,
-        DXY_Index: macro.DXY_Index,
-        USD_IDR_Rate: macro.USD_IDR_Rate,
-        JPY_Vol_Idx: macro.JPY_Vol_Idx,
-        IHSG_Composite: macro.IHSG_Composite,
+        ...liveTelemetryFields,
       };
     }
     setFormInput(next);
@@ -922,9 +1036,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const downloadCsvTemplate = () => {
     const header = ['Tenant_ID', ...TEMPLATE_CSV_COLUMNS, 'Payment_Status'].join(',');
     const liveKhl = livingBenchmark?.monthly_kost_living_idr ?? 1045000;
+    const liveRice =
+      livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13450;
+    const liveEgg =
+      livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28600;
+    const liveCpi = livingBenchmark?.worldbank_cpi_pct ?? 2.35;
+    const liveTemp = weather?.temperature_c ?? 29.4;
+    const liveHum = weather?.humidity_pct ?? 76;
     const rows = [
-      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,1,Mandiri / Non-BPJS,Kamar AC,Token Mandiri,1500000,${Math.round(liveKhl * 1.1)},2,1,1,0,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},1`,
-      `KST-REAL-02,PDAM,7.05,Jernih,0,0,0,Ditanggung BPJS,Non-AC,All-in Tagihan Pemilik,850000,${Math.round(liveKhl * 0.9)},0,0,0,0,0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},0`,
+      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,1,Mandiri / Non-BPJS,0,Kamar AC,Token Mandiri,210,1,70000,1500000,2885000,0,250000,450000,150000,${Math.round(liveKhl * 1.1)},2,1,1,0,Mahasiswa,4,Tanggal 1-5,Motor Pribadi,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},${liveTemp},${liveHum},${liveRice},${liveEgg},${liveCpi},1`,
+      `KST-REAL-02,PDAM,7.05,Jernih,0,0,0,Ditanggung BPJS,0,Non-AC,All-in Tagihan Pemilik,60,0,0,850000,3035000,500000,3500000,0,100000,${Math.round(liveKhl * 0.9)},0,0,0,0,Pekerja Tetap,18,Tanggal 25-31,Jalan Kaki / Umum,0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},${liveTemp},${liveHum},${liveRice},${liveEgg},${liveCpi},0`,
     ];
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1433,6 +1554,33 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               )}
             </strong>
           </div>
+          <div>
+            Dana Darurat:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(
+                prediction.audit_metrics.emergency_savings_idr ??
+                  formInput.Emergency_Savings_IDR ??
+                  0
+              )}
+            </strong>{' '}
+            ({(prediction.audit_metrics.savings_buffer_months ?? 0).toFixed(1)} bln)
+          </div>
+          <div>
+            Cicilan / PayLater:{' '}
+            <strong
+              className={
+                (prediction.audit_metrics.monthly_debt_installment_idr ?? 0) > 0
+                  ? 'text-[#956400]'
+                  : 'text-[#161615]'
+              }
+            >
+              {formatIdr(
+                prediction.audit_metrics.monthly_debt_installment_idr ??
+                  formInput.Monthly_Debt_Installment_IDR ??
+                  0
+              )}
+            </strong>
+          </div>
           <div>Air Asam: {prediction.audit_metrics.acid_water_flag ? 'Ya (<6.2)' : 'Tidak'}</div>
           <div>AC+Token: {prediction.audit_metrics.ac_token_flag ? 'Ya' : 'Tidak'}</div>
         </div>
@@ -1479,23 +1627,29 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           testerNameInput.trim().length > 0,
           formInput.Monthly_Rent !== defaultInput.Monthly_Rent,
           customIncomeInput.trim().length > 0,
+          (formInput.Side_Income_IDR ?? 0) > 0,
+          (formInput.Emergency_Savings_IDR ?? 750000) !== 750000,
+          (formInput.Monthly_Debt_Installment_IDR ?? 0) > 0,
+          (formInput.Internet_Utility_IDR ?? 150000) !== 150000,
           (formInput.Dependents_Count ?? 0) > 0,
           formInput.Late_History_Count > 0,
           formInput.Medical_Shock_Cost > 0,
+          (formInput.Non_Claim_Personal_Cost ?? 0) > 0,
+          (formInput.Open_Complaints_Count ?? 0) > 0,
         ].filter(Boolean).length;
         return (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[#161615]">
-                  Semua 21 Fitur Input Model ML (Terisi Otomatis &amp; Semua Boleh Dilewati)
+                  Semua 39 Fitur Input Model ML (Terisi Otomatis &amp; Semua Boleh Dilewati)
                 </span>
                 <p className="text-[11px] text-[#787774]">
-                  Seluruh 21 parameter tampil terbuka agar lengkap &amp; transparan; ubah hanya yang Anda ketahui, sisanya otomatis mengikuti data live &amp; estimasi AI.
+                  Seluruh 39 fitur (Keuangan, Cicilan, Profil Penghuni, BPJS, IoT Listrik &amp; Makro/Pangan Live) tampil terbuka; ubah hanya yang ingin diuji, sisanya auto-isi sistem.
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] tabular-nums">
-                21/21 Fitur Tampil · {manualFilled} Diubah Manual · {21 - manualFilled} Auto-Isi
+                39/39 Fitur Tampil · {manualFilled} Diubah Manual · {Math.max(0, 39 - manualFilled)} Auto-Isi
               </span>
             </div>
             <div className="h-1.5 rounded-sm bg-[#EEF5EE] overflow-hidden">
@@ -1546,7 +1700,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
               <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
-                Variabel Otomatis Sistem (15 Fitur · Tanpa Input Manual)
+                Variabel Otomatis Sistem (Semua Live Sync &amp; Turunan AI)
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -1808,6 +1962,133 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
         </div>
+        <div>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Penghasilan Sampingan / Kiriman (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
+          </label>
+          <ThousandNumberInput
+            ariaLabel="Penghasilan Sampingan atau Kiriman (Rp)"
+            min={0}
+            value={formInput.Side_Income_IDR ?? 0}
+            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Side_Income_IDR: v }))}
+            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+          />
+        </div>
+        <div>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Saldo Tabungan / Dana Darurat (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Auto Estimasi Rp 750rb</span>
+          </label>
+          <ThousandNumberInput
+            ariaLabel="Saldo Tabungan dan Dana Darurat (Rp)"
+            min={0}
+            value={formInput.Emergency_Savings_IDR ?? 750000}
+            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Emergency_Savings_IDR: v }))}
+            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+          />
+        </div>
+        <div>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Cicilan Rutin / PayLater / Pinjol (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
+          </label>
+          <ThousandNumberInput
+            ariaLabel="Cicilan Rutin PayLater atau Pinjol per Bulan (Rp)"
+            min={0}
+            value={formInput.Monthly_Debt_Installment_IDR ?? 0}
+            onValueChange={(_, v) =>
+              updateFormInput((p) => ({ ...p, Monthly_Debt_Installment_IDR: v }))
+            }
+            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+          />
+        </div>
+        <div>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Tagihan Internet &amp; Utilitas Lain (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Auto Rp 150.000</span>
+          </label>
+          <ThousandNumberInput
+            ariaLabel="Tagihan Internet dan Utilitas Lain (Rp)"
+            min={0}
+            value={formInput.Internet_Utility_IDR ?? 150000}
+            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Internet_Utility_IDR: v }))}
+            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-2 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
+              Profil Penghuni, Pekerjaan &amp; Siklus Penghasilan (4 Input · Opsional)
+            </span>
+            <span className="text-[10px] font-mono text-[#787774]">Pre-filled otomatis</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Status Pekerjaan / Penghuni</label>
+              <select
+                aria-label="Status Pekerjaan Penghuni"
+                value={formInput.Occupation_Status ?? 'Pekerja Tetap'}
+                onChange={(e) =>
+                  updateFormInput((p) => ({ ...p, Occupation_Status: e.target.value }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="Pekerja Tetap">Pekerja Tetap</option>
+                <option value="Mahasiswa">Mahasiswa / Kuliah</option>
+                <option value="Freelance / Gig">Freelance / Gig</option>
+                <option value="Wirausaha">Wirausaha / UMKM</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Lama Huni / Masa Kerja (Bulan)</label>
+              <input
+                aria-label="Lama Huni atau Masa Kerja (Bulan)"
+                type="number"
+                min={1}
+                max={120}
+                step={1}
+                value={formInput.Tenure_Months ?? 6}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Tenure_Months: Math.max(1, Math.min(120, Math.floor(Number(e.target.value) || 6))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Siklus Gajian / Kiriman</label>
+              <select
+                aria-label="Siklus Gajian atau Kiriman"
+                value={formInput.Payday_Cycle ?? 'Tanggal 25-31'}
+                onChange={(e) => updateFormInput((p) => ({ ...p, Payday_Cycle: e.target.value }))}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="Tanggal 25-31">Tanggal 25–31 (Akhir Bln)</option>
+                <option value="Tanggal 1-5">Tanggal 1–5 (Awal Bln)</option>
+                <option value="Mingguan / Harian">Mingguan / Harian</option>
+                <option value="Tidak Tetap">Tidak Tetap</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kendaraan Harian</label>
+              <select
+                aria-label="Kendaraan Harian"
+                value={formInput.Has_Vehicle ?? 'Motor Pribadi'}
+                onChange={(e) => updateFormInput((p) => ({ ...p, Has_Vehicle: e.target.value }))}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="Jalan Kaki / Umum">Jalan Kaki / Umum</option>
+                <option value="Motor Pribadi">Motor Pribadi</option>
+                <option value="Mobil Pribadi">Mobil Pribadi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <div className="sm:col-span-2 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1972,7 +2253,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           >
             <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar 100%)</option>
-            <option value="Ditanggung BPJS">Ditanggung BPJS (Rp 0 Klaim · Fornas)</option>
+            <option value="Ditanggung BPJS">Ditanggung BPJS (Rp 0 · Fornas)</option>
           </select>
         </div>
         <div>
@@ -2279,6 +2560,165 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           </div>
           <div>
             <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Beban Listrik Kamar (kWh/Bln · DB IoT)
+            </label>
+            <input
+              aria-label="Estimasi Pemakaian Listrik Kamar (kWh)"
+              type="number"
+              min={10}
+              max={900}
+              step={5}
+              value={formInput.Monthly_Kwh_Estimate ?? (formInput.Room_Type === 'Kamar AC' ? 210 : 65)}
+              onChange={(e) =>
+                updateFormInput((p) => ({
+                  ...p,
+                  Monthly_Kwh_Estimate: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+            <div className="mt-1 flex flex-wrap gap-1">
+              {[
+                { label: 'Lampu+Laptop (65kWh)', kwh: 65, room: 'Non-AC' },
+                { label: '+AC Standar (185kWh)', kwh: 185, room: 'Kamar AC' },
+                { label: 'AC+Kulkas+PC (260kWh)', kwh: 260, room: 'Kamar AC' },
+              ].map((eq) => (
+                <button
+                  key={eq.label}
+                  type="button"
+                  onClick={() =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Monthly_Kwh_Estimate: eq.kwh,
+                      Room_Type: eq.room,
+                    }))
+                  }
+                  className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-white border border-[#D8D7D2] hover:border-[#161615] text-[#5C5B57] cursor-pointer"
+                >
+                  {eq.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Keluhan Fasilitas DB (Aktif)
+            </label>
+            <input
+              aria-label="Jumlah Keluhan Fasilitas Terbuka"
+              type="number"
+              min={0}
+              max={10}
+              step={1}
+              value={formInput.Open_Complaints_Count ?? 0}
+              onChange={(e) =>
+                updateFormInput((p) => ({
+                  ...p,
+                  Open_Complaints_Count: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Denda Keterlambatan Kontrak (Rp/Bln)
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Denda Keterlambatan Kontrak (Rp)"
+              min={0}
+              value={formInput.Facility_Late_Fee_IDR ?? 0}
+              onValueChange={(_, val) =>
+                updateFormInput((p) => ({ ...p, Facility_Late_Fee_IDR: val }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Suhu Semarang (°C · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
+            </label>
+            <input
+              aria-label="Suhu Semarang Celsius"
+              type="number"
+              step={0.1}
+              value={formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Local_Temp_C: Number(e.target.value) || 29.4 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Kelembaban (% · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
+            </label>
+            <input
+              aria-label="Kelembaban Semarang Persen"
+              type="number"
+              step={1}
+              value={formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Local_Humidity_Pct: Number(e.target.value) || 76 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Harga Beras Jateng (Rp/Kg · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Harga Beras Medium Jateng (Rp per Kg)"
+              min={0}
+              value={formInput.Rice_Price_IDR ?? liveRiceInit}
+              onValueChange={(_, val) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Rice_Price_IDR: val }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Harga Telur Jateng (Rp/Kg · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Harga Telur Ayam Ras Jateng (Rp per Kg)"
+              min={0}
+              value={formInput.Egg_Price_IDR ?? liveEggInit}
+              onValueChange={(_, val) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Egg_Price_IDR: val }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Inflasi CPI Indonesia (% · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
+            </label>
+            <input
+              aria-label="Inflasi CPI Indonesia Persen"
+              type="number"
+              step={0.05}
+              value={formInput.Inflation_CPI_Pct ?? liveCpiInit}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Inflation_CPI_Pct: Number(e.target.value) || 2.35 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
               DXY Index <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
             </label>
             <input
@@ -2358,11 +2798,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   IHSG_Composite: macro.IHSG_Composite,
                   Basic_Living_Cost:
                     livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                  Local_Temp_C: weather?.temperature_c ?? p.Local_Temp_C,
+                  Local_Humidity_Pct: weather?.humidity_pct ?? p.Local_Humidity_Pct,
+                  Rice_Price_IDR:
+                    livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ??
+                    p.Rice_Price_IDR,
+                  Egg_Price_IDR:
+                    livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ??
+                    p.Egg_Price_IDR,
+                  Inflation_CPI_Pct:
+                    livingBenchmark?.worldbank_cpi_pct ?? p.Inflation_CPI_Pct,
                 }));
               }}
               className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
             >
-              Sinkronkan ke Makro &amp; KHL Live
+              Sinkronkan Semua Telemetri Live
             </button>
           </div>
         </div>
@@ -2700,13 +3150,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                      Arsitektur Input Nyata · 21 Fitur + 6 Turunan Otomatis
+                      Arsitektur Input Nyata · 39 Fitur ML + 10 Turunan Otomatis
                     </div>
                     <h2 className="text-base font-semibold text-[#161615]">
-                      Daftar Seluruh Input Data Real Model Machine Learning
+                      Daftar Seluruh 39 Input Data Real Model Machine Learning
                     </h2>
                     <p className="text-xs text-[#787774] mt-0.5">
-                      Halaman ini khusus menampilkan input nyata dari API eksternal otomatis dan basis data operasional KostKu (<code className="font-mono text-[#161615]">db.json</code>). Untuk uji coba manual, buka tab <strong className="text-[#161615]">User Input &amp; Simulasi (Diblur)</strong> di sebelahnya.
+                      Halaman ini khusus menampilkan input nyata dari API eksternal otomatis (Yahoo Finance, Open-Meteo, Bapanas, World Bank) dan basis data operasional KostKu (<code className="font-mono text-[#161615]">db.json</code>). Untuk uji coba manual ke-39 input, buka tab <strong className="text-[#161615]">User Input &amp; Simulasi (Diblur)</strong>.
                     </p>
                   </div>
                   <button
@@ -2722,23 +3172,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">1. Otomatis Live (API Eksternal · 6 Input)</span>
+                      <span className="font-semibold text-[#161615]">1. Otomatis Live Eksternal (10 Input)</span>
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
                         Auto-Sync
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57] font-mono">
-                      <li>• DXY Index: <strong className="text-[#161615]">{macro.DXY_Index.toFixed(2)}</strong></li>
-                      <li>• USD/IDR: <strong className="text-[#161615]">Rp {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}</strong></li>
-                      <li>• JPY Vol &amp; IHSG: <strong className="text-[#161615]">{macro.JPY_Vol_Idx.toFixed(2)}% · {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}</strong></li>
-                      <li>• KHL Bapanas: <strong className="text-[#161615]">{formatIdr(livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln</strong></li>
-                      <li>• Cuaca Semarang: <strong className="text-[#161615]">{weather ? `${weather.temperature_c}°C` : '30.9°C'}</strong></li>
+                      <li>• Makro (4): <strong className="text-[#161615]">DXY {macro.DXY_Index.toFixed(2)} · IDR {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')} · JPY {macro.JPY_Vol_Idx.toFixed(2)}% · IHSG {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}</strong></li>
+                      <li>• Pangan Bapanas (4): <strong className="text-[#161615]">KHL {formatIdr(livingBenchmark?.monthly_kost_living_idr ?? 1045000)} · Beras {formatIdr(liveRiceInit)} · Telur {formatIdr(liveEggInit)} · CPI {liveCpiInit}%</strong></li>
+                      <li>• Cuaca Open-Meteo (2): <strong className="text-[#161615]">{weather ? `${weather.temperature_c}°C · RH ${weather.humidity_pct}%` : '29.4°C · RH 76%'}</strong></li>
                     </ul>
                   </div>
 
                   <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">2. Otomatis Database db.json &amp; IoT (6 Input)</span>
+                      <span className="font-semibold text-[#161615]">2. Otomatis Database db.json &amp; IoT (9 Input)</span>
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
                         Auto-DB
                       </span>
@@ -2747,10 +3195,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       const realSample = realTenants[0]?.features;
                       return (
                         <ul className="space-y-1 text-[11px] text-[#5C5B57] font-mono">
-                          <li>• Sumber &amp; pH Air: <strong className="text-[#161615]">{realSample ? `${realSample.Water_Source} · pH ${realSample.Water_pH} (${realSample.Water_Turbidity})` : 'Sumur Bor · pH 5.95'}</strong></li>
-                          <li>• Kamar &amp; Listrik: <strong className="text-[#161615]">{realSample ? `${realSample.Room_Type} · ${realSample.Electricity_Model}` : 'Kamar AC · Token Mandiri'}</strong></li>
-                          <li>• Telat &amp; Sewa DB: <strong className="text-[#161615]">{realSample ? `${realSample.Late_History_Count}x telat · ${formatIdr(realSample.Monthly_Rent)}` : '1x telat · Rp 1.500.000'}</strong></li>
-                          <li>• Flag Otomatis: <strong className="text-[#161615]">{realSample && realSample.Water_pH < 6.2 ? 'Air Asam (<6.2)' : 'Air Normal'} · {realSample?.Room_Type === 'Kamar AC' && realSample?.Electricity_Model === 'Token Mandiri' ? 'AC+Token' : 'Reguler'}</strong></li>
+                          <li>• Air &amp; pH (3): <strong className="text-[#161615]">{realSample ? `${realSample.Water_Source} · pH ${realSample.Water_pH} (${realSample.Water_Turbidity})` : 'Sumur Bor · pH 5.95'}</strong></li>
+                          <li>• Kamar &amp; IoT kWh (3): <strong className="text-[#161615]">{realSample ? `${realSample.Room_Type} · ${realSample.Electricity_Model} · ${realSample.Monthly_Kwh_Estimate ?? 210} kWh` : 'Kamar AC · 210 kWh'}</strong></li>
+                          <li>• Tunggakan &amp; Denda (3): <strong className="text-[#161615]">{realSample ? `${realSample.Late_History_Count}x telat · ${realSample.Open_Complaints_Count ?? 0} keluhan · ${formatIdr(realSample.Facility_Late_Fee_IDR ?? 0)}` : '1x telat · Rp 35.000'}</strong></li>
                         </ul>
                       );
                     })()}
@@ -2758,28 +3205,27 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">3. Klinis &amp; Pricelist Obat (4 Input)</span>
-                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
-                        7 Tier
+                      <span className="font-semibold text-[#161615]">3. Keuangan, Cicilan &amp; Profil Penghuni (11 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#161615] font-mono text-[9px] border border-[#E5E5E0]">
+                        Arus Kas Full
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Status &amp; Frekuensi: <strong className="text-[#161615]">Keluhan 3 Bln &amp; Jumlah Berobat</strong></li>
-                      <li>• Biaya Medis Full: <strong className="text-[#161615]">Pricelist Rp 8rb – Rp 150jt+</strong></li>
-                      <li>• Asuransi Kesehatan: <strong className="text-[#161615]">Status BPJS (Rp 0 Klaim JKN + Non-Klaim Terpisah)</strong></li>
+                      <li>• Arus Kas (7): <strong className="text-[#161615]">Sewa, Gaji Utama, Sampingan, Dana Darurat, Cicilan/PayLater, Internet, Rasio Sewa</strong></li>
+                      <li>• Profil Penghuni (4): <strong className="text-[#161615]">Pekerjaan, Lama Huni, Siklus Gajian, Kendaraan Harian</strong></li>
                     </ul>
                   </div>
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">4. Input Inti Penguji + Turunan Otomatis AI</span>
-                      <span className="px-1.5 py-0.5 rounded bg-white text-[#161615] font-mono text-[9px] border border-[#E5E5E0]">
-                        5 Input Inti
+                      <span className="font-semibold text-[#161615]">4. Klinis BPJS &amp; Tanggungan Keluarga (9 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
+                        JKN + Kuota
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Cukup Isi Manual: <strong className="text-[#161615]">Profil Kamar, Sewa &amp; Gaji, Tanggungan, Obat/BPJS, Telat</strong></li>
-                      <li>• 15 Variabel Lain Otomatis: <strong className="text-[#161615]">Makro, KHL, Cuaca, Rasio, Visit, Air, OOP, Kas Bebas</strong></li>
+                      <li>• Medis &amp; JKN (5): <strong className="text-[#161615]">Keluhan, Visit, Pricelist 7 Tier, Status BPJS (Rp 0 Klaim), Biaya Non-Klaim</strong></li>
+                      <li>• Tanggungan (4): <strong className="text-[#161615]">Jumlah Tanggungan + 3 Relasi Keluarga (Smart Kuota)</strong></li>
                     </ul>
                   </div>
                 </div>
@@ -4031,7 +4477,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     Pelatihan Ulang Real-Time &amp; Unggah Dataset Mitra Kost
                   </h2>
                   <p className="text-xs text-[#787774] mt-1 max-w-[65ch]">
-                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (21 fitur standar ternormalisasi termasuk <code className="font-mono text-[#161615]">Basic_Living_Cost</code>, <code className="font-mono text-[#161615]">Dependents_Count</code> + jenis keluarga, <code className="font-mono text-[#161615]">Medical_Visit_Count</code> &amp; <code className="font-mono text-[#161615]">BPJS_Status</code> + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>; CSV lama juga tetap didukung).
+                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (39 fitur standar ternormalisasi termasuk arus kas, cicilan, dana darurat, pekerjaan, IoT kWh, pangan, cuaca, <code className="font-mono text-[#161615]">BPJS_Status</code> + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>; CSV lama 14/21 kolom juga tetap didukung).
                   </p>
                 </div>
 

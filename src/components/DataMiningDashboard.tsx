@@ -1387,8 +1387,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <thead>
                       <tr className="border-b border-[#E5E5E0] text-[11px] font-mono text-[#787774] uppercase">
                         <th className="py-2 pr-4">Fitur</th>
-                        <th className="py-2 px-3 text-right">Mean (μ)</th>
-                        <th className="py-2 px-3 text-right">Std Dev (σ)</th>
+                        <th className="py-2 px-3 text-right">Mean <span className="normal-case">(μ)</span></th>
+                        <th className="py-2 px-3 text-right">Std Dev <span className="normal-case">(σ)</span></th>
                         <th className="py-2 px-3 text-right">Median</th>
                         <th className="py-2 px-3 text-right">Min</th>
                         <th className="py-2 pl-3 text-right">Max</th>
@@ -2149,8 +2149,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <thead>
                       <tr className="border-b border-[#E5E5E0] text-[11px] font-mono text-[#787774] uppercase">
                         <th className="py-2 pr-4">Fitur</th>
-                        <th className="py-2 px-3 text-right">Mean (μ)</th>
-                        <th className="py-2 px-3 text-right">Std Dev (σ)</th>
+                        <th className="py-2 px-3 text-right">Mean <span className="normal-case">(μ)</span></th>
+                        <th className="py-2 px-3 text-right">Std Dev <span className="normal-case">(σ)</span></th>
                         <th className="py-2 px-3 text-right">Median</th>
                         <th className="py-2 px-3 text-right">Min</th>
                         <th className="py-2 pl-3 text-right">Max</th>

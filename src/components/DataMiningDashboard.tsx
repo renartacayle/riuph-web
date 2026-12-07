@@ -173,6 +173,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     rawArtifacts as unknown as DataminingArtifacts
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [advancedMode, setAdvancedMode] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
     'Penghuni Real #01 · Kamar 122 (Disensor)'
@@ -978,47 +979,60 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
-      {/* 3-Stage Breakdown */}
+      {/* Ringkasan Keuangan & Audit Teknis */}
       <div className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-3">
-        <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-          Decomposisi Arsitektur Hierarkis
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+            {advancedMode ? 'Dekomposisi Arsitektur Hierarkis & Keuangan' : 'Ringkasan Kapasitas Keuangan'}
+          </div>
+          {!advancedMode && (
+            <button
+              type="button"
+              onClick={() => setAdvancedMode(true)}
+              className="text-[10px] font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
+            >
+              Detail ML →
+            </button>
+          )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          {[
-            {
-              label: 'Level 1A · XGBoost Environment',
-              pct: prediction.stage_breakdown.level1_env_expert_pct,
-            },
-            {
-              label: 'Level 1B · XGBoost Financial',
-              pct: prediction.stage_breakdown.level1_fin_expert_pct,
-            },
-            {
-              label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.5) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.5) * 100)})`,
-              pct: prediction.stage_breakdown.level2_soft_vote_pct,
-            },
-            {
-              label: 'Level 3 · RF Meta-Arbitrator',
-              pct: prediction.stage_breakdown.level3_rf_final_pct,
-            },
-          ].map((s) => (
-            <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[#5C5B57] truncate">{s.label}</span>
-                <span className="font-mono font-semibold text-[#161615] tabular-nums">
-                  {s.pct.toFixed(1)}%
-                </span>
+        {advancedMode && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {[
+              {
+                label: 'Level 1A · XGBoost Environment',
+                pct: prediction.stage_breakdown.level1_env_expert_pct,
+              },
+              {
+                label: 'Level 1B · XGBoost Financial',
+                pct: prediction.stage_breakdown.level1_fin_expert_pct,
+              },
+              {
+                label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.5) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.5) * 100)})`,
+                pct: prediction.stage_breakdown.level2_soft_vote_pct,
+              },
+              {
+                label: 'Level 3 · RF Meta-Arbitrator',
+                pct: prediction.stage_breakdown.level3_rf_final_pct,
+              },
+            ].map((s) => (
+              <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[#5C5B57] truncate">{s.label}</span>
+                  <span className="font-mono font-semibold text-[#161615] tabular-nums">
+                    {s.pct.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
+                  <div
+                    className="h-full bg-[#161615]"
+                    style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
-                <div
-                  className="h-full bg-[#161615]"
-                  style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 text-[11px] font-mono text-[#5C5B57]">
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-[11px] font-mono text-[#5C5B57]">
           <div>Est. Gaji: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
           <div>
             Per Kapita:{' '}
@@ -1066,7 +1080,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <div>Air Asam: {prediction.audit_metrics.acid_water_flag ? 'Ya (<6.2)' : 'Tidak'}</div>
           <div>AC+Token: {prediction.audit_metrics.ac_token_flag ? 'Ya' : 'Tidak'}</div>
         </div>
-        {prediction.audit_metrics.normalized_top_features &&
+        {advancedMode &&
+          prediction.audit_metrics.normalized_top_features &&
           prediction.audit_metrics.normalized_top_features.length > 0 && (
             <div className="pt-3 border-t border-[#EAEAEA] space-y-2">
               <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
@@ -1678,6 +1693,27 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <span className="hidden sm:inline">{engineLabel}</span>
               <span className="sm:hidden">{pythonOnline ? 'Python Live' : 'Edge'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAdvancedMode((prev) => {
+                  const next = !prev;
+                  if (!next && (activeTab === 'diagnostics' || activeTab === 'csv')) {
+                    setActiveTab('overview');
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
+                advancedMode
+                  ? 'bg-[#161615] text-white border-[#161615]'
+                  : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
+              }`}
+              title="Tampilkan tab teknis Diagnostik ML & Upload CSV"
+            >
+              <span>{advancedMode ? '✓ Mode Teknis' : 'Mode Teknis'}</span>
+            </button>
           </div>
         </div>
 
@@ -1797,8 +1833,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
           </div>
 
-          {/* Hairline Executive KPI Strip (No heavy boxed cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5 py-5 border-y border-[#E5E5E0]">
+          {/* Hairline Executive KPI Strip (Compact 4-card User View, 6-card in Technical Mode) */}
+          <div
+            className={`grid grid-cols-2 ${
+              advancedMode ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-4'
+            } gap-5 py-5 border-y border-[#E5E5E0]`}
+          >
             <div>
               <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
                 Presisi Tier 3 Kritis
@@ -1811,17 +1851,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </div>
 
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-                ROC-AUC Holdout
+            {advancedMode && (
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                  ROC-AUC Holdout
+                </div>
+                <div className="mt-1 text-xl font-semibold text-[#161615] font-mono tabular-nums whitespace-nowrap">
+                  {primaryMetrics.roc_auc.toFixed(4)}
+                </div>
+                <div className="text-xs text-[#787774]">
+                  N_test = {artifacts.dataset_stats.holdout_rows} (20% Stratified)
+                </div>
               </div>
-              <div className="mt-1 text-xl font-semibold text-[#161615] font-mono tabular-nums whitespace-nowrap">
-                {primaryMetrics.roc_auc.toFixed(4)}
-              </div>
-              <div className="text-xs text-[#787774]">
-                N_test = {artifacts.dataset_stats.holdout_rows} (20% Stratified)
-              </div>
-            </div>
+            )}
 
             <div>
               <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
@@ -1850,17 +1892,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </div>
 
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-                Kurs USD / IDR Live
+            {advancedMode && (
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                  Kurs USD / IDR Live
+                </div>
+                <div className="mt-1 text-xl font-semibold text-[#161615] font-mono tabular-nums whitespace-nowrap">
+                  Rp {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}
+                </div>
+                <div className="text-xs text-[#787774]">
+                  DXY {macro.DXY_Index.toFixed(2)} · IHSG {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}
+                </div>
               </div>
-              <div className="mt-1 text-xl font-semibold text-[#161615] font-mono tabular-nums whitespace-nowrap">
-                Rp {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}
-              </div>
-              <div className="text-xs text-[#787774]">
-                DXY {macro.DXY_Index.toFixed(2)} · IHSG {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}
-              </div>
-            </div>
+            )}
 
             <div>
               <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
@@ -1889,8 +1933,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
             { id: 'tester' as const, label: `Penguji · Diblur (${testerTierCounts.total + testerLogs.length})`, icon: EyeOff },
             { id: 'simulator' as const, label: 'Simulasi', icon: Sliders },
-            { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
-            { id: 'csv' as const, label: 'CSV & Train', icon: FileSpreadsheet },
+            ...(advancedMode
+              ? [
+                  { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
+                  { id: 'csv' as const, label: 'CSV & Train', icon: FileSpreadsheet },
+                ]
+              : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1912,10 +1960,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           })}
         </nav>
 
-        {/* ================= TAB 1: OVERVIEW + KOSTKU OPERATIONAL COHORT ================= */}
+        {/* ================= TAB 1: DATA REAL KOSTKU ================= */}
         {activeTab === 'overview' && (
-          <div className="space-y-8">
-            {/* Visual Comparison + Live Telemetry Asymmetric Grid (7:5) */}
+          <div className="space-y-6">
+            {advancedMode && (
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Left 7 Cols: Model Comparison + Ablation Visual */}
               <div className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
@@ -2111,6 +2159,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </div>
               </div>
             </section>
+            )}
 
             {/* Operational Real KostKu Tenant Cohort Table (Strictly Separated from Dummy) */}
             {renderOperationalCohortSection({
@@ -2141,6 +2190,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         {/* ================= TAB 1B: DEDICATED DUMMY & SYNTHETIC COHORT PAGE ================= */}
         {activeTab === 'dummy' && (
           <div className="space-y-6">
+            {advancedMode && (
             <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -2184,6 +2234,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </div>
               </div>
             </section>
+            )}
 
             {renderOperationalCohortSection({
               title: `Daftar Penghuni Dummy & Akun Seed Testing (${dummyTierCounts.total} Record)`,

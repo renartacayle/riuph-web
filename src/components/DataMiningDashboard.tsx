@@ -1678,16 +1678,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <span className="hidden sm:inline">{engineLabel}</span>
               <span className="sm:hidden">{pythonOnline ? 'Python Live' : 'Edge'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setSimulatorOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium transition-colors cursor-pointer"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Input Nilai &amp; Simulasi</span>
-              <span className="sm:hidden">Simulasi</span>
-            </button>
           </div>
         </div>
 
@@ -1889,18 +1879,18 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           </div>
         </section>
 
-        {/* Minimalist Underline Tab Navigation */}
+        {/* Minimalist Single-Row Underline Tab Navigation */}
         <nav
           aria-label="Navigasi Dashboard"
-          className="flex flex-wrap items-center gap-6 border-b border-[#E5E5E0]"
+          className="flex items-center gap-5 sm:gap-6 border-b border-[#E5E5E0] overflow-x-auto whitespace-nowrap"
         >
           {[
             { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
-            { id: 'tester' as const, label: `Orang yang Test · Diblur (${testerTierCounts.total + testerLogs.length})`, icon: EyeOff },
-            { id: 'simulator' as const, label: 'Input Nilai & Simulasi', icon: Sliders },
-            { id: 'diagnostics' as const, label: 'Diagnostik Model & Kurva ROC', icon: BarChart3 },
-            { id: 'csv' as const, label: 'Upload CSV & Retraining', icon: FileSpreadsheet },
+            { id: 'tester' as const, label: `Penguji · Diblur (${testerTierCounts.total + testerLogs.length})`, icon: EyeOff },
+            { id: 'simulator' as const, label: 'Simulasi', icon: Sliders },
+            { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
+            { id: 'csv' as const, label: 'CSV & Train', icon: FileSpreadsheet },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1909,13 +1899,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 pb-3 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 pb-3 text-sm font-medium border-b-2 -mb-px shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'border-[#161615] text-[#161615]'
                     : 'border-transparent text-[#787774] hover:text-[#161615]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );

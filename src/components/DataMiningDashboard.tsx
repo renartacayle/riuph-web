@@ -1463,14 +1463,41 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       }}
       className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
     >
+      {(() => {
+        const coreFilled = [
+          testerNameInput.trim().length > 0,
+          formInput.Monthly_Rent >= 0,
+          customIncomeInput.trim().length > 0,
+          (formInput.Dependents_Count ?? 0) > 0,
+          formInput.Late_History_Count > 0,
+          formInput.Medical_Shock_Cost > 0,
+        ].filter(Boolean).length;
+        const pct = Math.round((coreFilled / 6) * 100);
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-semibold text-[#161615]">
+                  Input Fleksibel Pengguna (Semua Boleh Dilewati · 15 Fitur Otomatis)
+                </span>
+                <p className="text-[11px] text-[#787774]">
+                  Isi hanya data yang Anda punya; field kosong otomatis diestimasi median/netral oleh AI secara real-time.
+                </p>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0] tabular-nums">
+                Terisi: {coreFilled}/6 ({pct}%) · {6 - coreFilled} Auto-Imputasi
+              </span>
+            </div>
+            <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
+              <div className="h-full bg-[#346538] transition-all" style={{ width: `${Math.max(8, pct)}%` }} />
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="text-xs font-semibold text-[#161615]">
-            Input Parameter Sendiri (21 Fitur Lengkap)
-          </span>
-          <p className="text-[11px] text-[#787774]">
-            Ketik nilai Anda secara bebas; skor edge diperbarui seketika, klik tombol hitung untuk verifikasi XGBoost-RF live.
-          </p>
+        <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+          Preset Cepat Skenario Uji:
         </div>
         <div className="flex flex-wrap gap-1.5">
           <button
@@ -2920,29 +2947,101 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </section>
             )}
 
-            {/* Operational Real KostKu Tenant Cohort Table (Strictly Separated from Dummy) */}
-            {renderOperationalCohortSection({
-              title: `Data Real Penghuni & Kamar KostKu (${realTierCounts.total} Record Terverifikasi)`,
-              subtitle: (
-                <>
-                  Hanya menampilkan penghuni produksi terverifikasi dari{' '}
-                  <code className="font-mono text-[#161615]">db.json</code> (invoice, keluhan fasilitas, dan pembacaan meter IoT). Data dummy &amp; seed dipisahkan ke tab{' '}
+            {/* Aggregate Public Real Cohort Summary (zero individual row/arrears exposure) OR Detailed Admin Audit Table in Mode Teknis */}
+            {!advancedMode ? (
+              <section
+                data-fox-surface="true"
+                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
+                      Kohort Statistik Agregat Data Real · Privasi Publik Penuh
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Ringkasan Agregat Kohort Real ({realTierCounts.total} Record Terverifikasi db.json)
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Sesuai kebijakan privasi, baris per penghuni dan daftar penunggak disembunyikan total di tampilan publik dan hanya dapat diakses pada{' '}
+                      <strong className="text-[#161615]">Mode Teknis</strong> admin.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('dummy')}
-                    className="underline text-[#161615] hover:text-[#346538] cursor-pointer font-medium"
+                    onClick={() => setAdvancedMode(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#D8D7D2] hover:border-[#161615] text-xs font-mono text-[#161615] cursor-pointer shrink-0"
                   >
-                    Data Dummy ({dummyTierCounts.total})
+                    <span>Buka Audit Detail (Mode Teknis)</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                  .
-                </>
-              ),
-              badgeLabel: 'Verified Production Real',
-              badgeTone: 'success',
-              list: filteredRealTenants,
-              counts: realTierCounts,
-              emptyMessage: 'Tidak ada data penghuni real yang sesuai filter pencarian.',
-            })}
+                </div>
+
+                {(() => {
+                  const avgProb =
+                    realTenants.length > 0
+                      ? realTenants.reduce((acc, t) => acc + t.prob_default_pct, 0) / realTenants.length
+                      : 0;
+                  const avgRent =
+                    realTenants.length > 0
+                      ? Math.round(
+                          realTenants.reduce((acc, t) => acc + t.features.Monthly_Rent, 0) /
+                            realTenants.length
+                        )
+                      : 0;
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-[10px] font-mono uppercase text-[#787774]">Record Real Terverifikasi</div>
+                        <div className="mt-1 text-lg font-mono font-semibold text-[#161615] tabular-nums">
+                          {realTierCounts.total} Unit
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-[10px] font-mono uppercase text-[#787774]">Rata-Rata Risiko Kohort</div>
+                        <div className="mt-1 text-lg font-mono font-semibold text-[#161615] tabular-nums">
+                          {avgProb.toFixed(2)}%
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-[10px] font-mono uppercase text-[#787774]">Sebaran Tier (T3 / T2 / T1)</div>
+                        <div className="mt-1 text-sm font-mono font-semibold text-[#161615] tabular-nums">
+                          {realTierCounts.danger} / {realTierCounts.warning} / {realTierCounts.success}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                        <div className="text-[10px] font-mono uppercase text-[#346538]">Rata-Rata Sewa Terdata</div>
+                        <div className="mt-1 text-sm font-mono font-semibold text-[#346538] tabular-nums">
+                          {formatIdr(avgRent)}/bln
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </section>
+            ) : (
+              renderOperationalCohortSection({
+                title: `Data Real Penghuni & Kamar KostKu (${realTierCounts.total} Record Terverifikasi · Mode Teknis)`,
+                subtitle: (
+                  <>
+                    Hanya menampilkan penghuni produksi terverifikasi dari{' '}
+                    <code className="font-mono text-[#161615]">db.json</code> (invoice, keluhan fasilitas, dan pembacaan meter IoT). Data dummy &amp; seed dipisahkan ke tab{' '}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('dummy')}
+                      className="underline text-[#161615] hover:text-[#346538] cursor-pointer font-medium"
+                    >
+                      Data Dummy ({dummyTierCounts.total})
+                    </button>
+                    .
+                  </>
+                ),
+                badgeLabel: 'Verified Production Real',
+                badgeTone: 'success',
+                list: filteredRealTenants,
+                counts: realTierCounts,
+                emptyMessage: 'Tidak ada data penghuni real yang sesuai filter pencarian.',
+              })
+            )}
           </div>
         )}
 

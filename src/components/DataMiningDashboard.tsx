@@ -275,6 +275,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Medical_Shock_Cost: 185000,
       Medical_Visit_Count: 1,
       BPJS_Status: 'Mandiri / Non-BPJS',
+      Non_Claim_Personal_Cost: 0,
       Room_Type: 'Kamar AC',
       Electricity_Model: 'Token Mandiri',
       Monthly_Rent: 1500000,
@@ -645,6 +646,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           pricelist_tier_id: matchedTier ? matchedTier.id : 'custom',
           pricelist_category: pricelistCategory,
           medical_shock_cost_idr: Number(payload.Medical_Shock_Cost) || 0,
+          non_claim_personal_cost_idr: Number(payload.Non_Claim_Personal_Cost) || 0,
           effective_medical_oop_idr:
             res.audit_metrics.effective_medical_oop_idr ?? (Number(payload.Medical_Shock_Cost) || 0),
           bpjs_status: payload.BPJS_Status ?? 'Mandiri / Non-BPJS',
@@ -1410,15 +1412,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </strong>
           </div>
           <div>
-            Beban Obat OOP:{' '}
+            Beban Medis OOP:{' '}
             {formatIdr(
               prediction.audit_metrics.effective_medical_oop_idr ?? formInput.Medical_Shock_Cost
             )}
           </div>
           <div>
-            Hemat BPJS:{' '}
+            Ditanggung BPJS:{' '}
             <strong className="text-[#346538]">
               {formatIdr(prediction.audit_metrics.bpjs_savings_idr ?? 0)}
+            </strong>
+          </div>
+          <div>
+            Non-Klaim Pribadi:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(
+                prediction.audit_metrics.non_claim_personal_cost_idr ??
+                  formInput.Non_Claim_Personal_Cost ??
+                  0
+              )}
             </strong>
           </div>
           <div>Air Asam: {prediction.audit_metrics.acid_water_flag ? 'Ya (<6.2)' : 'Tidak'}</div>
@@ -1959,9 +1971,30 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           >
-            <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar Penuh)</option>
-            <option value="Ditanggung BPJS">Ditanggung BPJS (Diskon ~85%)</option>
+            <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar 100%)</option>
+            <option value="Ditanggung BPJS">Ditanggung BPJS (Rp 0 Klaim · Fornas)</option>
           </select>
+        </div>
+        <div>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Biaya Pribadi Non-Klaim (Transport / OTC / Naik Kelas)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
+          </label>
+          <ThousandNumberInput
+            ariaLabel="Biaya Pribadi Non-Klaim BPJS (Rp)"
+            min={0}
+            value={formInput.Non_Claim_Personal_Cost ?? 0}
+            onValueChange={(_, val) =>
+              updateFormInput((p) => ({
+                ...p,
+                Non_Claim_Personal_Cost: val,
+              }))
+            }
+            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+          />
+          <p className="mt-1 text-[10px] text-[#787774]">
+            Sesuai Perpres 82/2018 &amp; 59/2024, klaim layanan &amp; obat Fornas BPJS ditanggung 100% (Rp 0). Isi kolom ini hanya jika ada ongkos transport, obat luar Fornas, atau selisih naik kelas.
+          </p>
         </div>
         <div className="sm:col-span-2">
           <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
@@ -2156,7 +2189,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
             >
               <option value="Kamar AC">Kamar AC</option>
-              <option value="Non-AC">Non-AC (Default Netral)</option>
+              <option value="Non-AC">Non-AC (Netral)</option>
             </select>
           </div>
           <div>
@@ -2178,7 +2211,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             >
               <option value="Sumur Bor">Sumur Bor</option>
               <option value="Sumur Gali">Sumur Gali</option>
-              <option value="PDAM">PDAM (Default Netral)</option>
+              <option value="PDAM">PDAM (Netral)</option>
             </select>
           </div>
           <div>
@@ -2206,7 +2239,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               }
               className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
             >
-              <option value="Jernih">Jernih (Default Netral)</option>
+              <option value="Jernih">Jernih (Netral)</option>
               <option value="Keruh">Keruh</option>
               <option value="Berbau">Berbau</option>
             </select>
@@ -2222,7 +2255,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
             >
               <option value="Token Mandiri">Token Mandiri</option>
-              <option value="All-in Tagihan Pemilik">All-in Tagihan Pemilik (Default Netral)</option>
+              <option value="All-in Tagihan Pemilik">All-in Pemilik (Netral)</option>
             </select>
           </div>
           <div>
@@ -2733,7 +2766,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
                       <li>• Status &amp; Frekuensi: <strong className="text-[#161615]">Keluhan 3 Bln &amp; Jumlah Berobat</strong></li>
                       <li>• Biaya Medis Full: <strong className="text-[#161615]">Pricelist Rp 8rb – Rp 150jt+</strong></li>
-                      <li>• Asuransi Kesehatan: <strong className="text-[#161615]">Status BPJS (Diskon OOP 85%)</strong></li>
+                      <li>• Asuransi Kesehatan: <strong className="text-[#161615]">Status BPJS (Rp 0 Klaim JKN + Non-Klaim Terpisah)</strong></li>
                     </ul>
                   </div>
 
@@ -3214,7 +3247,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     Simulasi Head-to-Head · Harga Obat Full {formatIdr(mandiriVsBpjsComparison.rawCost)}
                   </div>
                   <h3 className="text-base font-semibold text-[#161615]">
-                    Perbandingan Risiko Mandiri vs Ditanggung BPJS (Diskon 85%)
+                    Perbandingan Risiko Mandiri vs Ditanggung BPJS (Rp 0 Klaim · Perpres 82/2018 &amp; 59/2024)
                   </h3>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -3257,9 +3290,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     badgeNote: 'Tanggung Sendiri 100%',
                   },
                   {
-                    title: 'Ditanggung BPJS (Diskon 85% · OOP 15%)',
+                    title: 'Ditanggung BPJS (Klaim Rp 0 + Non-Klaim Terpisah)',
                     res: mandiriVsBpjsComparison.bpjs,
-                    badgeNote: `Hemat ${formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}`,
+                    badgeNote: `Ditanggung ${formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}`,
                   },
                 ].map((side) => (
                   <div
@@ -3386,7 +3419,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                                     : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
                                 }`}
                               >
-                                {item.bpjs_eligible ? 'Bisa BPJS (85%)' : 'OTC Non-BPJS'}
+                                {item.bpjs_eligible ? 'Bisa BPJS (Rp 0)' : 'OTC Non-BPJS'}
                               </span>
                             </td>
                           </tr>

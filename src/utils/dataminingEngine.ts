@@ -179,6 +179,7 @@ export interface PredictionInput {
   Medical_Shock_Cost: number;
   Medical_Visit_Count?: number;
   BPJS_Status?: 'Ditanggung BPJS' | 'Mandiri / Non-BPJS';
+  Non_Claim_Personal_Cost?: number;
   Room_Type: string;
   Electricity_Model: string;
   Monthly_Rent: number;
@@ -312,6 +313,7 @@ export interface PredictionResult {
     medical_visit_count?: number;
     bpjs_status?: string;
     raw_medical_cost_idr?: number;
+    non_claim_personal_cost_idr?: number;
     effective_medical_oop_idr?: number;
     bpjs_savings_idr?: number;
     normalized_top_features?: Array<{ key: string; raw: number; z_score: number }>;
@@ -405,9 +407,12 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const bpjsStatus = input.BPJS_Status || 'Mandiri / Non-BPJS';
   const rawBaseMed = Number(input.Medical_Shock_Cost) || 0;
   const rawMedCost = rawBaseMed > 0 ? rawBaseMed : visitCount * 95000;
+  const nonClaimPersonal = Math.max(0, Number(input.Non_Claim_Personal_Cost) || 0);
+  // Perpres 82/2018 & Perpres 59/2024: Klaim JKN sesuai prosedur & Fornas ditanggung 100% (Rp 0);
+  // hanya biaya pribadi non-klaim (transport/OTC/selisih naik kelas) yang dihitung OOP.
   const effectiveMedCost =
-    bpjsStatus === 'Ditanggung BPJS' ? Math.round(rawMedCost * 0.15) : rawMedCost;
-  const bpjsSavings = Math.max(0, rawMedCost - effectiveMedCost);
+    bpjsStatus === 'Ditanggung BPJS' ? nonClaimPersonal : rawMedCost + nonClaimPersonal;
+  const bpjsSavings = bpjsStatus === 'Ditanggung BPJS' ? rawMedCost : 0;
 
   const late = Number(input.Late_History_Count) || 0;
   const ph = Number(input.Water_pH) || 6.8;
@@ -467,6 +472,7 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   return {
     Water_pH: ph,
     Medical_Shock_Cost: effectiveMedCost,
+    Non_Claim_Personal_Cost: nonClaimPersonal,
     Effective_Medical_OOP: effectiveMedCost,
     Raw_Medical_Cost: rawMedCost,
     BPJS_Savings: bpjsSavings,
@@ -618,6 +624,7 @@ export function predictEdgeCalibrated(
       warning_threshold: warningThreshold,
       bpjs_status: eng.BPJS_Status,
       raw_medical_cost_idr: Math.round(eng.Raw_Medical_Cost),
+      non_claim_personal_cost_idr: Math.round(eng.Non_Claim_Personal_Cost),
       effective_medical_oop_idr: Math.round(eng.Medical_Shock_Cost),
       bpjs_savings_idr: Math.round(eng.BPJS_Savings),
       normalized_top_features: normVector.slice(0, 6),
@@ -707,6 +714,7 @@ export function parseAndEvaluateCsv(
         ? 1
         : 0,
       BPJS_Status: bpjsRaw === 'Ditanggung BPJS' ? 'Ditanggung BPJS' : 'Mandiri / Non-BPJS',
+      Non_Claim_Personal_Cost: idxMap['Non_Claim_Personal_Cost'] !== undefined ? Math.max(0, getNum('Non_Claim_Personal_Cost', 0)) : 0,
       Room_Type: getStr('Room_Type', 'Kamar AC'),
       Electricity_Model: getStr('Electricity_Model', 'Token Mandiri'),
       Monthly_Rent: getNum('Monthly_Rent', 850000),

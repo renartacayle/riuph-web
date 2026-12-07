@@ -84,12 +84,13 @@ describe('predictEdgeCalibrated', () => {
     assert.equal(riskRes.audit_metrics.ac_token_flag, 1);
   });
 
-  it('applies 85% BPJS out-of-pocket medical cost reduction and respects dependents ceiling', () => {
+  it('applies 100% JKN BPJS claim coverage (Rp 0 bill) while keeping separate non-claim personal expenses', () => {
     const nonBpjs = predictEdgeCalibrated(
       {
         ...baseSafeInput,
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 1000000,
+        Non_Claim_Personal_Cost: 50000,
         Medical_Visit_Count: 2,
         BPJS_Status: 'Mandiri / Non-BPJS',
         Dependents_Count: 1,
@@ -104,6 +105,7 @@ describe('predictEdgeCalibrated', () => {
         ...baseSafeInput,
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 1000000,
+        Non_Claim_Personal_Cost: 50000,
         Medical_Visit_Count: 2,
         BPJS_Status: 'Ditanggung BPJS',
         Dependents_Count: 1,
@@ -113,10 +115,26 @@ describe('predictEdgeCalibrated', () => {
       },
       artifacts
     );
+    const bpjsPure = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Health_Issue_Last3M: 1,
+        Medical_Shock_Cost: 1000000,
+        Non_Claim_Personal_Cost: 0,
+        Medical_Visit_Count: 2,
+        BPJS_Status: 'Ditanggung BPJS',
+        Dependents_Count: 1,
+      },
+      artifacts
+    );
 
-    assert.equal(nonBpjs.audit_metrics.effective_medical_oop_idr, 1000000);
-    assert.equal(bpjs.audit_metrics.effective_medical_oop_idr, 150000);
-    assert.equal(bpjs.audit_metrics.bpjs_savings_idr, 850000);
+    assert.equal(nonBpjs.audit_metrics.effective_medical_oop_idr, 1050000);
+    assert.equal(nonBpjs.audit_metrics.bpjs_savings_idr, 0);
+    assert.equal(bpjs.audit_metrics.effective_medical_oop_idr, 50000);
+    assert.equal(bpjs.audit_metrics.non_claim_personal_cost_idr, 50000);
+    assert.equal(bpjs.audit_metrics.bpjs_savings_idr, 1000000);
+    assert.equal(bpjsPure.audit_metrics.effective_medical_oop_idr, 0);
+    assert.equal(bpjsPure.audit_metrics.bpjs_savings_idr, 1000000);
     // Dependents_Count=1 must cap active family types at 1
     assert.equal(nonBpjs.audit_metrics.support_own_family, 1);
     assert.equal(nonBpjs.audit_metrics.support_inlaw_family, 0);
@@ -188,19 +206,36 @@ describe('parseAndEvaluateCsv', () => {
     const icuTier = resolveMedicationPricelistTier(150000000, artifacts.medication_pricelist);
     assert.equal(icuTier?.id, 'tindakan_berat_icu');
 
-    const icuBpjs = predictEdgeCalibrated(
+    const icuBpjsCovered = predictEdgeCalibrated(
       {
         ...baseSafeInput,
         Monthly_Rent: 1500000,
         Rent_to_Income_Ratio: 0.5,
         Health_Issue_Last3M: 1,
         Medical_Shock_Cost: 150000000,
+        Non_Claim_Personal_Cost: 0,
         Medical_Visit_Count: 6,
         BPJS_Status: 'Ditanggung BPJS',
       },
       artifacts
     );
-    assert.ok(icuBpjs.prob_default_pct >= 50, `Expected elevated risk for 22.5M OOP, got ${icuBpjs.prob_default_pct}`);
+    const icuMandiri = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Monthly_Rent: 1500000,
+        Rent_to_Income_Ratio: 0.5,
+        Health_Issue_Last3M: 1,
+        Medical_Shock_Cost: 150000000,
+        Non_Claim_Personal_Cost: 0,
+        Medical_Visit_Count: 6,
+        BPJS_Status: 'Mandiri / Non-BPJS',
+      },
+      artifacts
+    );
+    assert.equal(icuBpjsCovered.audit_metrics.effective_medical_oop_idr, 0);
+    assert.equal(icuBpjsCovered.audit_metrics.bpjs_savings_idr, 150000000);
+    assert.ok(icuMandiri.prob_default_pct >= 50, `Expected elevated risk for 150M Mandiri OOP, got ${icuMandiri.prob_default_pct}`);
+    assert.ok(icuMandiri.prob_default_pct > icuBpjsCovered.prob_default_pct);
 
     const nonKostUser = predictEdgeCalibrated(
       {

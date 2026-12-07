@@ -1,35 +1,35 @@
 {
-  "generated_at": "2026-12-07T01:54:52.976032+00:00",
+  "generated_at": "2026-12-07T12:50:51.151290+00:00",
   "dataset_source": "dataset_kostku_1000000.csv",
   "dataset_stats": {
     "total_rows": 1000000,
     "train_rows": 800000,
     "holdout_rows": 200000,
-    "default_rate_pct": 29.22,
-    "safe_count": 707830,
-    "default_count": 292170,
+    "default_rate_pct": 28.93,
+    "safe_count": 710737,
+    "default_count": 289263,
     "kostku_db_labeled_rows": 5
   },
   "primary_model": {
     "architecture": "Hierarchical Level Voting (XGBoost Domain Experts -> Soft-Voting -> Random Forest)",
     "calibrated_threshold": 0.945,
-    "warning_threshold": 0.23,
+    "warning_threshold": 0.24,
     "w_env": 0.45,
     "w_fin": 0.55,
     "metrics": {
       "threshold": 0.945,
-      "tn": 141560,
-      "fp": 6,
-      "fn": 55962,
-      "tp": 2472,
-      "accuracy": 0.7202,
-      "balanced_accuracy": 0.5211,
-      "precision": 0.9976,
-      "recall": 0.0423,
-      "f1_score": 0.0812,
-      "roc_auc": 0.8303,
-      "pr_auc": 0.7125,
-      "brier_score": 0.1425
+      "tn": 142142,
+      "fp": 5,
+      "fn": 56304,
+      "tp": 1549,
+      "accuracy": 0.7185,
+      "balanced_accuracy": 0.5134,
+      "precision": 0.9968,
+      "recall": 0.0268,
+      "f1_score": 0.0521,
+      "roc_auc": 0.8277,
+      "pr_auc": 0.7046,
+      "brier_score": 0.1429
     }
   },
   "benchmarks": [
@@ -37,462 +37,469 @@
       "name": "Hierarchical XGBoost -> RF (Utama)",
       "is_primary": true,
       "threshold": 0.945,
-      "tn": 141560,
-      "fp": 6,
-      "fn": 55962,
-      "tp": 2472,
-      "accuracy": 0.7202,
-      "balanced_accuracy": 0.5211,
-      "precision": 0.9976,
-      "recall": 0.0423,
-      "f1_score": 0.0812,
-      "roc_auc": 0.8303,
-      "pr_auc": 0.7125,
-      "brier_score": 0.1425
+      "tn": 142142,
+      "fp": 5,
+      "fn": 56304,
+      "tp": 1549,
+      "accuracy": 0.7185,
+      "balanced_accuracy": 0.5134,
+      "precision": 0.9968,
+      "recall": 0.0268,
+      "f1_score": 0.0521,
+      "roc_auc": 0.8277,
+      "pr_auc": 0.7046,
+      "brier_score": 0.1429
     },
     {
       "name": "Flat Random Forest (Proposal Awal)",
       "is_primary": false,
       "threshold": 0.5,
-      "tn": 107173,
-      "fp": 34393,
-      "fn": 15847,
-      "tp": 42587,
-      "accuracy": 0.7488,
-      "balanced_accuracy": 0.7429,
-      "precision": 0.5532,
-      "recall": 0.7288,
-      "f1_score": 0.629,
-      "roc_auc": 0.82,
-      "pr_auc": 0.6899,
-      "brier_score": 0.1733
+      "tn": 107290,
+      "fp": 34857,
+      "fn": 15889,
+      "tp": 41964,
+      "accuracy": 0.7463,
+      "balanced_accuracy": 0.7401,
+      "precision": 0.5463,
+      "recall": 0.7254,
+      "f1_score": 0.6232,
+      "roc_auc": 0.8173,
+      "pr_auc": 0.6783,
+      "brier_score": 0.175
     },
     {
       "name": "XGBoost Single-Stage",
       "is_primary": false,
       "threshold": 0.5,
-      "tn": 131678,
-      "fp": 9888,
-      "fn": 30504,
-      "tp": 27930,
-      "accuracy": 0.798,
-      "balanced_accuracy": 0.7041,
-      "precision": 0.7385,
-      "recall": 0.478,
-      "f1_score": 0.5804,
-      "roc_auc": 0.8294,
-      "pr_auc": 0.7099,
-      "brier_score": 0.1426
+      "tn": 132192,
+      "fp": 9955,
+      "fn": 30352,
+      "tp": 27501,
+      "accuracy": 0.7985,
+      "balanced_accuracy": 0.7027,
+      "precision": 0.7342,
+      "recall": 0.4754,
+      "f1_score": 0.5771,
+      "roc_auc": 0.8271,
+      "pr_auc": 0.7009,
+      "brier_score": 0.1431
     },
     {
       "name": "Decision Tree (CART)",
       "is_primary": false,
       "threshold": 0.5,
-      "tn": 110972,
-      "fp": 30594,
-      "fn": 19471,
-      "tp": 38963,
-      "accuracy": 0.7497,
-      "balanced_accuracy": 0.7253,
-      "precision": 0.5602,
-      "recall": 0.6668,
-      "f1_score": 0.6088,
-      "roc_auc": 0.803,
-      "pr_auc": 0.6524,
-      "brier_score": 0.1775
+      "tn": 108708,
+      "fp": 33439,
+      "fn": 18053,
+      "tp": 39800,
+      "accuracy": 0.7425,
+      "balanced_accuracy": 0.7264,
+      "precision": 0.5434,
+      "recall": 0.688,
+      "f1_score": 0.6072,
+      "roc_auc": 0.7997,
+      "pr_auc": 0.639,
+      "brier_score": 0.1799
     },
     {
       "name": "Logistic Regression (Balanced)",
       "is_primary": false,
       "threshold": 0.5,
-      "tn": 108529,
-      "fp": 33037,
-      "fn": 15829,
-      "tp": 42605,
-      "accuracy": 0.7557,
-      "balanced_accuracy": 0.7479,
-      "precision": 0.5632,
-      "recall": 0.7291,
-      "f1_score": 0.6355,
-      "roc_auc": 0.8259,
-      "pr_auc": 0.7003,
-      "brier_score": 0.1674
+      "tn": 107186,
+      "fp": 34961,
+      "fn": 15769,
+      "tp": 42084,
+      "accuracy": 0.7463,
+      "balanced_accuracy": 0.7407,
+      "precision": 0.5462,
+      "recall": 0.7274,
+      "f1_score": 0.6239,
+      "roc_auc": 0.8181,
+      "pr_auc": 0.6752,
+      "brier_score": 0.1723
     }
   ],
   "ablation": [
     {
       "stage": "Stage 1: Financial Core Only",
       "feature_count": 13,
-      "roc_auc": 0.7882,
-      "pr_auc": 0.6424,
-      "f1_default_at_05": 0.5016
+      "roc_auc": 0.7919,
+      "pr_auc": 0.6432,
+      "f1_default_at_05": 0.506
     },
     {
       "stage": "Stage 2: Financial + Facility & Health",
-      "feature_count": 29,
-      "roc_auc": 0.8241,
-      "pr_auc": 0.7014,
-      "f1_default_at_05": 0.5444
+      "feature_count": 30,
+      "roc_auc": 0.8212,
+      "pr_auc": 0.6924,
+      "f1_default_at_05": 0.5366
     },
     {
       "stage": "Stage 3: Full Pipeline (+ Makro Control)",
-      "feature_count": 34,
-      "roc_auc": 0.8239,
-      "pr_auc": 0.7003,
-      "f1_default_at_05": 0.5326
+      "feature_count": 35,
+      "roc_auc": 0.821,
+      "pr_auc": 0.6915,
+      "f1_default_at_05": 0.5268
     }
   ],
   "learning_curve": [
     {
       "train_rows": 2400,
       "calibrated_threshold": 0.91,
-      "warning_threshold": 0.25,
-      "roc_auc": 0.8187,
-      "pr_auc": 0.6885,
-      "tier3_precision": 1.0,
-      "tier3_tp": 17,
-      "tier3_fp": 0,
-      "tier2_plus_recall": 0.7364,
-      "tier2_plus_precision": 0.5447,
-      "brier_score": 0.1477
+      "warning_threshold": 0.22,
+      "roc_auc": 0.8192,
+      "pr_auc": 0.6877,
+      "tier3_precision": 0.9901,
+      "tier3_tp": 1908,
+      "tier3_fp": 19,
+      "tier2_plus_recall": 0.7705,
+      "tier2_plus_precision": 0.516,
+      "brier_score": 0.1465
     },
     {
       "train_rows": 12000,
       "calibrated_threshold": 0.94,
-      "warning_threshold": 0.25,
-      "roc_auc": 0.827,
-      "pr_auc": 0.7063,
-      "tier3_precision": 0.9984,
-      "tier3_tp": 626,
-      "tier3_fp": 1,
-      "tier2_plus_recall": 0.6898,
-      "tier2_plus_precision": 0.5925,
-      "brier_score": 0.1449
+      "warning_threshold": 0.23,
+      "roc_auc": 0.8246,
+      "pr_auc": 0.6991,
+      "tier3_precision": 0.9864,
+      "tier3_tp": 363,
+      "tier3_fp": 5,
+      "tier2_plus_recall": 0.7326,
+      "tier2_plus_precision": 0.5518,
+      "brier_score": 0.1443
     },
     {
       "train_rows": 50000,
-      "calibrated_threshold": 0.945,
-      "warning_threshold": 0.24,
-      "roc_auc": 0.8292,
-      "pr_auc": 0.7109,
-      "tier3_precision": 0.997,
-      "tier3_tp": 1000,
-      "tier3_fp": 3,
-      "tier2_plus_recall": 0.723,
-      "tier2_plus_precision": 0.5725,
-      "brier_score": 0.1432
+      "calibrated_threshold": 0.935,
+      "warning_threshold": 0.23,
+      "roc_auc": 0.8261,
+      "pr_auc": 0.702,
+      "tier3_precision": 0.9929,
+      "tier3_tp": 2235,
+      "tier3_fp": 16,
+      "tier2_plus_recall": 0.7297,
+      "tier2_plus_precision": 0.5562,
+      "brier_score": 0.1436
     },
     {
       "train_rows": 250000,
       "calibrated_threshold": 0.95,
       "warning_threshold": 0.24,
-      "roc_auc": 0.8301,
-      "pr_auc": 0.7124,
+      "roc_auc": 0.8276,
+      "pr_auc": 0.7045,
       "tier3_precision": 1.0,
-      "tier3_tp": 49,
+      "tier3_tp": 7,
       "tier3_fp": 0,
-      "tier2_plus_recall": 0.7282,
-      "tier2_plus_precision": 0.5694,
-      "brier_score": 0.1426
+      "tier2_plus_recall": 0.7251,
+      "tier2_plus_precision": 0.5628,
+      "brier_score": 0.143
     },
     {
       "train_rows": 800000,
       "calibrated_threshold": 0.945,
-      "warning_threshold": 0.23,
-      "roc_auc": 0.8303,
-      "pr_auc": 0.7125,
-      "tier3_precision": 0.9976,
-      "tier3_tp": 2472,
-      "tier3_fp": 6,
-      "tier2_plus_recall": 0.7404,
-      "tier2_plus_precision": 0.5616,
-      "brier_score": 0.1425
+      "warning_threshold": 0.24,
+      "roc_auc": 0.8277,
+      "pr_auc": 0.7046,
+      "tier3_precision": 0.9968,
+      "tier3_tp": 1549,
+      "tier3_fp": 5,
+      "tier2_plus_recall": 0.7266,
+      "tier2_plus_precision": 0.5615,
+      "brier_score": 0.1429
     }
   ],
   "tier2_evaluation": {
-    "warning_threshold": 0.23,
+    "warning_threshold": 0.24,
     "critical_threshold": 0.945,
     "combined_tier2_plus": {
-      "threshold": 0.23,
-      "tn": 107794,
-      "fp": 33772,
-      "fn": 15170,
-      "tp": 43264,
-      "accuracy": 0.7553,
-      "balanced_accuracy": 0.7509,
-      "precision": 0.5616,
-      "recall": 0.7404,
-      "f1_score": 0.6387,
-      "roc_auc": 0.8303,
-      "pr_auc": 0.7125,
-      "brier_score": 0.1425,
-      "specificity": 0.7614,
-      "alert_rate_pct": 38.52
+      "threshold": 0.24,
+      "tn": 109318,
+      "fp": 32829,
+      "fn": 15818,
+      "tp": 42035,
+      "accuracy": 0.7568,
+      "balanced_accuracy": 0.7478,
+      "precision": 0.5615,
+      "recall": 0.7266,
+      "f1_score": 0.6335,
+      "roc_auc": 0.8277,
+      "pr_auc": 0.7046,
+      "brier_score": 0.1429,
+      "specificity": 0.769,
+      "alert_rate_pct": 37.43
     },
     "tier2_only": {
-      "total": 74558,
-      "actual_default": 40792,
-      "actual_safe": 33766,
-      "precision": 0.5471,
-      "capture_share_of_defaults_pct": 69.81
+      "total": 73310,
+      "actual_default": 40486,
+      "actual_safe": 32824,
+      "precision": 0.5523,
+      "capture_share_of_defaults_pct": 69.98
     }
   },
   "feature_importance": [
     {
       "key": "level2_soft_vote",
       "feature": "Level 2 Soft-Voting Composite",
-      "importance_pct": 29.56,
+      "importance_pct": 34.84,
       "domain": "Composite"
     },
     {
       "key": "xgb_fin_expert",
       "feature": "XGBoost Financial Expert",
-      "importance_pct": 25.61,
+      "importance_pct": 22.59,
       "domain": "Composite"
     },
     {
       "key": "num__Discretionary_Cash",
       "feature": "Sisa Kas Bebas (Setelah Sewa, Makan, Tanggungan & Obat)",
-      "importance_pct": 10.34,
+      "importance_pct": 9.68,
       "domain": "Finansial",
-      "surrogate_weight": -1.5497
+      "surrogate_weight": -1.6437
     },
     {
       "key": "num__Late_Rent_Interact",
       "feature": "Interaksi Telat x Beban Sewa",
-      "importance_pct": 7.74,
+      "importance_pct": 6.75,
       "domain": "Finansial",
-      "surrogate_weight": -0.0398
+      "surrogate_weight": -0.0474
     },
     {
       "key": "num__Per_Capita_Income",
       "feature": "Pendapatan Per Kapita",
-      "importance_pct": 5.38,
+      "importance_pct": 5.07,
       "domain": "Finansial",
-      "surrogate_weight": 0.2146
+      "surrogate_weight": 0.2003
     },
     {
       "key": "num__Late_History_Count",
       "feature": "Riwayat Keterlambatan Bayar",
-      "importance_pct": 3.8,
+      "importance_pct": 4.1,
       "domain": "Finansial",
-      "surrogate_weight": 0.8483
-    },
-    {
-      "key": "num__Dependent_Support_Cost",
-      "feature": "Beban Kiriman Keluarga Tanggungan",
-      "importance_pct": 3.02,
-      "domain": "Finansial",
-      "surrogate_weight": -0.0055
-    },
-    {
-      "key": "xgb_env_expert",
-      "feature": "XGBoost Environment Expert",
-      "importance_pct": 2.97,
-      "domain": "Composite"
+      "surrogate_weight": 0.8541
     },
     {
       "key": "num__Dependents_Count",
       "feature": "Jumlah Tanggungan Penghuni (Orang)",
-      "importance_pct": 2.91,
+      "importance_pct": 3.61,
       "domain": "Finansial",
-      "surrogate_weight": 0.6134
+      "surrogate_weight": 0.5927
+    },
+    {
+      "key": "num__Dependent_Support_Cost",
+      "feature": "Beban Kiriman Keluarga Tanggungan",
+      "importance_pct": 3.08,
+      "domain": "Finansial",
+      "surrogate_weight": -0.0065
+    },
+    {
+      "key": "xgb_env_expert",
+      "feature": "XGBoost Environment Expert",
+      "importance_pct": 2.74,
+      "domain": "Composite"
     },
     {
       "key": "num__Effective_Medical_OOP",
       "feature": "Beban Obat Out-of-Pocket",
-      "importance_pct": 2.44,
+      "importance_pct": 1.46,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": 2.3766
+      "surrogate_weight": 2.5493
     },
     {
       "key": "num__Support_Own_Family",
       "feature": "Tanggungan Keluarga Sendiri",
-      "importance_pct": 1.36,
+      "importance_pct": 1.39,
       "domain": "Finansial",
-      "surrogate_weight": 0.1666
-    },
-    {
-      "key": "num__Medical_Shock_Cost",
-      "feature": "Biaya Medis Darurat (Raw)",
-      "importance_pct": 1.11,
-      "domain": "Lingkungan & Obat",
-      "surrogate_weight": 1.3142
-    },
-    {
-      "key": "num__Medical_Visit_Count",
-      "feature": "Riwayat Berobat (Visit 3 Bln)",
-      "importance_pct": 0.85,
-      "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.1522
+      "surrogate_weight": 0.1623
     },
     {
       "key": "num__Rent_to_Income_Ratio",
       "feature": "Rent-to-Income Ratio",
-      "importance_pct": 0.67,
+      "importance_pct": 1.07,
       "domain": "Finansial",
-      "surrogate_weight": 0.6251
+      "surrogate_weight": 0.6222
     },
     {
-      "key": "num__Support_InLaw_Family",
-      "feature": "Tanggungan Keluarga Menantu",
-      "importance_pct": 0.39,
-      "domain": "Finansial",
-      "surrogate_weight": 0.0689
-    },
-    {
-      "key": "cat__Health_Issue_Last3M_1",
-      "feature": "Health_Issue_Last3M_1",
-      "importance_pct": 0.35,
+      "key": "num__Medical_Shock_Cost",
+      "feature": "Biaya Medis Darurat (Raw)",
+      "importance_pct": 0.87,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": -0.0464
+      "surrogate_weight": 1.2909
     },
     {
       "key": "num__Living_Cost_Ratio",
       "feature": "Rasio Biaya Pokok / Pendapatan",
-      "importance_pct": 0.27,
+      "importance_pct": 0.48,
       "domain": "Finansial",
-      "surrogate_weight": 0.3635
+      "surrogate_weight": 0.3592
     },
     {
-      "key": "num__Income_Est",
-      "feature": "Estimasi Pendapatan (Income_Est)",
-      "importance_pct": 0.26,
-      "domain": "Finansial",
-      "surrogate_weight": 0.8439
-    },
-    {
-      "key": "num__Acid_Water_Flag",
-      "feature": "Acid_Water_Flag",
-      "importance_pct": 0.22,
+      "key": "num__Medical_Visit_Count",
+      "feature": "Riwayat Berobat (Visit 3 Bln)",
+      "importance_pct": 0.4,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.1731
+      "surrogate_weight": 0.0632
+    },
+    {
+      "key": "num__Support_InLaw_Family",
+      "feature": "Tanggungan Keluarga Menantu",
+      "importance_pct": 0.35,
+      "domain": "Finansial",
+      "surrogate_weight": 0.0686
     },
     {
       "key": "num__Water_pH",
       "feature": "Kadar pH Air Sumur",
+      "importance_pct": 0.24,
+      "domain": "Lingkungan & Obat",
+      "surrogate_weight": 0.0007
+    },
+    {
+      "key": "cat__Health_Issue_Last3M_1",
+      "feature": "Health_Issue_Last3M_1",
+      "importance_pct": 0.24,
+      "domain": "Lingkungan & Obat",
+      "surrogate_weight": 0.1082
+    },
+    {
+      "key": "num__Acid_Water_Flag",
+      "feature": "Acid_Water_Flag",
       "importance_pct": 0.21,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": -0.0023
+      "surrogate_weight": 0.1753
     },
     {
       "key": "cat__Water_Turbidity_Jernih",
       "feature": "Water_Turbidity_Jernih",
-      "importance_pct": 0.15,
+      "importance_pct": 0.17,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": -0.4915
+      "surrogate_weight": -0.4911
+    },
+    {
+      "key": "num__Income_Est",
+      "feature": "Estimasi Pendapatan (Income_Est)",
+      "importance_pct": 0.14,
+      "domain": "Finansial",
+      "surrogate_weight": 0.9092
+    },
+    {
+      "key": "num__Support_Distant_Family",
+      "feature": "Tanggungan Keluarga Jauh",
+      "importance_pct": 0.11,
+      "domain": "Finansial",
+      "surrogate_weight": 0.0213
     },
     {
       "key": "num__Basic_Living_Cost",
       "feature": "Biaya Kebutuhan Pokok (Makan/Harian)",
-      "importance_pct": 0.09,
+      "importance_pct": 0.1,
       "domain": "Finansial",
-      "surrogate_weight": -0.2993
+      "surrogate_weight": -0.3147
     },
     {
       "key": "num__BPJS_Savings",
       "feature": "Penghematan Cakupan BPJS",
-      "importance_pct": 0.08,
+      "importance_pct": 0.07,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": -0.8217
+      "surrogate_weight": -0.8852
+    },
+    {
+      "key": "cat__BPJS_Status_Mandiri / Non-BPJS",
+      "feature": "Status Mandiri / Non-BPJS",
+      "importance_pct": 0.06,
+      "domain": "Lingkungan & Obat",
+      "surrogate_weight": 0.0434
     },
     {
       "key": "num__AC_Token_Flag",
       "feature": "AC_Token_Flag",
       "importance_pct": 0.04,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.1564
+      "surrogate_weight": 0.1465
     },
     {
-      "key": "num__Support_Distant_Family",
-      "feature": "Tanggungan Keluarga Jauh",
+      "key": "cat__Water_Source_Sumur Gali",
+      "feature": "Water_Source_Sumur Gali",
       "importance_pct": 0.03,
-      "domain": "Finansial",
-      "surrogate_weight": 0.0154
+      "domain": "Lingkungan & Obat",
+      "surrogate_weight": 0.0211
     },
     {
       "key": "cat__Room_Type_Non-AC",
       "feature": "Room_Type_Non-AC",
-      "importance_pct": 0.02,
+      "importance_pct": 0.03,
       "domain": "Finansial",
-      "surrogate_weight": 0.0476
+      "surrogate_weight": 0.014
     },
     {
       "key": "num__Monthly_Rent",
       "feature": "Monthly_Rent",
-      "importance_pct": 0.02,
+      "importance_pct": 0.03,
       "domain": "Finansial",
-      "surrogate_weight": -0.3917
-    },
-    {
-      "key": "cat__BPJS_Status_Mandiri / Non-BPJS",
-      "feature": "Status Mandiri / Non-BPJS",
-      "importance_pct": 0.02,
-      "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.0444
+      "surrogate_weight": -0.4102
     },
     {
       "key": "cat__Water_Turbidity_Keruh",
       "feature": "Water_Turbidity_Keruh",
       "importance_pct": 0.02,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": -0.212
-    },
-    {
-      "key": "cat__Water_Source_Sumur Gali",
-      "feature": "Water_Source_Sumur Gali",
-      "importance_pct": 0.02,
-      "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.0021
-    },
-    {
-      "key": "num__Macro_Stress_Idx",
-      "feature": "Indeks Tekanan Makro (DXY/IDR/IHSG)",
-      "importance_pct": 0.01,
-      "domain": "Makro",
-      "surrogate_weight": 0.0223
+      "surrogate_weight": -0.2194
     },
     {
       "key": "num__DXY_Index",
       "feature": "Indeks Dolar AS (DXY)",
       "importance_pct": 0.01,
       "domain": "Makro",
-      "surrogate_weight": 0.0174
+      "surrogate_weight": 0.0137
     },
     {
-      "key": "num__IHSG_Composite",
-      "feature": "IHSG Composite",
+      "key": "num__Macro_Stress_Idx",
+      "feature": "Indeks Tekanan Makro (DXY/IDR/IHSG)",
       "importance_pct": 0.01,
       "domain": "Makro",
-      "surrogate_weight": -0.0134
+      "surrogate_weight": 0.0235
     },
     {
       "key": "num__JPY_Vol_Idx",
       "feature": "Volatilitas JPY (Carry Trade)",
       "importance_pct": 0.01,
       "domain": "Makro",
-      "surrogate_weight": 0.0079
+      "surrogate_weight": 0.0162
     },
     {
       "key": "num__USD_IDR_Rate",
       "feature": "Kurs USD/IDR",
       "importance_pct": 0.01,
       "domain": "Makro",
-      "surrogate_weight": 0.0146
+      "surrogate_weight": 0.0129
+    },
+    {
+      "key": "num__IHSG_Composite",
+      "feature": "IHSG Composite",
+      "importance_pct": 0.01,
+      "domain": "Makro",
+      "surrogate_weight": -0.0166
     },
     {
       "key": "cat__Electricity_Model_Token Mandiri",
       "feature": "Electricity_Model_Token Mandiri",
-      "importance_pct": 0.01,
+      "importance_pct": 0.0,
       "domain": "Finansial",
-      "surrogate_weight": 0.0025
+      "surrogate_weight": -0.0024
     },
     {
       "key": "cat__Water_Source_Sumur Bor",
       "feature": "Water_Source_Sumur Bor",
       "importance_pct": 0.0,
       "domain": "Lingkungan & Obat",
-      "surrogate_weight": 0.0104
+      "surrogate_weight": 0.0176
+    },
+    {
+      "key": "num__Non_Claim_Personal_Cost",
+      "feature": "Biaya Pribadi Non-Klaim (Transport/Non-Fornas)",
+      "importance_pct": 0.0,
+      "domain": "Lingkungan & Obat",
+      "surrogate_weight": 0.0
     }
   ],
   "medication_pricelist": [
@@ -507,9 +514,9 @@
       "bpjs_prob": 0.15,
       "bpjs_eligible": false,
       "cohort_weight": 0.28,
-      "train_count": 69025,
-      "train_share_sick_pct": 27.74,
-      "mean_train_cost_idr": 21994
+      "train_count": 68877,
+      "train_share_sick_pct": 27.71,
+      "mean_train_cost_idr": 21948
     },
     {
       "id": "obat_alergi_kulit",
@@ -522,9 +529,9 @@
       "bpjs_prob": 0.35,
       "bpjs_eligible": true,
       "cohort_weight": 0.27,
-      "train_count": 70268,
-      "train_share_sick_pct": 28.24,
-      "mean_train_cost_idr": 79633
+      "train_count": 70065,
+      "train_share_sick_pct": 28.19,
+      "mean_train_cost_idr": 79597
     },
     {
       "id": "paket_klinik_antibiotik",
@@ -537,9 +544,9 @@
       "bpjs_prob": 0.62,
       "bpjs_eligible": true,
       "cohort_weight": 0.24,
-      "train_count": 59156,
-      "train_share_sick_pct": 23.78,
-      "mean_train_cost_idr": 237502
+      "train_count": 59368,
+      "train_share_sick_pct": 23.89,
+      "mean_train_cost_idr": 237576
     },
     {
       "id": "lab_tifus_dbd",
@@ -552,9 +559,9 @@
       "bpjs_prob": 0.55,
       "bpjs_eligible": true,
       "cohort_weight": 0.13,
-      "train_count": 31120,
-      "train_share_sick_pct": 12.51,
-      "mean_train_cost_idr": 946378
+      "train_count": 30962,
+      "train_share_sick_pct": 12.46,
+      "mean_train_cost_idr": 947900
     },
     {
       "id": "rawat_inap_rs",
@@ -567,9 +574,9 @@
       "bpjs_prob": 0.48,
       "bpjs_eligible": true,
       "cohort_weight": 0.055,
-      "train_count": 13147,
-      "train_share_sick_pct": 5.28,
-      "mean_train_cost_idr": 7247072
+      "train_count": 13158,
+      "train_share_sick_pct": 5.29,
+      "mean_train_cost_idr": 7287924
     },
     {
       "id": "spesialis_operasi",
@@ -582,9 +589,9 @@
       "bpjs_prob": 0.45,
       "bpjs_eligible": true,
       "cohort_weight": 0.02,
-      "train_count": 4872,
-      "train_share_sick_pct": 1.96,
-      "mean_train_cost_idr": 29966851
+      "train_count": 4916,
+      "train_share_sick_pct": 1.98,
+      "mean_train_cost_idr": 29877339
     },
     {
       "id": "tindakan_berat_icu",
@@ -597,34 +604,34 @@
       "bpjs_prob": 0.42,
       "bpjs_eligible": true,
       "cohort_weight": 0.005,
-      "train_count": 1224,
-      "train_share_sick_pct": 0.49,
-      "mean_train_cost_idr": 105361724
+      "train_count": 1195,
+      "train_share_sick_pct": 0.48,
+      "mean_train_cost_idr": 105126151
     }
   ],
   "tier_summary": [
     {
       "tier": "Tier 3: Kritis (Merah)",
-      "total": 2478,
-      "actual_default": 2472,
-      "actual_safe": 6,
-      "precision_in_tier": 99.76,
+      "total": 1554,
+      "actual_default": 1549,
+      "actual_safe": 5,
+      "precision_in_tier": 99.68,
       "action": "Negosiasi split-payment H-7 & pengingat resmi."
     },
     {
       "tier": "Tier 2: Waspada (Kuning)",
-      "total": 74558,
-      "actual_default": 40792,
-      "actual_safe": 33766,
-      "precision_in_tier": 54.71,
+      "total": 73310,
+      "actual_default": 40486,
+      "actual_safe": 32824,
+      "precision_in_tier": 55.23,
       "action": "Audit pH air sumur/filter & opsi token hemat."
     },
     {
       "tier": "Tier 1: Aman (Hijau)",
-      "total": 122964,
-      "actual_default": 15170,
-      "actual_safe": 107794,
-      "precision_in_tier": 12.34,
+      "total": 125136,
+      "actual_default": 15818,
+      "actual_safe": 109318,
+      "precision_in_tier": 12.64,
       "action": "Monitoring berkala; tidak perlu intervensi."
     }
   ],
@@ -634,96 +641,96 @@
       "tpr": 0.0
     },
     {
-      "fpr": 0.0098,
-      "tpr": 0.2255
+      "fpr": 0.01,
+      "tpr": 0.2168
     },
     {
-      "fpr": 0.0212,
-      "tpr": 0.3016
+      "fpr": 0.0213,
+      "tpr": 0.2967
     },
     {
-      "fpr": 0.0339,
-      "tpr": 0.3622
+      "fpr": 0.034,
+      "tpr": 0.3579
     },
     {
-      "fpr": 0.0478,
-      "tpr": 0.4136
+      "fpr": 0.048,
+      "tpr": 0.4107
     },
     {
-      "fpr": 0.0631,
-      "tpr": 0.462
+      "fpr": 0.0629,
+      "tpr": 0.4566
     },
     {
-      "fpr": 0.0796,
-      "tpr": 0.5047
+      "fpr": 0.0794,
+      "tpr": 0.4994
     },
     {
-      "fpr": 0.0968,
-      "tpr": 0.544
+      "fpr": 0.0973,
+      "tpr": 0.5385
     },
     {
-      "fpr": 0.1161,
-      "tpr": 0.5803
+      "fpr": 0.1171,
+      "tpr": 0.5758
     },
     {
-      "fpr": 0.1361,
-      "tpr": 0.615
+      "fpr": 0.1373,
+      "tpr": 0.6111
     },
     {
-      "fpr": 0.1574,
-      "tpr": 0.6472
+      "fpr": 0.1596,
+      "tpr": 0.6444
     },
     {
-      "fpr": 0.1814,
-      "tpr": 0.6791
+      "fpr": 0.1841,
+      "tpr": 0.6764
     },
     {
-      "fpr": 0.208,
-      "tpr": 0.7095
+      "fpr": 0.2107,
+      "tpr": 0.7064
     },
     {
-      "fpr": 0.2365,
-      "tpr": 0.7384
+      "fpr": 0.2396,
+      "tpr": 0.7354
     },
     {
-      "fpr": 0.2684,
-      "tpr": 0.7668
+      "fpr": 0.2706,
+      "tpr": 0.7635
     },
     {
-      "fpr": 0.3032,
-      "tpr": 0.7934
+      "fpr": 0.3051,
+      "tpr": 0.7908
     },
     {
-      "fpr": 0.3398,
-      "tpr": 0.8196
+      "fpr": 0.3436,
+      "tpr": 0.8176
     },
     {
-      "fpr": 0.3838,
-      "tpr": 0.8457
+      "fpr": 0.3862,
+      "tpr": 0.8437
     },
     {
-      "fpr": 0.4314,
-      "tpr": 0.8702
+      "fpr": 0.4335,
+      "tpr": 0.8689
     },
     {
-      "fpr": 0.486,
-      "tpr": 0.8946
+      "fpr": 0.4898,
+      "tpr": 0.8941
     },
     {
-      "fpr": 0.548,
-      "tpr": 0.9182
+      "fpr": 0.5553,
+      "tpr": 0.918
     },
     {
-      "fpr": 0.6217,
-      "tpr": 0.9415
+      "fpr": 0.6268,
+      "tpr": 0.9417
     },
     {
       "fpr": 0.7164,
-      "tpr": 0.9637
+      "tpr": 0.9645
     },
     {
-      "fpr": 0.8416,
-      "tpr": 0.9856
+      "fpr": 0.8534,
+      "tpr": 0.9865
     },
     {
       "fpr": 1.0,
@@ -731,11 +738,11 @@
     }
   ],
   "macro_snapshot": {
-    "DXY_Index": 105.01,
-    "USD_IDR_Rate": 18415.0,
-    "JPY_Vol_Idx": 4.39,
-    "IHSG_Composite": 5410.69,
-    "JPY_Rate": 160.84,
+    "DXY_Index": 104.66,
+    "USD_IDR_Rate": 18385.0,
+    "JPY_Vol_Idx": 4.6,
+    "IHSG_Composite": 5357.99,
+    "JPY_Rate": 160.4,
     "source": "Yahoo Finance Live Feed",
     "live": true,
     "fetched_symbols": [
@@ -748,49 +755,49 @@
     "details": {
       "dxy": {
         "symbol": "DX-Y.NYB",
-        "price": 105.01,
+        "price": 104.66,
         "prev": 102.3,
-        "change_pct": 2.65
+        "change_pct": 2.31
       },
       "usdidr": {
         "symbol": "USDIDR=X",
-        "price": 18415.0,
+        "price": 18385.0,
         "prev": 17479.2,
-        "change_pct": 5.35
+        "change_pct": 5.18
       },
       "jpy": {
         "symbol": "JPY=X",
-        "price": 160.84,
+        "price": 160.4,
         "prev": 157.5,
-        "change_pct": 2.12,
-        "annualized_vol_20d": 4.39
+        "change_pct": 1.84,
+        "annualized_vol_20d": 4.6
       },
       "ihsg": {
         "symbol": "^JKSE",
-        "price": 5410.69,
-        "prev": 4919.77,
-        "change_pct": 9.98
+        "price": 5357.99,
+        "prev": 5050.43,
+        "change_pct": 6.09
       }
     },
-    "updated_at": "2026-12-07T01:54:33.359095+00:00"
+    "updated_at": "2026-12-07T12:50:29.996757+00:00"
   },
   "weather_snapshot": {
     "location": "Semarang Tengah (Kostku Residence Udinus)",
     "latitude": -6.9826,
     "longitude": 110.4091,
-    "temperature_c": 30.9,
-    "apparent_temp_c": 36.1,
-    "humidity_pct": 68,
+    "temperature_c": 29.3,
+    "apparent_temp_c": 35.3,
+    "humidity_pct": 78,
     "precipitation_mm": 0.0,
     "ac_heat_stress": true,
     "source": "Open-Meteo Semarang Live",
     "live": true,
-    "updated_at": "2026-12-07T01:54:34.263188+00:00"
+    "updated_at": "2026-12-07T12:50:30.599945+00:00"
   },
   "living_benchmark": {
     "region": "Jawa Tengah · Kota Semarang (Konsumen Retail)",
-    "monthly_kost_living_idr": 1055000,
-    "raw_food_basket_idr": 528153,
+    "monthly_kost_living_idr": 1050000,
+    "raw_food_basket_idr": 524714,
     "warung_multiplier": 2.0,
     "worldbank_cpi_pct": 1.91,
     "worldbank_cpi_year": "2025",
@@ -800,79 +807,79 @@
         "name": "Beras Medium",
         "unit": "Rp./Kg",
         "monthly_qty": 12.0,
-        "price_today_idr": 13294,
-        "gap_pct": -0.45,
-        "monthly_spend_idr": 159528
+        "price_today_idr": 13286,
+        "gap_pct": -0.51,
+        "monthly_spend_idr": 159432
       },
       {
         "id": 30,
         "name": "Bawang Merah",
         "unit": "Rp./Kg",
         "monthly_qty": 1.0,
-        "price_today_idr": 33727,
-        "gap_pct": 2.5,
-        "monthly_spend_idr": 33727
+        "price_today_idr": 33254,
+        "gap_pct": 1.06,
+        "monthly_spend_idr": 33254
       },
       {
         "id": 32,
         "name": "Cabai Merah Keriting",
         "unit": "Rp./Kg",
         "monthly_qty": 0.5,
-        "price_today_idr": 65500,
-        "gap_pct": 12.49,
-        "monthly_spend_idr": 32750
+        "price_today_idr": 61007,
+        "gap_pct": 4.77,
+        "monthly_spend_idr": 30504
       },
       {
         "id": 35,
         "name": "Daging Ayam Ras",
         "unit": "Rp./Kg",
         "monthly_qty": 4.0,
-        "price_today_idr": 38130,
-        "gap_pct": 1.27,
-        "monthly_spend_idr": 152520
+        "price_today_idr": 37886,
+        "gap_pct": 0.62,
+        "monthly_spend_idr": 151544
       },
       {
         "id": 36,
         "name": "Telur Ayam Ras",
         "unit": "Rp./Kg",
         "monthly_qty": 3.0,
-        "price_today_idr": 26523,
-        "gap_pct": 1.11,
-        "monthly_spend_idr": 79569
+        "price_today_idr": 26275,
+        "gap_pct": 0.17,
+        "monthly_spend_idr": 78825
       },
       {
         "id": 37,
         "name": "Gula Konsumsi",
         "unit": "Rp./Kg",
         "monthly_qty": 1.5,
-        "price_today_idr": 18262,
-        "gap_pct": -0.07,
-        "monthly_spend_idr": 27393
+        "price_today_idr": 18402,
+        "gap_pct": 0.7,
+        "monthly_spend_idr": 27603
       },
       {
         "id": 38,
         "name": "Minyak Goreng Kemasan",
         "unit": "Rp./Liter",
         "monthly_qty": 2.0,
-        "price_today_idr": 21333,
-        "gap_pct": -2.01,
-        "monthly_spend_idr": 42666
+        "price_today_idr": 21776,
+        "gap_pct": 0.03,
+        "monthly_spend_idr": 43552
       }
     ],
     "source": "Badan Pangan Nasional RI (Jawa Tengah) + World Bank CPI Live",
     "live": true,
-    "updated_at": "2026-12-07T01:54:35.151345+00:00"
+    "updated_at": "2026-12-07T12:50:31.734774+00:00"
   },
   "normalization_stats": {
     "method": "StandardScaler (Z-Score: z = (x - μ) / σ) + Min-Max [0, 1] Reference",
     "fit_scope": "Dihitung strictly pada X_train (N = 800000) — Zero Holdout Leakage",
-    "feature_count": 20,
+    "feature_count": 21,
     "features": [
       {
         "key": "Monthly_Rent",
         "label": "Tarif Sewa Bulanan (Rp)",
-        "mean": 1325773.75,
-        "std": 538327.4283,
+        "mean": 1325380.0625,
+        "std": 537843.8022,
         "min": 650000.0,
         "max": 2400000.0,
         "median": 1100000.0
@@ -880,8 +887,8 @@
       {
         "key": "Basic_Living_Cost",
         "label": "Harga Pokok Hidup KHL (Rp)",
-        "mean": 1207070.5938,
-        "std": 822774.4515,
+        "mean": 1207501.1562,
+        "std": 823467.7925,
         "min": 50000.0,
         "max": 12000000.0,
         "median": 975000.0
@@ -889,8 +896,8 @@
       {
         "key": "Dependents_Count",
         "label": "Jumlah Tanggungan (Orang)",
-        "mean": 1.0601,
-        "std": 1.2709,
+        "mean": 1.0605,
+        "std": 1.2704,
         "min": 0.0,
         "max": 5.0,
         "median": 1.0
@@ -898,8 +905,8 @@
       {
         "key": "Dependent_Support_Cost",
         "label": "Beban Tanggungan Keluarga (Rp)",
-        "mean": 416580.7812,
-        "std": 509615.3118,
+        "mean": 416886.7188,
+        "std": 509492.3213,
         "min": 0.0,
         "max": 2500000.0,
         "median": 200000.0
@@ -907,16 +914,16 @@
       {
         "key": "Per_Capita_Income",
         "label": "Pendapatan Per Kapita (Rp)",
-        "mean": 2443905.6324,
-        "std": 2067175.4154,
+        "mean": 2442722.3941,
+        "std": 2066197.539,
         "min": 128357.03,
         "max": 24000000.0,
-        "median": 1848249.0272
+        "median": 1847290.6404
       },
       {
         "key": "Rent_to_Income_Ratio",
         "label": "Rent-to-Income Ratio",
-        "mean": 0.4135,
+        "mean": 0.4134,
         "std": 0.1385,
         "min": 0.1,
         "max": 0.88,
@@ -925,44 +932,53 @@
       {
         "key": "Living_Cost_Ratio",
         "label": "Rasio Biaya Pokok / Gaji",
-        "mean": 0.3807,
-        "std": 0.2482,
+        "mean": 0.3806,
+        "std": 0.2481,
         "min": 0.0319,
         "max": 2.2658,
-        "median": 0.3157
+        "median": 0.3158
       },
       {
         "key": "Income_Est",
         "label": "Estimasi Pendapatan (Rp)",
-        "mean": 3677322.6229,
-        "std": 2300207.2682,
+        "mean": 3677426.8345,
+        "std": 2299455.0435,
         "min": 738636.3636,
         "max": 24000000.0,
-        "median": 3089887.6404
+        "median": 3090507.7263
       },
       {
         "key": "Discretionary_Cash",
         "label": "Sisa Kas Bebas Riil (Rp)",
-        "mean": 410956.1479,
-        "std": 4136305.9722,
-        "min": -150053571.4286,
-        "max": 20431500.0,
-        "median": 335010.7599
+        "mean": 449644.1095,
+        "std": 4071828.0066,
+        "min": -150436373.3906,
+        "max": 20375000.0,
+        "median": 351871.4324
       },
       {
         "key": "Medical_Shock_Cost",
         "label": "Harga Obat / Medis Raw (Rp)",
-        "mean": 526066.6125,
-        "std": 4966214.5738,
+        "mean": 523674.0563,
+        "std": 4918078.0153,
         "min": 0.0,
         "max": 150000000.0,
         "median": 0.0
       },
       {
+        "key": "Non_Claim_Personal_Cost",
+        "label": "Biaya Pribadi Non-Klaim (Transport/Non-Fornas, Rp)",
+        "mean": 0.0,
+        "std": 1.0,
+        "min": 0.0,
+        "max": 0.0,
+        "median": 0.0
+      },
+      {
         "key": "Effective_Medical_OOP",
         "label": "Beban Obat Riil OOP (Rp)",
-        "mean": 316941.35,
-        "std": 3707488.0323,
+        "mean": 278014.7875,
+        "std": 3634922.1613,
         "min": 0.0,
         "max": 150000000.0,
         "median": 0.0
@@ -970,7 +986,7 @@
       {
         "key": "Medical_Visit_Count",
         "label": "Riwayat Berobat 3 Bln (x)",
-        "mean": 0.5575,
+        "mean": 0.5571,
         "std": 1.0056,
         "min": 0.0,
         "max": 7.0,
@@ -979,17 +995,17 @@
       {
         "key": "BPJS_Savings",
         "label": "Penghematan BPJS (Rp)",
-        "mean": 209920.8875,
-        "std": 2855868.7559,
+        "mean": 246449.3125,
+        "std": 3333333.5165,
         "min": 0.0,
-        "max": 127500000.0,
+        "max": 150000000.0,
         "median": 0.0
       },
       {
         "key": "Late_History_Count",
         "label": "Riwayat Telat Bayar (x)",
-        "mean": 0.6043,
-        "std": 0.773,
+        "mean": 0.6038,
+        "std": 0.7722,
         "min": 0.0,
         "max": 5.0,
         "median": 0.0
@@ -997,26 +1013,26 @@
       {
         "key": "Water_pH",
         "label": "Kadar pH Air Sumur",
-        "mean": 6.6395,
+        "mean": 6.6402,
         "std": 0.7019,
         "min": 4.2,
         "max": 8.6,
-        "median": 6.7
+        "median": 6.71
       },
       {
         "key": "DXY_Index",
         "label": "Indeks Dolar AS (DXY)",
-        "mean": 104.5094,
+        "mean": 104.5102,
         "std": 1.3927,
         "min": 98.5,
-        "max": 111.0,
+        "max": 110.82,
         "median": 104.49
       },
       {
         "key": "USD_IDR_Rate",
         "label": "Kurs USD/IDR (Rp)",
-        "mean": 16012.5166,
-        "std": 392.2173,
+        "mean": 16012.4323,
+        "std": 392.2726,
         "min": 14900.0,
         "max": 17900.0,
         "median": 16010.0
@@ -1024,29 +1040,29 @@
       {
         "key": "JPY_Vol_Idx",
         "label": "Volatilitas JPY (%)",
-        "mean": 16.489,
-        "std": 3.3912,
-        "min": 5.22,
+        "mean": 16.4894,
+        "std": 3.3914,
+        "min": 4.54,
         "max": 29.0,
         "median": 16.45
       },
       {
         "key": "IHSG_Composite",
         "label": "Indeks IHSG",
-        "mean": 7469.665,
-        "std": 288.4699,
+        "mean": 7469.8702,
+        "std": 288.5262,
         "min": 6024.51,
         "max": 8200.0,
-        "median": 7470.16
+        "median": 7470.47
       },
       {
         "key": "Macro_Stress_Idx",
         "label": "Indeks Tekanan Makro",
-        "mean": 0.046,
-        "std": 0.3558,
-        "min": -1.4755,
+        "mean": 0.0459,
+        "std": 0.356,
+        "min": -1.4678,
         "max": 1.6026,
-        "median": 0.0422
+        "median": 0.0423
       }
     ]
   },
@@ -1087,14 +1103,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 38.87,
-      "p_env_pct": 52.73,
-      "p_fin_pct": 22.06,
+      "prob_default_pct": 32.95,
+      "p_env_pct": 49.44,
+      "p_fin_pct": 21.8,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1135,14 +1151,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 36.61,
-      "p_env_pct": 53.4,
-      "p_fin_pct": 20.11,
+      "prob_default_pct": 39.57,
+      "p_env_pct": 54.71,
+      "p_fin_pct": 20.66,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1183,14 +1199,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.5,
         "Late_History_Count": 1,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
       "prob_default_pct": 24.67,
-      "p_env_pct": 39.05,
-      "p_fin_pct": 21.99,
+      "p_env_pct": 38.26,
+      "p_fin_pct": 22.08,
       "tier": "Tier 2: Waspada",
       "severity": "warning",
       "action": "Periksa keluhan fasilitas kamar (AC/air) & kirim pengingat ramah H-10."
@@ -1231,13 +1247,13 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.65,
-      "p_env_pct": 33.35,
+      "prob_default_pct": 8.55,
+      "p_env_pct": 32.48,
       "p_fin_pct": 5.11,
       "tier": "Tier 1: Aman",
       "severity": "success",
@@ -1279,14 +1295,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1327,14 +1343,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.75,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.76,
+      "prob_default_pct": 8.65,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.66,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1375,14 +1391,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1423,14 +1439,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.75,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.76,
+      "prob_default_pct": 8.65,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.66,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1471,14 +1487,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1519,14 +1535,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.75,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.76,
+      "prob_default_pct": 8.65,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.66,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1567,14 +1583,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1615,14 +1631,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.75,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.76,
+      "prob_default_pct": 8.65,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.66,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1663,14 +1679,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.75,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.76,
+      "prob_default_pct": 8.65,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.66,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1711,14 +1727,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1759,14 +1775,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.67,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.03,
+      "prob_default_pct": 8.61,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.56,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1807,14 +1823,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.67,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.03,
+      "prob_default_pct": 8.61,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.56,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1855,14 +1871,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.67,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.03,
+      "prob_default_pct": 8.61,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 5.56,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1903,14 +1919,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1951,14 +1967,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -1999,14 +2015,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.34,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.47,
-      "p_env_pct": 32.5,
-      "p_fin_pct": 4.81,
+      "prob_default_pct": 8.17,
+      "p_env_pct": 30.76,
+      "p_fin_pct": 4.62,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -2047,14 +2063,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.7,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.47,
+      "prob_default_pct": 8.52,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 4.98,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -2095,14 +2111,14 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.7,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.47,
+      "prob_default_pct": 8.52,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 4.98,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
@@ -2143,25 +2159,26 @@
         "Support_Distant_Family": 0,
         "Rent_to_Income_Ratio": 0.41,
         "Late_History_Count": 0,
-        "DXY_Index": 105.01,
-        "USD_IDR_Rate": 18415.0,
-        "JPY_Vol_Idx": 4.39,
-        "IHSG_Composite": 5410.69
+        "DXY_Index": 104.66,
+        "USD_IDR_Rate": 18385.0,
+        "JPY_Vol_Idx": 4.6,
+        "IHSG_Composite": 5357.99
       },
-      "prob_default_pct": 8.7,
-      "p_env_pct": 33.35,
-      "p_fin_pct": 5.47,
+      "prob_default_pct": 8.52,
+      "p_env_pct": 32.48,
+      "p_fin_pct": 4.98,
       "tier": "Tier 1: Aman",
       "severity": "success",
       "action": "Stabil; pertahankan layanan rutin & monitoring H-10."
     }
   ],
   "edge_surrogate": {
-    "intercept": -0.552645,
+    "intercept": -0.599186,
     "num_cols": [
       "Water_pH",
       "Medical_Shock_Cost",
       "Medical_Visit_Count",
+      "Non_Claim_Personal_Cost",
       "Effective_Medical_OOP",
       "BPJS_Savings",
       "DXY_Index",
@@ -2187,60 +2204,62 @@
       "Late_Rent_Interact"
     ],
     "num_mean": [
-      6.639523,
-      526066.6125,
-      0.557503,
-      316941.35,
-      209920.8875,
-      104.509365,
-      16012.516612,
-      16.48897,
-      7469.664995,
-      0.24954,
-      0.308698,
-      0.045967,
-      1325773.75,
-      1207070.59375,
-      0.380662,
-      1.060131,
-      0.368619,
-      0.206508,
-      0.16718,
-      416580.78125,
-      2443905.632364,
-      0.413544,
-      0.604251,
-      3677322.622904,
-      410956.147904,
-      0.252894
+      6.640203,
+      523674.05625,
+      0.557122,
+      0.0,
+      278014.7875,
+      246449.3125,
+      104.510186,
+      16012.432312,
+      16.489414,
+      7469.870187,
+      0.249293,
+      0.308978,
+      0.045943,
+      1325380.0625,
+      1207501.15625,
+      0.380641,
+      1.060471,
+      0.369227,
+      0.206619,
+      0.166928,
+      416886.71875,
+      2442722.394051,
+      0.413404,
+      0.60382,
+      3677426.834491,
+      449644.109491,
+      0.252638
     ],
     "num_scale": [
-      0.70187,
-      4966214.573781,
-      1.0056,
-      3707488.032309,
-      2855868.755927,
-      1.392701,
-      392.217293,
-      3.391225,
-      288.469852,
-      0.432747,
-      0.461956,
-      0.355759,
-      538327.428301,
-      822774.451542,
-      0.248185,
-      1.270891,
-      0.48243,
-      0.404799,
-      0.373136,
-      509615.311754,
-      2067175.415449,
-      0.138513,
-      0.773041,
-      2300207.268233,
-      4136305.972206,
-      0.354653
+      0.7019,
+      4918078.01534,
+      1.005587,
+      1.0,
+      3634922.161296,
+      3333333.516456,
+      1.392668,
+      392.272605,
+      3.391408,
+      288.526189,
+      0.432603,
+      0.462072,
+      0.355958,
+      537843.802188,
+      823467.792516,
+      0.248112,
+      1.270378,
+      0.482596,
+      0.40488,
+      0.372911,
+      509492.321285,
+      2066197.538969,
+      0.138451,
+      0.772249,
+      2299455.043538,
+      4071828.006642,
+      0.354315
     ],
     "cat_cols": [
       "Water_Source",
@@ -2282,6 +2301,7 @@
       "num__Water_pH",
       "num__Medical_Shock_Cost",
       "num__Medical_Visit_Count",
+      "num__Non_Claim_Personal_Cost",
       "num__Effective_Medical_OOP",
       "num__BPJS_Savings",
       "num__DXY_Index",
@@ -2315,119 +2335,122 @@
       "cat__Electricity_Model_Token Mandiri"
     ],
     "weights": [
-      -0.002334,
-      1.314244,
-      0.15215,
-      2.376578,
-      -0.821701,
-      0.017438,
-      0.014591,
-      0.007917,
-      -0.013353,
-      0.173097,
-      0.156422,
-      0.022304,
-      -0.391734,
-      -0.299327,
-      0.36355,
-      0.613448,
-      0.166554,
-      0.068907,
-      0.015381,
-      -0.005494,
-      0.2146,
-      0.625087,
-      0.848289,
-      0.843851,
-      -1.549726,
-      -0.039782,
-      0.010354,
-      0.002088,
-      -0.491478,
-      -0.212034,
-      -0.04639,
-      0.044392,
-      0.047628,
-      0.002477
+      0.000733,
+      1.290898,
+      0.063226,
+      0.0,
+      2.549312,
+      -0.885239,
+      0.013711,
+      0.012935,
+      0.016234,
+      -0.016594,
+      0.175284,
+      0.146534,
+      0.023505,
+      -0.410155,
+      -0.314658,
+      0.35922,
+      0.592714,
+      0.162286,
+      0.068641,
+      0.0213,
+      -0.006507,
+      0.200325,
+      0.62218,
+      0.854118,
+      0.909199,
+      -1.6437,
+      -0.04741,
+      0.017643,
+      0.021099,
+      -0.491112,
+      -0.219419,
+      0.10825,
+      0.04339,
+      0.013964,
+      -0.002386
     ],
     "w_env": 0.45,
     "w_fin": 0.55,
     "env_surrogate": {
-      "intercept": -0.611482,
+      "intercept": -0.671158,
       "weights": [
-        -0.014469,
-        3.851658,
-        0.592739,
-        -1.635158,
-        -2.135081,
-        0.012836,
-        0.014801,
-        -0.002877,
-        -0.01837,
-        0.129498,
-        0.085999,
-        0.019182,
-        0.138835,
-        0.210137,
-        0.001358,
-        -0.001943,
-        -0.000348,
-        -0.000208,
-        0.000459,
-        0.132161,
-        -0.001454,
-        0.007839,
-        0.005005,
-        -0.588303,
-        1.06233,
-        0.004705,
-        0.015412,
-        -0.036851,
-        -0.311207,
-        -0.104858,
-        -0.657165,
-        0.171774,
-        0.163089,
-        0.017313
+        -0.011776,
+        2.971811,
+        0.479553,
+        0.0,
+        -1.187746,
+        -2.126968,
+        0.010868,
+        0.013166,
+        0.003264,
+        -0.019609,
+        0.133921,
+        0.078774,
+        0.019786,
+        0.101151,
+        0.152533,
+        0.001596,
+        -0.003543,
+        -0.000107,
+        -0.000402,
+        0.000374,
+        0.097929,
+        -0.002499,
+        0.007515,
+        0.004802,
+        -0.427404,
+        0.762474,
+        0.005043,
+        0.015373,
+        -0.027738,
+        -0.310177,
+        -0.111945,
+        -0.483893,
+        0.179879,
+        0.140598,
+        0.015281
       ]
     },
     "fin_surrogate": {
-      "intercept": -0.985282,
+      "intercept": -1.023932,
       "weights": [
-        0.004479,
-        2.940557,
-        0.467949,
-        -1.209154,
-        -1.586093,
-        -0.000542,
-        0.000157,
-        0.001863,
-        -0.000105,
-        -0.004386,
-        0.004056,
-        0.00039,
-        -0.01766,
-        0.189666,
-        0.374407,
-        0.495923,
-        0.110909,
-        0.049927,
-        0.018453,
-        0.378186,
-        0.166246,
-        0.527725,
-        0.691405,
-        -0.437408,
-        0.758532,
-        0.072927,
-        0.002797,
-        -0.000672,
-        -0.001991,
-        0.002768,
-        -0.599914,
-        0.138015,
-        -0.006606,
-        0.000922
+        0.002852,
+        2.383647,
+        0.412209,
+        0.0,
+        -0.933494,
+        -1.711384,
+        -0.000728,
+        0.000403,
+        0.001691,
+        3.5e-05,
+        -0.004819,
+        0.003317,
+        0.000305,
+        -0.042631,
+        0.139845,
+        0.369944,
+        0.505136,
+        0.118554,
+        0.051905,
+        0.023504,
+        0.342921,
+        0.167716,
+        0.532219,
+        0.708891,
+        -0.337527,
+        0.577162,
+        0.0585,
+        0.001463,
+        -0.001735,
+        -0.003083,
+        -1.8e-05,
+        -0.529567,
+        0.137328,
+        -0.014999,
+        0.000697
       ]
     }
   }

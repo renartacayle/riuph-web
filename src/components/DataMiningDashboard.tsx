@@ -40,7 +40,7 @@ interface DataMiningDashboardProps {
 
 type ActiveTab = 'overview' | 'simulator' | 'diagnostics' | 'csv';
 
-const DEFAULT_PYTHON_API = 'https://range-comes-map-monsters.trycloudflare.com';
+const DEFAULT_PYTHON_API = 'https://api-ml.riuph.me';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
 
 const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
@@ -61,7 +61,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [pythonApiUrl, setPythonApiUrl] = useState<string>(() => {
     if (typeof window === 'undefined') return DEFAULT_PYTHON_API;
     const saved = localStorage.getItem('riuph_dm_api_url');
-    if (!saved || saved === LOCAL_PYTHON_API) return DEFAULT_PYTHON_API;
+    if (!saved || saved === LOCAL_PYTHON_API || saved.includes('.trycloudflare.com')) {
+      return DEFAULT_PYTHON_API;
+    }
     return saved;
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);

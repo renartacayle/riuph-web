@@ -52,7 +52,7 @@ interface DataMiningDashboardProps {
   onBackHome: () => void;
 }
 
-type ActiveTab = 'overview' | 'dummy' | 'tester' | 'simulator' | 'diagnostics' | 'csv';
+type ActiveTab = 'overview' | 'dummy' | 'simulator' | 'diagnostics' | 'csv';
 
 interface TesterLogEntry {
   id: string;
@@ -293,14 +293,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [csvBusy, setCsvBusy] = useState<boolean>(false);
   const [csvTrainMessage, setCsvTrainMessage] = useState<string | null>(null);
 
-  // Ensure light color-scheme and hide floating fox companion while viewing editorial dashboard
+  // Ensure light color-scheme while keeping floating Fox companion visible
   useEffect(() => {
     const prev = document.documentElement.style.colorScheme;
     document.documentElement.style.colorScheme = 'light';
-    document.documentElement.dataset.hideFox = 'true';
+    delete document.documentElement.dataset.hideFox;
     return () => {
       document.documentElement.style.colorScheme = prev || 'dark';
-      delete document.documentElement.dataset.hideFox;
     };
   }, []);
 
@@ -979,60 +978,85 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
-      {/* Ringkasan Keuangan & Audit Teknis */}
-      <div className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
+      {/* Bobot AI, Dekomposisi Hierarkis & Ringkasan Keuangan */}
+      <div
+        data-fox-surface="true"
+        className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-            {advancedMode ? 'Dekomposisi Arsitektur Hierarkis & Keuangan' : 'Ringkasan Kapasitas Keuangan'}
+            Bobot AI &amp; Dekomposisi Model ML (XGBoost → RF)
           </div>
-          {!advancedMode && (
-            <button
-              type="button"
-              onClick={() => setAdvancedMode(true)}
-              className="text-[10px] font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
-            >
-              Detail ML →
-            </button>
-          )}
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0]">
+            Bobot Voting: Lingkungan {Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.45) * 100)}% · Finansial{' '}
+            {Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.55) * 100)}%
+          </span>
         </div>
-        {advancedMode && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            {[
-              {
-                label: 'Level 1A · XGBoost Environment',
-                pct: prediction.stage_breakdown.level1_env_expert_pct,
-              },
-              {
-                label: 'Level 1B · XGBoost Financial',
-                pct: prediction.stage_breakdown.level1_fin_expert_pct,
-              },
-              {
-                label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.5) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.5) * 100)})`,
-                pct: prediction.stage_breakdown.level2_soft_vote_pct,
-              },
-              {
-                label: 'Level 3 · RF Meta-Arbitrator',
-                pct: prediction.stage_breakdown.level3_rf_final_pct,
-              },
-            ].map((s) => (
-              <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[#5C5B57] truncate">{s.label}</span>
-                  <span className="font-mono font-semibold text-[#161615] tabular-nums">
-                    {s.pct.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
-                  <div
-                    className="h-full bg-[#161615]"
-                    style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
-                  />
-                </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {[
+            {
+              label: 'Level 1A · XGBoost Environment',
+              pct: prediction.stage_breakdown.level1_env_expert_pct,
+            },
+            {
+              label: 'Level 1B · XGBoost Financial',
+              pct: prediction.stage_breakdown.level1_fin_expert_pct,
+            },
+            {
+              label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.45) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.55) * 100)})`,
+              pct: prediction.stage_breakdown.level2_soft_vote_pct,
+            },
+            {
+              label: 'Level 3 · RF Meta-Arbitrator',
+              pct: prediction.stage_breakdown.level3_rf_final_pct,
+            },
+          ].map((s) => (
+            <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[#5C5B57] truncate">{s.label}</span>
+                <span className="font-mono font-semibold text-[#161615] tabular-nums">
+                  {s.pct.toFixed(1)}%
+                </span>
               </div>
-            ))}
+              <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
+                <div
+                  className="h-full bg-[#161615]"
+                  style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {artifacts.feature_importance && artifacts.feature_importance.length > 0 && (
+          <div className="pt-2 border-t border-[#EAEAEA] space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+              Bobot Fitur Teratas AI (Feature Importance RF Meta-Arbitrator)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
+              {artifacts.feature_importance.slice(0, 6).map((fi) => {
+                const maxPct = artifacts.feature_importance[0]?.importance_pct || 30;
+                const widthPct = Math.min(100, (fi.importance_pct / maxPct) * 100);
+                return (
+                  <div key={fi.key} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#161615] truncate">{fi.feature}</span>
+                      <span className="font-mono font-semibold text-[#5C5B57] tabular-nums shrink-0">
+                        {fi.importance_pct.toFixed(2)}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
+                      <div className="h-full bg-[#161615]" style={{ width: `${widthPct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-[11px] font-mono text-[#5C5B57]">
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
           <div>Est. Gaji: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
           <div>
             Per Kapita:{' '}
@@ -1066,7 +1090,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </strong>
           </div>
           <div>
-            Beban Obat Riil:{' '}
+            Harga Obat Full:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(
+                prediction.audit_metrics.raw_medical_cost_idr ?? formInput.Medical_Shock_Cost
+              )}
+            </strong>
+          </div>
+          <div>
+            Beban Obat OOP:{' '}
             {formatIdr(
               prediction.audit_metrics.effective_medical_oop_idr ?? formInput.Medical_Shock_Cost
             )}
@@ -1432,12 +1464,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">
-            Harga Obat &amp; Biaya Berobat (Rp)
+            Harga Obat &amp; Biaya Berobat Full (Rp · Bebas Min/Max)
           </label>
           <ThousandNumberInput
-            ariaLabel="Harga Obat dan Biaya Berobat (Rp)"
+            ariaLabel="Harga Obat dan Biaya Berobat Full (Rp)"
             min={0}
-            max={50000000}
             value={formInput.Medical_Shock_Cost}
             onValueChange={(_, cost) =>
               updateFormInput((p) => ({
@@ -1931,8 +1962,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           {[
             { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
-            { id: 'tester' as const, label: `Penguji · Diblur (${testerTierCounts.total + testerLogs.length})`, icon: EyeOff },
-            { id: 'simulator' as const, label: 'Simulasi', icon: Sliders },
+            { id: 'simulator' as const, label: 'Simulasi & Penguji (Diblur)', icon: Sliders },
             ...(advancedMode
               ? [
                   { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
@@ -2252,33 +2282,51 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           </div>
         )}
 
-        {/* ================= TAB 1C: DEDICATED TESTER PAGE (BLURRED / ANONYMIZED NAMES) ================= */}
-        {activeTab === 'tester' && (
+        {/* ================= TAB 2: UNIFIED SIMULASI & PENGUJI PRIVAT (NAMA DIBLUR + FIREBASE DISCLAIMER) ================= */}
+        {activeTab === 'simulator' && (
           <div className="space-y-6">
-            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+            <section
+              data-fox-surface="true"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.05em] text-[#346538]">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Privasi Penguji Aktif · Anti-Doxxing</span>
+                    <span>Simulasi Risiko &amp; Pengujian Terproteksi · {selectedTenantLabel}</span>
                   </div>
                   <h2 className="font-serif text-2xl font-medium text-[#161615]">
-                    Halaman Tes Publik (Nama Penguji &amp; Subjek Diblur)
+                    Simulasi Risiko Gagal Bayar &amp; Uji Penguji (Identitas Diblur)
                   </h2>
-                  <p className="text-xs text-[#787774] max-w-[70ch]">
-                    Halaman khusus bagi orang yang mencoba/mengetes model. Seluruh nama penguji maupun nama subjek penghuni disamarkan di DOM (<code className="font-mono text-[#161615]">O**** W*****</code>) sekaligus diberi efek blur visual agar privasi penguji terjaga.
-                  </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0]">
                   <EyeOff className="w-3.5 h-3.5" />
-                  <span>Identitas Diblur Otomatis</span>
+                  <span>{pythonOnline ? 'Python XGBoost-RF Live' : 'Edge Surrogate Live'}</span>
                 </span>
+              </div>
+
+              {/* Disclaimer Privasi & Penyimpanan Firebase (Non-Publik) */}
+              <div
+                role="note"
+                aria-label="Disclaimer privasi penyimpanan data penguji di Firebase"
+                className="p-4 rounded-md bg-[#FBF3DB] border border-[#EDD99E] text-xs text-[#161615] space-y-1"
+              >
+                <div className="font-mono font-semibold text-[#956400] uppercase text-[11px]">
+                  Disclaimer Privasi &amp; Penyimpanan Internal Firebase (Non-Publik)
+                </div>
+                <p className="leading-relaxed text-[#5C5B57]">
+                  Seluruh data uji dan identitas penguji disimpan secara privat di basis data{' '}
+                  <strong className="text-[#161615]">Firebase</strong> dan{' '}
+                  <strong className="text-[#161615]">tidak ditampilkan secara publik</strong>. Nama penguji otomatis{' '}
+                  <strong className="text-[#161615]">disensor (████) &amp; diblur</strong>, dan data hanya digunakan untuk{' '}
+                  <strong className="text-[#161615]">keperluan verifikasi serta evaluasi akurasi Machine Learning</strong>.
+                </p>
               </div>
 
               <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex-1 space-y-1">
                   <label htmlFor="tester-name-input" className="block text-xs font-medium text-[#161615]">
-                    Nama / Inisial Anda Saat Mengetes (Akan Diblur di Riwayat Tes)
+                    Nama / Inisial Penguji (Otomatis Disensor &amp; Diblur · Tidak Dipublikasikan)
                   </label>
                   <input
                     id="tester-name-input"
@@ -2292,7 +2340,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   />
                 </div>
                 <div className="sm:w-64 p-3 rounded-md bg-white border border-[#E5E5E0] space-y-1">
-                  <div className="text-[10px] font-mono uppercase text-[#787774]">Pratinjau Tampilan Publik:</div>
+                  <div className="text-[10px] font-mono uppercase text-[#787774]">Status Tampilan Identitas:</div>
                   <div className="flex items-center gap-2">
                     <span
                       aria-label="Nama penguji tersamar dan diblur"
@@ -2300,7 +2348,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     >
                       {maskAndBlurName(testerNameInput || 'Penguji Anonim')}
                     </span>
-                    <span className="text-[10px] font-mono text-[#787774]">(Disensor &amp; Diblur)</span>
+                    <span className="text-[10px] font-mono text-[#346538]">Privat (Non-Publik)</span>
                   </div>
                 </div>
               </div>
@@ -2311,49 +2359,41 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
             </div>
 
-            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-semibold text-[#161615]">
-                    Riwayat Uji Coba Penguji (Nama Diblur · {testerLogs.length} Tes Sesi Ini)
-                  </h3>
-                  <p className="text-xs text-[#787774]">
-                    Setiap klik tombol prediksi/preset pada halaman tes atau simulator otomatis tercatat dengan identitas diblur.
-                  </p>
-                </div>
-                {testerLogs.length > 0 && (
+            {testerLogs.length > 0 && (
+              <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-[#161615]">
+                      Catatan Uji Sesi Browser Anda (Privat Lokal · Identitas Diblur · {testerLogs.length} Tes)
+                    </h3>
+                    <p className="text-xs text-[#787774]">
+                      Hanya terlihat di sesi browser Anda sendiri; tidak dipublikasikan ke pengguna lain.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setTesterLogs([])}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#D8D7D2] hover:border-[#9F2F2D] text-xs font-mono text-[#5C5B57] hover:text-[#9F2F2D] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Bersihkan Log Tes</span>
+                    <span>Bersihkan Catatan</span>
                   </button>
-                )}
-              </div>
+                </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
-                      <th className="py-2 pr-3">Waktu</th>
-                      <th className="py-2 px-3">Nama Penguji (Diblur)</th>
-                      <th className="py-2 px-3">Subjek / Skenario (Diblur)</th>
-                      <th className="py-2 px-3 text-right">Sewa / Tanggungan / Obat</th>
-                      <th className="py-2 px-3 text-right">Skor Risiko</th>
-                      <th className="py-2 pl-3">Hasil Tier SLA</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#EAEAEA]">
-                    {testerLogs.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-6 text-center text-xs text-[#787774]">
-                          Belum ada riwayat tes manual di sesi ini. Isi parameter di atas lalu klik tombol hitung untuk mencatat hasil tes anonim.
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
+                        <th className="py-2 pr-3">Waktu</th>
+                        <th className="py-2 px-3">Penguji (Diblur)</th>
+                        <th className="py-2 px-3">Skenario (Diblur)</th>
+                        <th className="py-2 px-3 text-right">Sewa / Tanggungan / Obat Full</th>
+                        <th className="py-2 px-3 text-right">Skor Risiko</th>
+                        <th className="py-2 pl-3">Hasil Tier SLA</th>
                       </tr>
-                    ) : (
-                      testerLogs.map((log) => (
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA]">
+                      {testerLogs.map((log) => (
                         <tr key={log.id} className="hover:bg-[#FBFBFA]">
                           <td className="py-3 pr-3 font-mono text-[#787774] whitespace-nowrap">{log.timestamp}</td>
                           <td className="py-3 px-3">
@@ -2378,119 +2418,97 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             </span>
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-[#161615]">
-                    Daftar Akun / Orang yang Mengetes Sistem (Semua Nama &amp; Email Disensor + Diblur · {filteredTesterTenants.length} Akun Uji)
-                  </h3>
-                  <p className="text-xs text-[#787774]">
-                    Menampilkan akun uji &amp; sesi pengetesan (<code className="font-mono text-[#161615]">Google User</code>, <code className="font-mono text-[#161615]">Test Tenant</code>, <code className="font-mono text-[#161615]">AntiAbuse</code>, <code className="font-mono text-[#161615]">Referral</code>) tanpa menampilkan nama asli atau email secara terbuka.
-                  </p>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
-                  Sensor Blok █ + CSS Blur 7px
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
-                      <th className="py-2 pr-3">ID Tes</th>
-                      <th className="py-2 px-3">Nama Penguji (Disensor &amp; Diblur)</th>
-                      <th className="py-2 px-3">Email (Disensor &amp; Diblur)</th>
-                      <th className="py-2 px-3 text-right">Skor Risiko</th>
-                      <th className="py-2 px-3">Tier SLA</th>
-                      <th className="py-2 pl-3 text-right">Uji Ulang</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#EAEAEA]">
-                    {filteredTesterTenants.map((t, i) => (
-                      <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA]">
-                        <td className="py-2.5 pr-3 font-mono text-[#787774]">TEST-{String(i + 1).padStart(2, '0')}</td>
-                        <td className="py-2.5 px-3">
-                          <span className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
-                            {maskAndBlurName(t.name)}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-[#787774]">
-                          <span className="blur-[6px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
-                            {maskEmail(t.email)}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums">
-                          {t.prob_default_pct.toFixed(2)}%
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}>
-                            {t.tier}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updated: PredictionInput = {
-                                ...t.features,
-                                DXY_Index: macro.DXY_Index,
-                                USD_IDR_Rate: macro.USD_IDR_Rate,
-                                JPY_Vol_Idx: macro.JPY_Vol_Idx,
-                                IHSG_Composite: macro.IHSG_Composite,
-                              };
-                              setSelectedTenantLabel(`Subjek Uji #${String(i + 1).padStart(2, '0')}`);
-                              setFormInput(updated);
-                              setCustomIncomeInput(
-                                String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
-                              );
-                              void runPrediction(updated, {
-                                recordLog: true,
-                                subjectLabel: t.name,
-                              });
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F7F6F3] hover:bg-[#161615] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] hover:text-white transition-colors cursor-pointer"
-                          >
-                            <span>Tes Profil</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                        </td>
+              </section>
+            )}
+
+            {advancedMode && filteredTesterTenants.length > 0 && (
+              <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-semibold text-[#161615]">
+                      Verifikasi ML Internal Firebase (Disensor &amp; Diblur · {filteredTesterTenants.length} Akun Uji · Khusus Mode Teknis)
+                    </h3>
+                    <p className="text-xs text-[#787774]">
+                      Hanya tersedia pada Mode Teknis untuk verifikasi Machine Learning; seluruh nama dan email disensor penuh dan tidak ditampilkan secara publik.
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
+                    Sensor Blok █ + CSS Blur 7px
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
+                        <th className="py-2 pr-3">ID Verifikasi</th>
+                        <th className="py-2 px-3">Nama Penguji (Disensor &amp; Diblur)</th>
+                        <th className="py-2 px-3">Email (Disensor &amp; Diblur)</th>
+                        <th className="py-2 px-3 text-right">Skor Risiko</th>
+                        <th className="py-2 px-3">Tier SLA</th>
+                        <th className="py-2 pl-3 text-right">Verifikasi Ulang</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-        )}
-
-        {/* ================= TAB 2: INPUT NILAI & SIMULASI MANDIRI ================= */}
-        {activeTab === 'simulator' && (
-          <section className="space-y-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-                  Mode Input Mandiri · {selectedTenantLabel}
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA]">
+                      {filteredTesterTenants.map((t, i) => (
+                        <tr key={t.Tenant_ID} className="hover:bg-[#FBFBFA]">
+                          <td className="py-2.5 pr-3 font-mono text-[#787774]">ML-VER-{String(i + 1).padStart(2, '0')}</td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
+                              {maskAndBlurName(t.name)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-[#787774]">
+                            <span className="blur-[6px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
+                              {maskEmail(t.email)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-semibold tabular-nums">
+                            {t.prob_default_pct.toFixed(2)}%
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[t.severity]}`}>
+                              {t.tier}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pl-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated: PredictionInput = {
+                                  ...t.features,
+                                  DXY_Index: macro.DXY_Index,
+                                  USD_IDR_Rate: macro.USD_IDR_Rate,
+                                  JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                                  IHSG_Composite: macro.IHSG_Composite,
+                                };
+                                setSelectedTenantLabel(`Verifikasi ML #${String(i + 1).padStart(2, '0')}`);
+                                setFormInput(updated);
+                                setCustomIncomeInput(
+                                  String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
+                                );
+                                void runPrediction(updated, {
+                                  recordLog: true,
+                                  subjectLabel: t.name,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F7F6F3] hover:bg-[#161615] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <span>Tes Profil</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <h2 className="font-serif text-2xl font-medium text-[#161615] mt-0.5">
-                  Masukkan Nilai Penghuni &amp; Uji Probabilitas Gagal Bayar H-10
-                </h2>
-              </div>
-              <span className="text-xs font-mono text-[#787774]">
-                {pythonOnline ? 'Terhubung ke Flask XGBoost-RF Live' : 'Edge Surrogate Real-Time'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-7">{simulatorFormPanel}</div>
-              <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
-            </div>
-          </section>
+              </section>
+            )}
+          </div>
         )}
 
         {/* ================= TAB 3: DIAGNOSTICS, ROC & FEATURE IMPORTANCE ================= */}

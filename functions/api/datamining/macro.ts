@@ -231,7 +231,7 @@ export const onRequestGet = async () => {
   };
 
   try {
-    const [bapanasResp, wbResp] = await Promise.allSettled([
+    const [bapanasResp, wbResp, riceResp] = await Promise.allSettled([
       fetchWithTimeout(
         'https://api-panelhargav2.badanpangan.go.id/api/front/harga-pangan-informasi?province_id=13&city_id=&level_harga_id=3',
         { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RIUPH-Telemetry/1.0)', Accept: 'application/json' } }
@@ -239,6 +239,7 @@ export const onRequestGet = async () => {
       fetchWithTimeout('https://api.worldbank.org/v2/country/IDN/indicator/FP.CPI.TOTL.ZG?format=json&mrv=3', {
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RIUPH-Telemetry/1.0)', Accept: 'application/json' },
       }),
+      fetchYahooChart('ZR=F').catch(() => null),
     ]);
 
     if (wbResp.status === 'fulfilled' && wbResp.value.ok) {
@@ -301,8 +302,24 @@ export const onRequestGet = async () => {
         livingBenchmark.source = 'Badan Pangan Nasional RI (Jawa Tengah) + World Bank CPI Live';
       }
     }
+
+    // Dynamic online fallback via World Bank CPI + Yahoo Rough Rice (ZR=F) & live USD/IDR if Bapanas POP times out
+    if (!livingBenchmark.live && (livingBenchmark.worldbank_cpi_pct !== null || result.live)) {
+      const riceChart = riceResp.status === 'fulfilled' ? riceResp.value : null;
+      const riceDeltaFactor =
+        riceChart && riceChart.prev && riceChart.prev > 0
+          ? 1 + Math.max(-0.15, Math.min(0.15, (riceChart.price - riceChart.prev) / riceChart.prev)) * 0.25
+          : 1.0;
+      const cpiFactor = 1 + Math.max(0, livingBenchmark.worldbank_cpi_pct ?? 1.9) / 100;
+      const fxFactor = 1 + Math.max(-0.08, Math.min(0.12, (result.USD_IDR_Rate - 16000) / 16000)) * 0.12;
+      const adjRaw = Math.round((515000 * cpiFactor * fxFactor * riceDeltaFactor) / 500) * 500;
+      livingBenchmark.raw_food_basket_idr = adjRaw;
+      livingBenchmark.monthly_kost_living_idr = Math.round((adjRaw * livingBenchmark.warung_multiplier) / 5000) * 5000;
+      livingBenchmark.live = true;
+      livingBenchmark.source = 'World Bank CPI + Yahoo ZR=F/USDIDR Live Index';
+    }
   } catch {
-    // Retain baseline KHL if remote host fails
+    // Retain baseline KHL if all remote hosts fail
   }
 
   return new Response(

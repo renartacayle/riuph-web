@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Building2,
   ArrowRight,
@@ -25,7 +25,9 @@ import { Headquarters } from './types';
 import { ProjectDetailView } from './components/ProjectDetailView';
 import { InteractiveTerminal } from './components/InteractiveTerminal';
 import { AgySkillsHub } from './components/AgySkillsHub';
-import { DataMiningDashboard } from './components/DataMiningDashboard';
+const DataMiningDashboard = lazy(() =>
+  import('./components/DataMiningDashboard').then((m) => ({ default: m.DataMiningDashboard }))
+);
 import { Reveal, SpotlightCard } from './components/Reveal';
 import { playCyberClick, playGlitchZap } from './utils/cyberAudio';
 
@@ -223,7 +225,17 @@ export const App: React.FC = () => {
   };
 
   if (currentPath.startsWith('/datamining')) {
-    return <DataMiningDashboard onBackHome={() => navigateTo('/')} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-[100dvh] bg-[#FBFBFA] text-[#161615] flex items-center justify-center font-mono text-xs">
+            Memuat KostKu Risk Intelligence...
+          </div>
+        }
+      >
+        <DataMiningDashboard onBackHome={() => navigateTo('/')} />
+      </Suspense>
+    );
   }
 
   return (

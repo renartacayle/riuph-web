@@ -2996,6 +2996,19 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    const hideFox =
+      window.location.pathname.startsWith("/datamining") ||
+      document.documentElement.dataset.hideFox === "true";
+    if (hideFox) {
+      sprite.style.display = "none";
+      shadowEl.style.display = "none";
+      preySprite.style.display = "none";
+      requestAnimationFrame(loop);
+      return;
+    }
+    if (sprite.style.display === "none") {
+      sprite.style.display = "block";
+    }
     state.elapsed += dt;
     state.scrollLaunchCooldown = Math.max(0, state.scrollLaunchCooldown - dt);
     if (state.mouse.active) {

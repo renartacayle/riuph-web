@@ -40,7 +40,7 @@ interface DataMiningDashboardProps {
 
 type ActiveTab = 'overview' | 'simulator' | 'diagnostics' | 'csv';
 
-const DEFAULT_PYTHON_API = 'https://mods-father-arms-rush.trycloudflare.com';
+const DEFAULT_PYTHON_API = 'https://range-comes-map-monsters.trycloudflare.com';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
 
 const PASTEL_BADGE: Record<'danger' | 'warning' | 'success', string> = {
@@ -188,12 +188,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [csvBusy, setCsvBusy] = useState<boolean>(false);
   const [csvTrainMessage, setCsvTrainMessage] = useState<string | null>(null);
 
-  // Ensure light color-scheme while viewing editorial page
+  // Ensure light color-scheme and hide floating fox companion while viewing editorial dashboard
   useEffect(() => {
     const prev = document.documentElement.style.colorScheme;
     document.documentElement.style.colorScheme = 'light';
+    document.documentElement.dataset.hideFox = 'true';
     return () => {
       document.documentElement.style.colorScheme = prev || 'dark';
+      delete document.documentElement.dataset.hideFox;
     };
   }, []);
 

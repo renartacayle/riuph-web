@@ -144,4 +144,21 @@ describe('parseAndEvaluateCsv', () => {
       /Kolom wajib tidak lengkap/
     );
   });
+
+  it('exports 7 medication pricelist tiers and full AI weights from 1M training cohort', () => {
+    assert.ok(Array.isArray(artifacts.medication_pricelist));
+    assert.equal(artifacts.medication_pricelist.length, 7);
+    assert.ok(artifacts.medication_pricelist.every((item) => item.train_count > 0));
+    assert.equal(artifacts.medication_pricelist[0].min_price_idr, 8000);
+    assert.equal(artifacts.medication_pricelist[6].max_price_idr, 150000000);
+
+    const medOopWeight = artifacts.feature_importance.find(
+      (fi) => fi.key === 'num__Effective_Medical_OOP'
+    );
+    assert.ok(medOopWeight, 'Effective_Medical_OOP should exist in feature_importance');
+    assert.ok(
+      typeof medOopWeight.surrogate_weight === 'number' && Number.isFinite(medOopWeight.surrogate_weight),
+      'Effective_Medical_OOP should carry finite surrogate_weight'
+    );
+  });
 });

@@ -100,6 +100,24 @@ export interface FeatureImportanceItem {
   key: string;
   feature: string;
   importance_pct: number;
+  domain?: string;
+  surrogate_weight?: number;
+}
+
+export interface MedicationPricelistItem {
+  id: string;
+  name: string;
+  category: string;
+  min_price_idr: number;
+  max_price_idr: number;
+  default_price_idr: number;
+  typical_visits: number;
+  bpjs_prob: number;
+  bpjs_eligible: boolean;
+  cohort_weight: number;
+  train_count: number;
+  train_share_sick_pct: number;
+  mean_train_cost_idr: number;
 }
 
 export interface TierSummaryItem {
@@ -249,6 +267,7 @@ export interface DataminingArtifacts {
   learning_curve?: LearningCurvePoint[];
   tier2_evaluation?: Tier2Evaluation;
   feature_importance: FeatureImportanceItem[];
+  medication_pricelist?: MedicationPricelistItem[];
   tier_summary: TierSummaryItem[];
   roc_curve: Array<{ fpr: number; tpr: number }>;
   macro_snapshot: MacroSnapshot;

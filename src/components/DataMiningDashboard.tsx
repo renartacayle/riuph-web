@@ -211,6 +211,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     return saved;
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
+  const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
   const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
@@ -1030,20 +1031,47 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
 
         {artifacts.feature_importance && artifacts.feature_importance.length > 0 && (
-          <div className="pt-2 border-t border-[#EAEAEA] space-y-2">
-            <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-              Bobot Fitur Teratas AI (Feature Importance RF Meta-Arbitrator)
+          <div className="pt-2 border-t border-[#EAEAEA] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
+                Bobot Fitur Teratas AI (RF Importance % · Log-Odds β)
+              </div>
+              {artifacts.feature_importance.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllAiWeights((prev) => !prev)}
+                  className="text-[10px] font-mono text-[#161615] underline hover:no-underline cursor-pointer"
+                >
+                  {showAllAiWeights
+                    ? 'Ringkas Top 6'
+                    : `Lihat Semua (${artifacts.feature_importance.length})`}
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[11px]">
-              {artifacts.feature_importance.slice(0, 6).map((fi) => {
+              {(showAllAiWeights
+                ? artifacts.feature_importance
+                : artifacts.feature_importance.slice(0, 6)
+              ).map((fi) => {
                 const maxPct = artifacts.feature_importance[0]?.importance_pct || 30;
                 const widthPct = Math.min(100, (fi.importance_pct / maxPct) * 100);
+                const hasBeta = typeof fi.surrogate_weight === 'number';
+                const betaColor =
+                  hasBeta && (fi.surrogate_weight ?? 0) > 0
+                    ? 'text-[#9F2F2D]'
+                    : 'text-[#346538]';
                 return (
                   <div key={fi.key} className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-1.5">
                       <span className="text-[#161615] truncate">{fi.feature}</span>
-                      <span className="font-mono font-semibold text-[#5C5B57] tabular-nums shrink-0">
-                        {fi.importance_pct.toFixed(2)}%
+                      <span className="font-mono font-semibold text-[#5C5B57] tabular-nums shrink-0 flex items-center gap-1.5">
+                        {hasBeta && (
+                          <span className={`text-[10px] ${betaColor}`}>
+                            {(fi.surrogate_weight ?? 0) >= 0 ? '+' : ''}
+                            {(fi.surrogate_weight ?? 0).toFixed(2)}β
+                          </span>
+                        )}
+                        <span>{fi.importance_pct.toFixed(2)}%</span>
                       </span>
                     </div>
                     <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
@@ -1053,6 +1081,41 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 );
               })}
             </div>
+
+            {(() => {
+              const medKeys = new Set([
+                'num__Effective_Medical_OOP',
+                'num__Medical_Shock_Cost',
+                'num__Medical_Visit_Count',
+                'num__BPJS_Savings',
+                'cat__BPJS_Status_Mandiri / Non-BPJS',
+              ]);
+              const medWeights = artifacts.feature_importance.filter((fi) => medKeys.has(fi.key));
+              if (medWeights.length === 0) return null;
+              return (
+                <div className="mt-2 p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+                  <div className="text-[10px] font-mono uppercase tracking-[0.04em] text-[#5C5B57]">
+                    Bobot Variabel Pricelist Obat &amp; BPJS di Model AI
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] font-mono">
+                    {medWeights.map((mw) => (
+                      <div
+                        key={mw.key}
+                        className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-[#EAEAEA]"
+                      >
+                        <span className="text-[#5C5B57] truncate">{mw.feature}</span>
+                        <span className="text-[#161615] font-semibold tabular-nums shrink-0">
+                          {mw.importance_pct.toFixed(2)}%
+                          {typeof mw.surrogate_weight === 'number'
+                            ? ` (${mw.surrogate_weight >= 0 ? '+' : ''}${mw.surrogate_weight.toFixed(2)}β)`
+                            : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1479,6 +1542,40 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             }
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />
+          {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {artifacts.medication_pricelist.map((item) => {
+                const active = formInput.Medical_Shock_Cost === item.default_price_idr;
+                const shortLabel =
+                  item.default_price_idr >= 1000000
+                    ? `Rp ${(item.default_price_idr / 1000000).toLocaleString('id-ID')}jt`
+                    : `Rp ${(item.default_price_idr / 1000).toLocaleString('id-ID')}rb`;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={`${item.name} (${formatIdr(item.min_price_idr)}–${formatIdr(item.max_price_idr)})`}
+                    onClick={() =>
+                      updateFormInput((p) => ({
+                        ...p,
+                        Medical_Shock_Cost: item.default_price_idr,
+                        Medical_Visit_Count: Math.max(p.Medical_Visit_Count ?? 0, item.typical_visits),
+                        Health_Issue_Last3M: 1,
+                        BPJS_Status: item.bpjs_eligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#161615] text-white border-[#161615]'
+                        : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
+                    }`}
+                  >
+                    {shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div>
           <label className="block text-xs text-[#5C5B57] mb-1">
@@ -2359,6 +2456,89 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
             </div>
 
+            {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
+              <section
+                data-fox-surface="true"
+                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                      Pricelist Obat di Data Training · {artifacts.dataset_stats.total_rows.toLocaleString('id-ID')} Baris
+                    </div>
+                    <h3 className="text-base font-semibold text-[#161615]">
+                      Referensi Pricelist Obat &amp; Penanganan Medis Full (Klik Baris untuk Uji AI)
+                    </h3>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
+                    7 Tier Aktif · Rp 8.000 – Rp 150.000.000
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
+                        <th className="py-2 pr-3">Kategori &amp; Contoh Obat</th>
+                        <th className="py-2 px-3 text-right">Rentang Harga Full</th>
+                        <th className="py-2 px-3 text-right">Patokan Isi Cepat</th>
+                        <th className="py-2 px-3 text-right">Sampel Training</th>
+                        <th className="py-2 pl-3 text-right">Status BPJS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA]">
+                      {artifacts.medication_pricelist.map((item) => {
+                        const isSelected = formInput.Medical_Shock_Cost === item.default_price_idr;
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() =>
+                              updateFormInput((p) => ({
+                                ...p,
+                                Medical_Shock_Cost: item.default_price_idr,
+                                Medical_Visit_Count: item.typical_visits,
+                                Health_Issue_Last3M: 1,
+                                BPJS_Status: item.bpjs_eligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
+                              }))
+                            }
+                            className={`cursor-pointer transition-colors ${
+                              isSelected ? 'bg-[#F7F6F3]' : 'hover:bg-[#FBFBFA]'
+                            }`}
+                          >
+                            <td className="py-2.5 pr-3">
+                              <div className="font-medium text-[#161615]">{item.name}</div>
+                              <div className="text-[11px] text-[#787774]">
+                                {item.category} · ~{item.typical_visits}x berobat
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums whitespace-nowrap">
+                              {formatIdr(item.min_price_idr)} – {formatIdr(item.max_price_idr)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums whitespace-nowrap">
+                              {formatIdr(item.default_price_idr)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums whitespace-nowrap">
+                              {item.train_count.toLocaleString('id-ID')} ({item.train_share_sick_pct}%)
+                            </td>
+                            <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                                  item.bpjs_eligible
+                                    ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
+                                    : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
+                                }`}
+                              >
+                                {item.bpjs_eligible ? 'Bisa BPJS (85%)' : 'OTC Non-BPJS'}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
             {testerLogs.length > 0 && (
               <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2624,15 +2804,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774]">
                     Top Feature Importance (Random Forest Meta-Arbitrator)
                   </div>
-                  {artifacts.feature_importance.slice(0, 8).map((fi) => {
+                  {artifacts.feature_importance.slice(0, 12).map((fi) => {
                     const maxPct = artifacts.feature_importance[0]?.importance_pct || 25;
                     const widthPct = Math.min(100, (fi.importance_pct / maxPct) * 100);
                     return (
                       <div key={fi.key} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-[#161615]">{fi.feature}</span>
-                          <span className="font-mono text-[#5C5B57] tabular-nums">
-                            {fi.importance_pct.toFixed(2)}%
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="text-[#161615] truncate">{fi.feature}</span>
+                          <span className="font-mono text-[#5C5B57] tabular-nums shrink-0 flex items-center gap-1.5">
+                            {typeof fi.surrogate_weight === 'number' && (
+                              <span
+                                className={`text-[10px] ${
+                                  fi.surrogate_weight > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'
+                                }`}
+                              >
+                                {fi.surrogate_weight >= 0 ? '+' : ''}
+                                {fi.surrogate_weight.toFixed(2)}β
+                              </span>
+                            )}
+                            <span>{fi.importance_pct.toFixed(2)}%</span>
                           </span>
                         </div>
                         <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">

@@ -260,8 +260,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   );
   const [macroLoading, setMacroLoading] = useState<boolean>(false);
 
-  // Inference Form State (15 automated variables auto-synced/computed; optional manual override drawer collapsed)
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+  // Inference Form State (All 21 ML features rendered openly & pre-filled/optional by default)
   const [autoSyncLive, setAutoSyncLive] = useState<boolean>(true);
   const autoSyncLiveRef = useRef<boolean>(true);
   useEffect(() => {
@@ -1464,32 +1463,31 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
     >
       {(() => {
-        const coreFilled = [
+        const manualFilled = [
           testerNameInput.trim().length > 0,
-          formInput.Monthly_Rent >= 0,
+          formInput.Monthly_Rent !== defaultInput.Monthly_Rent,
           customIncomeInput.trim().length > 0,
           (formInput.Dependents_Count ?? 0) > 0,
           formInput.Late_History_Count > 0,
           formInput.Medical_Shock_Cost > 0,
         ].filter(Boolean).length;
-        const pct = Math.round((coreFilled / 6) * 100);
         return (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[#161615]">
-                  Input Fleksibel Pengguna (Semua Boleh Dilewati · 15 Fitur Otomatis)
+                  Semua 21 Fitur Input Model ML (Terisi Otomatis &amp; Semua Boleh Dilewati)
                 </span>
                 <p className="text-[11px] text-[#787774]">
-                  Isi hanya data yang Anda punya; field kosong otomatis diestimasi median/netral oleh AI secara real-time.
+                  Seluruh 21 parameter tampil terbuka agar lengkap &amp; transparan; ubah hanya yang Anda ketahui, sisanya otomatis mengikuti data live &amp; estimasi AI.
                 </p>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0] tabular-nums">
-                Terisi: {coreFilled}/6 ({pct}%) · {6 - coreFilled} Auto-Imputasi
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] tabular-nums">
+                21/21 Fitur Tampil · {manualFilled} Diubah Manual · {21 - manualFilled} Auto-Isi
               </span>
             </div>
-            <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
-              <div className="h-full bg-[#346538] transition-all" style={{ width: `${Math.max(8, pct)}%` }} />
+            <div className="h-1.5 rounded-sm bg-[#EEF5EE] overflow-hidden">
+              <div className="h-full bg-[#346538] w-full" />
             </div>
           </div>
         );
@@ -2077,259 +2075,265 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setShowAdvanced((v) => !v)}
-        className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
-      >
-        {showAdvanced
-          ? '− Sembunyikan override manual 15 variabel otomatis (KHL, rasio, sensor, makro)'
-          : '+ Override manual variabel otomatis (KHL, rasio sewa, sensor air, listrik & makro)'}
-      </button>
-
-      {showAdvanced && (
-        <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Harga Pokok Hidup / Bln (KHL · {autoSyncLive ? 'Auto Live' : 'Manual'})
-              </label>
-              <ThousandNumberInput
-                ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
-                min={0}
-                value={
-                  formInput.Basic_Living_Cost ??
-                  livingBenchmark?.monthly_kost_living_idr ??
-                  1045000
-                }
-                onValueChange={(_, cost) => {
-                  setAutoSyncLive(false);
-                  autoSyncLiveRef.current = false;
-                  updateFormInput((p) => ({ ...p, Basic_Living_Cost: cost }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Rent-to-Income Ratio (Auto Sewa/Gaji · 0.05–1.00)
-              </label>
-              <input
-                aria-label="Rent-to-Income Ratio (0.05-1.00)"
-                type="number"
-                min={0.05}
-                max={1.0}
-                step={0.01}
-                value={formInput.Rent_to_Income_Ratio}
-                onChange={(e) => {
-                  const r = Math.min(1.0, Math.max(0.05, Number(e.target.value) || 0.05));
+      {/* Seksi Fasilitas Kamar, Air & Listrik (5 Fitur · Semua Pre-Filled / Opsional) */}
+      <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
+            Parameter Fasilitas, Sensor Air &amp; Medis Lanjutan (Terisi Otomatis · Opsional)
+          </div>
+          <span className="text-[10px] font-mono text-[#787774]">Boleh dibiarkan default jika tidak ada alat ukur</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Harga Pokok Hidup / Bln (KHL · {autoSyncLive ? 'Auto Live' : 'Manual'})
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
+              min={0}
+              value={
+                formInput.Basic_Living_Cost ??
+                livingBenchmark?.monthly_kost_living_idr ??
+                1045000
+              }
+              onValueChange={(_, cost) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, Basic_Living_Cost: cost }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Rent-to-Income Ratio (Auto Sewa/Gaji · 0.00–1.00)
+            </label>
+            <input
+              aria-label="Rent-to-Income Ratio (0.00-1.00)"
+              type="number"
+              min={0.0}
+              max={1.0}
+              step={0.01}
+              value={formInput.Rent_to_Income_Ratio}
+              onChange={(e) => {
+                const r = Math.min(1.0, Math.max(0.0, Number(e.target.value) || 0));
+                if (r > 0 && formInput.Monthly_Rent > 0) {
                   setCustomIncomeInput(String(Math.round(formInput.Monthly_Rent / r)));
-                  updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: r }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Riwayat Berobat 3 Bln (Auto dari Harga Obat)
-              </label>
-              <input
-                aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
-                type="number"
-                min={0}
-                max={30}
-                step={1}
-                value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
-                onChange={(e) => {
-                  const visits = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                  updateFormInput((p) => ({
-                    ...p,
-                    Medical_Visit_Count: visits,
-                    Health_Issue_Last3M: visits > 0 ? 1 : 0,
-                  }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tipe Kamar</label>
-              <select
-                aria-label="Tipe Kamar"
-                value={formInput.Room_Type}
-                onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Kamar AC">Kamar AC</option>
-                <option value="Non-AC">Non-AC</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air (Auto-Set pH)</label>
-              <select
-                value={formInput.Water_Source}
-                onChange={(e) => {
-                  const ws = e.target.value;
-                  const defaults =
-                    ws === 'PDAM'
-                      ? { Water_pH: 7.2, Water_Turbidity: 'Jernih' }
-                      : ws === 'Sumur Gali'
-                        ? { Water_pH: 5.5, Water_Turbidity: 'Berbau' }
-                        : { Water_pH: 5.95, Water_Turbidity: 'Keruh' };
-                  updateFormInput((p) => ({ ...p, Water_Source: ws, ...defaults }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Sumur Bor">Sumur Bor</option>
-                <option value="Sumur Gali">Sumur Gali</option>
-                <option value="PDAM">PDAM</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">pH Air Sumur</label>
-              <input
-                type="number"
-                step={0.05}
-                min={3.5}
-                max={9.5}
-                value={formInput.Water_pH}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, Water_pH: Number(e.target.value) || 6.5 }))
                 }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kekeruhan Air</label>
-              <select
-                value={formInput.Water_Turbidity}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, Water_Turbidity: e.target.value }))
-                }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Jernih">Jernih</option>
-                <option value="Keruh">Keruh</option>
-                <option value="Berbau">Berbau</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Model Listrik</label>
-              <select
-                value={formInput.Electricity_Model}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
-                }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Token Mandiri">Token Mandiri</option>
-                <option value="All-in Tagihan Pemilik">All-in Tagihan Pemilik</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Keluhan Kesehatan (3 Bln)
-              </label>
-              <select
-                value={formInput.Health_Issue_Last3M}
-                onChange={(e) =>
-                  updateFormInput((p) => ({
-                    ...p,
-                    Health_Issue_Last3M: Number(e.target.value),
-                  }))
-                }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value={0}>0 (Sehat)</option>
-                <option value={1}>1 (Ada Keluhan)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                DXY Index <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-              </label>
-              <input
-                type="number"
-                step={0.05}
-                value={formInput.DXY_Index}
-                onChange={(e) => {
-                  setAutoSyncLive(false);
-                  autoSyncLiveRef.current = false;
-                  updateFormInput((p) => ({ ...p, DXY_Index: Number(e.target.value) || 0 }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                Kurs USD/IDR (Rp) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-              </label>
-              <ThousandNumberInput
-                min={0}
-                value={formInput.USD_IDR_Rate}
-                onValueChange={(_, rate) => {
-                  setAutoSyncLive(false);
-                  autoSyncLiveRef.current = false;
-                  updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                JPY Volatility (%) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-              </label>
-              <input
-                type="number"
-                step={0.05}
-                value={formInput.JPY_Vol_Idx}
-                onChange={(e) => {
-                  setAutoSyncLive(false);
-                  autoSyncLiveRef.current = false;
-                  updateFormInput((p) => ({ ...p, JPY_Vol_Idx: Number(e.target.value) || 0 }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-                IHSG Composite <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-              </label>
-              <input
-                type="number"
-                step={1}
-                value={formInput.IHSG_Composite}
-                onChange={(e) => {
-                  setAutoSyncLive(false);
-                  autoSyncLiveRef.current = false;
-                  updateFormInput((p) => ({ ...p, IHSG_Composite: Number(e.target.value) || 0 }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              />
-            </div>
-            <div className="flex items-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setAutoSyncLive(true);
-                  autoSyncLiveRef.current = true;
-                  updateFormInput((p) => ({
-                    ...p,
-                    DXY_Index: macro.DXY_Index,
-                    USD_IDR_Rate: macro.USD_IDR_Rate,
-                    JPY_Vol_Idx: macro.JPY_Vol_Idx,
-                    IHSG_Composite: macro.IHSG_Composite,
-                    Basic_Living_Cost:
-                      livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
-                  }));
-                }}
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
-              >
-                Sinkronkan ke Makro &amp; KHL Live
-              </button>
-            </div>
+                updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: r }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Riwayat Berobat 3 Bln (Auto dari Harga Obat)
+            </label>
+            <input
+              aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
+              type="number"
+              min={0}
+              max={30}
+              step={1}
+              value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
+              onChange={(e) => {
+                const visits = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                updateFormInput((p) => ({
+                  ...p,
+                  Medical_Visit_Count: visits,
+                  Health_Issue_Last3M: visits > 0 ? 1 : 0,
+                }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tipe Kamar (Opsional)</label>
+            <select
+              aria-label="Tipe Kamar"
+              value={formInput.Room_Type}
+              onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            >
+              <option value="Kamar AC">Kamar AC</option>
+              <option value="Non-AC">Non-AC (Default Netral)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air (Auto-Set pH)</label>
+            <select
+              aria-label="Sumber Air"
+              value={formInput.Water_Source}
+              onChange={(e) => {
+                const ws = e.target.value;
+                const defaults =
+                  ws === 'PDAM'
+                    ? { Water_pH: 7.2, Water_Turbidity: 'Jernih' }
+                    : ws === 'Sumur Gali'
+                      ? { Water_pH: 5.5, Water_Turbidity: 'Berbau' }
+                      : { Water_pH: 5.95, Water_Turbidity: 'Keruh' };
+                updateFormInput((p) => ({ ...p, Water_Source: ws, ...defaults }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            >
+              <option value="Sumur Bor">Sumur Bor</option>
+              <option value="Sumur Gali">Sumur Gali</option>
+              <option value="PDAM">PDAM (Default Netral)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">pH Air (Auto / Opsional)</label>
+            <input
+              aria-label="pH Air"
+              type="number"
+              step={0.05}
+              min={3.5}
+              max={9.5}
+              value={formInput.Water_pH}
+              onChange={(e) =>
+                updateFormInput((p) => ({ ...p, Water_pH: Number(e.target.value) || 7.0 }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kekeruhan Air (Auto / Opsional)</label>
+            <select
+              aria-label="Kekeruhan Air"
+              value={formInput.Water_Turbidity}
+              onChange={(e) =>
+                updateFormInput((p) => ({ ...p, Water_Turbidity: e.target.value }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            >
+              <option value="Jernih">Jernih (Default Netral)</option>
+              <option value="Keruh">Keruh</option>
+              <option value="Berbau">Berbau</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Model Listrik (Auto / Opsional)</label>
+            <select
+              aria-label="Model Listrik"
+              value={formInput.Electricity_Model}
+              onChange={(e) =>
+                updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            >
+              <option value="Token Mandiri">Token Mandiri</option>
+              <option value="All-in Tagihan Pemilik">All-in Tagihan Pemilik (Default Netral)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Keluhan Kesehatan 3 Bln (Auto 0/1)
+            </label>
+            <select
+              aria-label="Keluhan Kesehatan 3 Bulan"
+              value={formInput.Health_Issue_Last3M}
+              onChange={(e) =>
+                updateFormInput((p) => ({
+                  ...p,
+                  Health_Issue_Last3M: Number(e.target.value),
+                }))
+              }
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            >
+              <option value={0}>0 (Sehat / Tidak Ada)</option>
+              <option value={1}>1 (Ada Keluhan)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              DXY Index <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
+            </label>
+            <input
+              aria-label="DXY Index"
+              type="number"
+              step={0.05}
+              value={formInput.DXY_Index}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, DXY_Index: Number(e.target.value) || 0 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              Kurs USD/IDR (Rp) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Kurs USD/IDR (Rp)"
+              min={0}
+              value={formInput.USD_IDR_Rate}
+              onValueChange={(_, rate) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              JPY Volatility (%) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
+            </label>
+            <input
+              aria-label="JPY Volatility"
+              type="number"
+              step={0.05}
+              value={formInput.JPY_Vol_Idx}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, JPY_Vol_Idx: Number(e.target.value) || 0 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+              IHSG Composite <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
+            </label>
+            <input
+              aria-label="IHSG Composite"
+              type="number"
+              step={1}
+              value={formInput.IHSG_Composite}
+              onChange={(e) => {
+                setAutoSyncLive(false);
+                autoSyncLiveRef.current = false;
+                updateFormInput((p) => ({ ...p, IHSG_Composite: Number(e.target.value) || 0 }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+            />
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              onClick={() => {
+                setAutoSyncLive(true);
+                autoSyncLiveRef.current = true;
+                updateFormInput((p) => ({
+                  ...p,
+                  DXY_Index: macro.DXY_Index,
+                  USD_IDR_Rate: macro.USD_IDR_Rate,
+                  JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                  IHSG_Composite: macro.IHSG_Composite,
+                  Basic_Living_Cost:
+                    livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
+            >
+              Sinkronkan ke Makro &amp; KHL Live
+            </button>
           </div>
         </div>
-      )}
+      </div>
 
       <button
         type="submit"

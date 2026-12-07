@@ -182,6 +182,7 @@ export interface PredictionInput {
   Room_Type: string;
   Electricity_Model: string;
   Monthly_Rent: number;
+  Income_Est?: number;
   Basic_Living_Cost?: number;
   Dependents_Count?: number;
   Support_Own_Family?: number;
@@ -380,8 +381,20 @@ export const TEMPLATE_CSV_COLUMNS = [
 ];
 
 export function computeEngineeredFeatures(input: PredictionInput) {
-  const ratio = Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
-  const rent = Number(input.Monthly_Rent) || 850000;
+  const rent =
+    input.Monthly_Rent !== undefined && Number.isFinite(Number(input.Monthly_Rent))
+      ? Math.max(0, Number(input.Monthly_Rent))
+      : 850000;
+  const explicitIncome =
+    input.Income_Est !== undefined && Number.isFinite(Number(input.Income_Est)) && Number(input.Income_Est) > 0
+      ? Number(input.Income_Est)
+      : undefined;
+  const ratio =
+    rent === 0
+      ? 0
+      : explicitIncome !== undefined
+      ? Math.min(Math.max(rent / explicitIncome, 0.05), 1.0)
+      : Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
   const healthFlag = Number(input.Health_Issue_Last3M) || 0;
   const visitCount =
     input.Medical_Visit_Count !== undefined
@@ -403,7 +416,12 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const jpyVol = Number(input.JPY_Vol_Idx) || 4.92;
   const ihsg = Number(input.IHSG_Composite) || 5410.69;
 
-  const Income_Est = rent / ratio;
+  const Income_Est =
+    explicitIncome !== undefined
+      ? explicitIncome
+      : rent > 0
+      ? rent / Math.max(ratio, 0.05)
+      : 3089888;
   const rawLiving =
     input.Basic_Living_Cost !== undefined && Number.isFinite(Number(input.Basic_Living_Cost))
       ? Math.max(0, Number(input.Basic_Living_Cost))

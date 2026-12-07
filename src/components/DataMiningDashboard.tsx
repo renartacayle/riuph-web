@@ -1054,7 +1054,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
               <th className="py-2.5 pr-4 font-medium">Penghuni &amp; Properti</th>
               <th className="py-2.5 px-3 font-medium">Kamar &amp; Sewa</th>
-              <th className="py-2.5 px-3 font-medium">Tagihan &amp; Keluhan DB</th>
+              <th className="py-2.5 px-3 font-medium">
+                {advancedMode ? 'Tagihan & Keluhan DB' : 'Status Data Privat'}
+              </th>
               <th className="py-2.5 px-3 font-medium text-right">Skor Risiko</th>
               <th className="py-2.5 px-3 font-medium">Tier SLA</th>
               <th className="py-2.5 pl-3 font-medium text-right">Aksi</th>
@@ -1120,16 +1122,29 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </div>
                   </td>
                   <td className="py-3.5 px-3">
-                    <div className="text-[#161615]">
-                      Belum Lunas:{' '}
-                      <strong className={t.unpaid_invoices > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'}>
-                        {t.unpaid_invoices}
-                      </strong>{' '}
-                      / {t.total_invoices} invoice
-                    </div>
-                    <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
-                      Keluhan ({t.complaints_count}): {t.complaint_summary}
-                    </div>
+                    {censorPii && !advancedMode ? (
+                      <>
+                        <div className="text-[#346538] font-mono text-[11px] font-medium">
+                          Terverifikasi Privat
+                        </div>
+                        <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
+                          Detail tunggakan &amp; keluhan disembunyikan di publik
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-[#161615]">
+                          Belum Lunas:{' '}
+                          <strong className={t.unpaid_invoices > 0 ? 'text-[#9F2F2D]' : 'text-[#346538]'}>
+                            {t.unpaid_invoices}
+                          </strong>{' '}
+                          / {t.total_invoices} invoice
+                        </div>
+                        <div className="text-[11px] text-[#787774] truncate max-w-[230px]">
+                          Keluhan ({t.complaints_count}): {t.complaint_summary}
+                        </div>
+                      </>
+                    )}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono tabular-nums">
                     <div className="font-semibold text-[#161615]">{t.prob_default_pct.toFixed(2)}%</div>
@@ -1589,14 +1604,64 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-mono text-[#5C5B57] uppercase">
-            1-Klik Profil Kamar &amp; Sensor Otomatis (Isi Kamar, Listrik &amp; Air Sekaligus)
+            Status Hunian &amp; Data Tempat (Semua Opsional · Boleh Tidak Lengkap)
           </span>
           <span className="text-[10px] font-mono text-[#346538]">
-            {formInput.Room_Type} · {formInput.Electricity_Model} · {formInput.Water_Source} pH {formInput.Water_pH}
+            {formInput.Monthly_Rent === 0 ? 'Non-Kost (Sewa Rp 0)' : 'Sewa Kost'} · {formInput.Water_Source} pH {formInput.Water_pH}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {[
+            {
+              label: formInput.Monthly_Rent === 0 ? '✓ Tidak Sewa Kost (Rp 0)' : 'Tidak Sewa Kost (Rp 0)',
+              active: formInput.Monthly_Rent === 0,
+              onClick: () =>
+                updateFormInput((p) => ({
+                  ...p,
+                  Monthly_Rent: 0,
+                  Rent_to_Income_Ratio: 0,
+                  Income_Est: Number(customIncomeInput) > 0 ? Number(customIncomeInput) : p.Income_Est ?? 3089888,
+                })),
+            },
+            {
+              label: formInput.Monthly_Rent > 0 ? '✓ Ngekost / Bayar Sewa' : 'Ngekost / Bayar Sewa',
+              active: formInput.Monthly_Rent > 0,
+              onClick: () => {
+                const nextRent = formInput.Monthly_Rent > 0 ? formInput.Monthly_Rent : 1500000;
+                const inc = Number(customIncomeInput) > 0 ? Number(customIncomeInput) : 3000000;
+                updateFormInput((p) => ({
+                  ...p,
+                  Monthly_Rent: nextRent,
+                  Income_Est: inc,
+                  Rent_to_Income_Ratio: Math.min(1.0, Math.max(0.05, Number((nextRent / inc).toFixed(3)))),
+                }));
+              },
+            },
+          ].map((mode) => (
+            <button
+              key={mode.label}
+              type="button"
+              onClick={mode.onClick}
+              className={`px-2.5 py-1 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                mode.active
+                  ? 'bg-[#161615] text-white border-[#161615]'
+                  : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#EAEAEA]">
+          {[
+            {
+              label: 'Data Tidak Lengkap / Netral (Auto Default AI)',
+              room: 'Non-AC',
+              elec: 'All-in Tagihan Pemilik',
+              ws: 'PDAM',
+              ph: 7.0,
+              turb: 'Jernih',
+            },
             {
               label: 'Kamar AC · Token · Sumur Bor (pH 5.95)',
               room: 'Kamar AC',
@@ -1604,14 +1669,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               ws: 'Sumur Bor',
               ph: 5.95,
               turb: 'Keruh',
-            },
-            {
-              label: 'Non-AC · All-in · PDAM (pH 7.2 Jernih)',
-              room: 'Non-AC',
-              elec: 'All-in Tagihan Pemilik',
-              ws: 'PDAM',
-              ph: 7.2,
-              turb: 'Jernih',
             },
             {
               label: 'Kamar AC · Token · Sumur Gali (pH 5.5 Berbau)',
@@ -1624,6 +1681,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           ].map((prof) => {
             const active =
               formInput.Water_Source === prof.ws &&
+              formInput.Water_pH === prof.ph &&
               formInput.Room_Type === prof.room &&
               formInput.Electricity_Model === prof.elec;
             return (
@@ -1655,7 +1713,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">Tarif Sewa / Bulan (Rp)</label>
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Tarif Sewa / Bulan (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Opsional · 0 = Non-Kost</span>
+          </label>
           <ThousandNumberInput
             ariaLabel="Tarif Sewa per Bulan (Rp)"
             min={0}
@@ -1664,12 +1725,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             onValueChange={(_, rent) => {
               const inc = Number(customIncomeInput);
               const nextRatio =
-                inc > 0 && rent > 0
+                rent <= 0
+                  ? 0
+                  : inc > 0
                   ? Math.min(1.0, Math.max(0.05, Number((rent / inc).toFixed(3))))
                   : formInput.Rent_to_Income_Ratio;
               updateFormInput((p) => ({
                 ...p,
                 Monthly_Rent: rent,
+                Income_Est: inc > 0 ? inc : p.Income_Est ?? 3089888,
                 Rent_to_Income_Ratio: nextRatio,
               }));
             }}
@@ -1677,24 +1741,32 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           />
         </div>
         <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Pendapatan / Uang Saku per Bulan (Rp)
+          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+            <span>Pendapatan / Uang Saku / Bln (Rp)</span>
+            <span className="text-[10px] font-mono text-[#787774]">Kosong = Auto Median</span>
           </label>
           <ThousandNumberInput
             ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
             min={0}
             max={100000000}
             allowEmpty
+            placeholder="Kosong = Auto Rp 3.089.888"
             value={customIncomeInput}
             onValueChange={(rawDigits, inc) => {
               setCustomIncomeInput(rawDigits);
-              if (Number.isFinite(inc) && inc > 0) {
-                const nextRatio = Math.min(
-                  1.0,
-                  Math.max(0.05, Number((formInput.Monthly_Rent / inc).toFixed(3)))
-                );
-                updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: nextRatio }));
-              }
+              const effectiveInc = Number.isFinite(inc) && inc > 0 ? inc : 3089888;
+              const nextRatio =
+                formInput.Monthly_Rent <= 0
+                  ? 0
+                  : Math.min(
+                      1.0,
+                      Math.max(0.05, Number((formInput.Monthly_Rent / effectiveInc).toFixed(3)))
+                    );
+              updateFormInput((p) => ({
+                ...p,
+                Income_Est: effectiveInc,
+                Rent_to_Income_Ratio: nextRatio,
+              }));
             }}
             className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
           />

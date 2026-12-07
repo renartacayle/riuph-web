@@ -201,5 +201,18 @@ describe('parseAndEvaluateCsv', () => {
       artifacts
     );
     assert.ok(icuBpjs.prob_default_pct >= 50, `Expected elevated risk for 22.5M OOP, got ${icuBpjs.prob_default_pct}`);
+
+    const nonKostUser = predictEdgeCalibrated(
+      {
+        ...baseSafeInput,
+        Monthly_Rent: 0,
+        Income_Est: 4500000,
+        Rent_to_Income_Ratio: 0,
+        Medical_Shock_Cost: 0,
+      },
+      artifacts
+    );
+    assert.equal(nonKostUser.audit_metrics.income_est_idr, 4500000);
+    assert.ok(nonKostUser.audit_metrics.discretionary_cash_idr > 3000000);
   });
 });

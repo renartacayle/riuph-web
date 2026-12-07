@@ -178,7 +178,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
     rawArtifacts as unknown as DataminingArtifacts
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('simulator');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
@@ -2415,8 +2415,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           className="flex items-center gap-5 sm:gap-6 border-b border-[#E5E5E0] overflow-x-auto whitespace-nowrap"
         >
           {[
-            { id: 'simulator' as const, label: 'Semua Input & Simulasi (Diblur)', icon: Sliders },
-            { id: 'overview' as const, label: `Data Real (${realTierCounts.total})`, icon: Database },
+            { id: 'overview' as const, label: `Data & Input Real (${realTierCounts.total})`, icon: Database },
+            { id: 'simulator' as const, label: 'User Input & Simulasi (Diblur)', icon: Sliders },
             { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
             ...(advancedMode
               ? [
@@ -2445,104 +2445,107 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           })}
         </nav>
 
-        {/* ================= TAB 1: DATA REAL KOSTKU ================= */}
+        {/* ================= TAB 1: DEDICATED REAL INPUTS & LIVE DATA KOSTKU ================= */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            {advancedMode && (
+            {/* Dedicated Real Inputs Architecture & Always-Visible Live External Telemetry */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left 7 Cols: Model Comparison + Ablation Visual */}
-              <div className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
+              {/* Left 7 Cols: Complete Map of Real & Auto-Synced Model Inputs */}
+              <div
+                data-fox-surface="true"
+                className="lg:col-span-7 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                      Arsitektur Input Nyata · 21 Fitur + 6 Turunan Otomatis
+                    </div>
                     <h2 className="text-base font-semibold text-[#161615]">
-                      Perbandingan Performa 5 Arsitektur (Holdout Test)
+                      Daftar Seluruh Input Data Real Model Machine Learning
                     </h2>
                     <p className="text-xs text-[#787774] mt-0.5">
-                      Perbandingan Presisi Kelas Kritis vs ROC-AUC — menegaskan eliminasi salah tuduh (FP = 0).
+                      Halaman ini khusus menampilkan input nyata dari API eksternal otomatis dan basis data operasional KostKu (<code className="font-mono text-[#161615]">db.json</code>). Untuk uji coba manual, buka tab <strong className="text-[#161615]">User Input &amp; Simulasi (Diblur)</strong> di sebelahnya.
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('diagnostics')}
-                    className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
+                    onClick={() => setActiveTab('simulator')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer shrink-0"
                   >
-                    Lihat Matriks Lengkap →
+                    <span>User Input &amp; Simulasi</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <div className="space-y-3.5">
-                  {artifacts.benchmarks.map((b) => (
-                    <div key={b.name} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={b.is_primary ? 'font-semibold text-[#161615]' : 'text-[#5C5B57]'}>
-                          {b.name}
-                        </span>
-                        <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
-                          <span className={b.fp === 0 ? 'text-[#346538] font-semibold' : 'text-[#9F2F2D]'}>
-                            FP: {b.fp}
-                          </span>
-                          <span className="text-[#161615] font-medium">
-                            Prec {(b.precision * 100).toFixed(1)}%
-                          </span>
-                          <span className="text-[#787774]">AUC {b.roc_auc.toFixed(3)}</span>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="Precision">
-                          <div
-                            className={`h-full ${b.is_primary ? 'bg-[#346538]' : 'bg-[#8E8D88]'}`}
-                            style={{ width: `${Math.min(100, b.precision * 100)}%` }}
-                          />
-                        </div>
-                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="ROC-AUC">
-                          <div
-                            className={`h-full ${b.is_primary ? 'bg-[#161615]' : 'bg-[#C4C3BD]'}`}
-                            style={{ width: `${Math.min(100, b.roc_auc * 100)}%` }}
-                          />
-                        </div>
-                      </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#161615]">1. Otomatis Live (API Eksternal · 6 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
+                        Auto-Sync
+                      </span>
                     </div>
-                  ))}
-                  <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-[#787774]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#346538] inline-block rounded-sm" />
-                      Bar Kiri: Precision (%)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#161615] inline-block rounded-sm" />
-                      Bar Kanan: ROC-AUC
-                    </span>
+                    <ul className="space-y-1 text-[11px] text-[#5C5B57] font-mono">
+                      <li>• DXY Index: <strong className="text-[#161615]">{macro.DXY_Index.toFixed(2)}</strong></li>
+                      <li>• USD/IDR: <strong className="text-[#161615]">Rp {Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}</strong></li>
+                      <li>• JPY Vol &amp; IHSG: <strong className="text-[#161615]">{macro.JPY_Vol_Idx.toFixed(2)}% · {Math.round(macro.IHSG_Composite).toLocaleString('id-ID')}</strong></li>
+                      <li>• KHL Bapanas: <strong className="text-[#161615]">{formatIdr(livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln</strong></li>
+                      <li>• Cuaca Semarang: <strong className="text-[#161615]">{weather ? `${weather.temperature_c}°C` : '30.9°C'}</strong></li>
+                    </ul>
                   </div>
-                </div>
 
-                {/* Inline Ablation Strip */}
-                <div className="pt-4 border-t border-[#E5E5E0]">
-                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774] mb-3">
-                    Ablation Study · Kontribusi Fitur Bertahap
+                  <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#161615]">2. Operasional Real db.json &amp; IoT (6 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
+                        Database
+                      </span>
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-[#5C5B57]">
+                      <li>• Sumber Air &amp; Kualitas: <strong className="text-[#161615]">Sumber, Kadar pH Air, Kekeruhan</strong></li>
+                      <li>• Spesifikasi Kamar: <strong className="text-[#161615]">Tipe Kamar (AC/Non-AC), Model Listrik</strong></li>
+                      <li>• Rekam Tagihan: <strong className="text-[#161615]">Riwayat Keterlambatan (Late_History_Count)</strong></li>
+                      <li>• Deteksi Flag Otomatis: <strong className="text-[#161615]">Air Asam (&lt;6.2) &amp; AC+Token</strong></li>
+                    </ul>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {artifacts.ablation.map((a) => (
-                      <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                        <div className="text-xs font-medium text-[#161615] leading-snug">{a.stage}</div>
-                        <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
-                          AUC {a.roc_auc.toFixed(4)}
-                        </div>
-                        <div className="text-[11px] font-mono text-[#787774]">
-                          PR-AUC {a.pr_auc.toFixed(4)} · {a.feature_count} fitur
-                        </div>
-                      </div>
-                    ))}
+
+                  <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#161615]">3. Klinis &amp; Pricelist Obat (4 Input)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
+                        7 Tier
+                      </span>
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-[#5C5B57]">
+                      <li>• Status &amp; Frekuensi: <strong className="text-[#161615]">Keluhan 3 Bln &amp; Jumlah Berobat</strong></li>
+                      <li>• Biaya Medis Full: <strong className="text-[#161615]">Pricelist Rp 8rb – Rp 150jt+</strong></li>
+                      <li>• Asuransi Kesehatan: <strong className="text-[#161615]">Status BPJS (Diskon OOP 85%)</strong></li>
+                    </ul>
+                  </div>
+
+                  <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#161615]">4. Finansial &amp; Turunan Otomatis (5+6 Fitur)</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
+                        Auto Hitung
+                      </span>
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-[#5C5B57]">
+                      <li>• Sewa &amp; Rasio: <strong className="text-[#161615]">Tarif Sewa, Rent-to-Income Ratio</strong></li>
+                      <li>• Tanggungan: <strong className="text-[#161615]">Jumlah Orang + 3 Hubungan Keluarga</strong></li>
+                      <li>• Dihitung Otomatis AI: <strong className="text-[#161615]">Est. Gaji, Per Kapita, Beban OOP, Kas Bebas Riil</strong></li>
+                    </ul>
                   </div>
                 </div>
               </div>
 
-              {/* Right 5 Cols: Real-Time Telemetry Ledger */}
+              {/* Right 5 Cols: Real-Time Telemetry Ledger (Always Visible on Landing Page) */}
               <div className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-lg p-6 flex flex-col justify-between space-y-5">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-semibold text-[#161615]">
-                        Telemetri Eksternal Real-Time
+                        Telemetri Input Otomatis Real-Time
                       </h2>
                       <p className="text-xs text-[#787774]">
                         {macro.source} &amp; {weather?.source || 'Open-Meteo Semarang'}
@@ -2641,6 +2644,95 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <Thermometer className="w-3.5 h-3.5" />
                     <span>{weather?.ac_heat_stress ? 'Beban AC Tinggi' : 'Suhu Normal'}</span>
                   </span>
+                </div>
+              </div>
+            </section>
+
+            {advancedMode && (
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Technical Model Comparison + Ablation Visual */}
+              <div className="lg:col-span-12 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Perbandingan Performa 5 Arsitektur (Holdout Test)
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Perbandingan Presisi Kelas Kritis vs ROC-AUC — menegaskan eliminasi salah tuduh (FP = 0).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('diagnostics')}
+                    className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
+                  >
+                    Lihat Matriks Lengkap →
+                  </button>
+                </div>
+
+                <div className="space-y-3.5">
+                  {artifacts.benchmarks.map((b) => (
+                    <div key={b.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={b.is_primary ? 'font-semibold text-[#161615]' : 'text-[#5C5B57]'}>
+                          {b.name}
+                        </span>
+                        <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
+                          <span className={b.fp === 0 ? 'text-[#346538] font-semibold' : 'text-[#9F2F2D]'}>
+                            FP: {b.fp}
+                          </span>
+                          <span className="text-[#161615] font-medium">
+                            Prec {(b.precision * 100).toFixed(1)}%
+                          </span>
+                          <span className="text-[#787774]">AUC {b.roc_auc.toFixed(3)}</span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="Precision">
+                          <div
+                            className={`h-full ${b.is_primary ? 'bg-[#346538]' : 'bg-[#8E8D88]'}`}
+                            style={{ width: `${Math.min(100, b.precision * 100)}%` }}
+                          />
+                        </div>
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="ROC-AUC">
+                          <div
+                            className={`h-full ${b.is_primary ? 'bg-[#161615]' : 'bg-[#C4C3BD]'}`}
+                            style={{ width: `${Math.min(100, b.roc_auc * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-[#787774]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#346538] inline-block rounded-sm" />
+                      Bar Kiri: Precision (%)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#161615] inline-block rounded-sm" />
+                      Bar Kanan: ROC-AUC
+                    </span>
+                  </div>
+                </div>
+
+                {/* Inline Ablation Strip */}
+                <div className="pt-4 border-t border-[#E5E5E0]">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774] mb-3">
+                    Ablation Study · Kontribusi Fitur Bertahap
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {artifacts.ablation.map((a) => (
+                      <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-xs font-medium text-[#161615] leading-snug">{a.stage}</div>
+                        <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
+                          AUC {a.roc_auc.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#787774]">
+                          PR-AUC {a.pr_auc.toFixed(4)} · {a.feature_count} fitur
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </section>

@@ -180,6 +180,11 @@ describe('parseAndEvaluateCsv', () => {
     const tifus = searchPopularMedications('Tifus');
     assert.ok(tifus.some((item) => item.estimatedPriceIdr >= 750000));
 
+    const metformin = searchPopularMedications('Metformin');
+    assert.ok(metformin.length >= 1);
+    assert.ok(metformin[0].dosageInfo.length > 0);
+    assert.equal(metformin[0].tierId, 'paket_klinik_antibiotik');
+
     const icuTier = resolveMedicationPricelistTier(150000000, artifacts.medication_pricelist);
     assert.equal(icuTier?.id, 'tindakan_berat_icu');
 

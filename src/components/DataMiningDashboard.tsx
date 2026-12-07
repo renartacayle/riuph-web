@@ -220,6 +220,20 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
   const [drugSearchQuery, setDrugSearchQuery] = useState<string>('');
   const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
+  const [verificationStats, setVerificationStats] = useState<{
+    total_runs: number;
+    firebase_rtdb_secret_configured: boolean;
+    avg_prob_default_pct: number;
+    tier_distribution: { danger: number; warning: number; success: number };
+    bpjs_distribution: Record<string, number>;
+    by_pricelist_category: Array<{
+      category: string;
+      count: number;
+      avg_prob_default_pct: number;
+      avg_cost_idr: number;
+    }>;
+    last_updated_iso: string | null;
+  } | null>(null);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
   const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
@@ -436,6 +450,24 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       mounted = false;
     };
   }, [probePythonBackend, pythonApiUrl, refreshLiveMacro]);
+
+  useEffect(() => {
+    if (!advancedMode || activeTab !== 'diagnostics' || !pythonOnline) return;
+    let cancelled = false;
+    fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/verification-stats`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && data.status === 'success') {
+          setVerificationStats(data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient offline error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, advancedMode, pythonApiUrl, pythonOnline, testerLogs.length]);
 
   const matchedPopularDrugs = useMemo(
     () => searchPopularMedications(drugSearchQuery),
@@ -1734,8 +1766,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   }
                   className="px-2 py-0.5 rounded text-[10px] bg-white border border-[#E5E5E0] hover:border-[#161615] text-[#161615] cursor-pointer text-left"
                 >
-                  {drug.drugName.split('(')[0].trim()} ·{' '}
+                  <span>{drug.drugName.split('(')[0].trim()} · </span>
                   <span className="font-mono font-semibold">{formatIdr(drug.estimatedPriceIdr)}</span>
+                  <span className="text-[#787774]"> · {drug.dosageInfo}</span>
                 </button>
               ))}
               {matchedPopularDrugs.length === 0 && (
@@ -3349,6 +3382,86 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </tbody>
                   </table>
                 </div>
+              </div>
+            )}
+
+            {verificationStats && (
+              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                      Mode Teknis · Statistik Privat Tanpa PII
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Agregasi Log Verifikasi ML (ml_verification_logs)
+                    </h2>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${
+                      verificationStats.firebase_rtdb_secret_configured
+                        ? 'bg-[#EDF3EC] text-[#346538] border-[#BFE0C2]'
+                        : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
+                    }`}
+                  >
+                    {verificationStats.firebase_rtdb_secret_configured
+                      ? 'Firebase RTDB Secret Aktif (HTTP 200)'
+                      : 'Firebase RTDB: Menunggu FIREBASE_DATABASE_SECRET'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3 rounded bg-[#F7F6F3] border border-[#E5E5E0]">
+                    <div className="text-[10px] font-mono text-[#787774] uppercase">Total Uji Verifikasi</div>
+                    <div className="text-lg font-mono font-semibold text-[#161615]">
+                      {verificationStats.total_runs}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded bg-[#F7F6F3] border border-[#E5E5E0]">
+                    <div className="text-[10px] font-mono text-[#787774] uppercase">Rata-Rata Risiko</div>
+                    <div className="text-lg font-mono font-semibold text-[#161615]">
+                      {verificationStats.avg_prob_default_pct.toFixed(2)}%
+                    </div>
+                  </div>
+                  <div className="p-3 rounded bg-[#F7F6F3] border border-[#E5E5E0]">
+                    <div className="text-[10px] font-mono text-[#787774] uppercase">Tier 3 / Tier 2 / Tier 1</div>
+                    <div className="text-sm font-mono font-semibold text-[#161615] mt-1">
+                      {verificationStats.tier_distribution.danger} / {verificationStats.tier_distribution.warning} /{' '}
+                      {verificationStats.tier_distribution.success}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded bg-[#F7F6F3] border border-[#E5E5E0]">
+                    <div className="text-[10px] font-mono text-[#787774] uppercase">Mandiri vs BPJS</div>
+                    <div className="text-sm font-mono font-semibold text-[#161615] mt-1">
+                      {verificationStats.bpjs_distribution['Mandiri / Non-BPJS'] ?? 0} vs{' '}
+                      {verificationStats.bpjs_distribution['Ditanggung BPJS'] ?? 0}
+                    </div>
+                  </div>
+                </div>
+
+                {verificationStats.by_pricelist_category.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono text-[#787774] uppercase">
+                          <th className="py-2 pr-3">Kategori Pricelist Obat</th>
+                          <th className="py-2 px-3 text-right">Jumlah Uji</th>
+                          <th className="py-2 px-3 text-right">Rata-Rata Obat Full</th>
+                          <th className="py-2 pl-3 text-right">Rata-Rata Risiko</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                        {verificationStats.by_pricelist_category.map((row) => (
+                          <tr key={row.category}>
+                            <td className="py-2 pr-3 font-sans text-[#161615]">{row.category}</td>
+                            <td className="py-2 px-3 text-right">{row.count}</td>
+                            <td className="py-2 px-3 text-right">{formatIdr(row.avg_cost_idr)}</td>
+                            <td className="py-2 pl-3 text-right">{row.avg_prob_default_pct.toFixed(2)}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>

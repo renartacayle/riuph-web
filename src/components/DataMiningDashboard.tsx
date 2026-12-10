@@ -403,49 +403,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     )
   );
   const [predicting, setPredicting] = useState<boolean>(false);
+  const [hasPendingChanges, setHasPendingChanges] = useState<boolean>(false);
+  const [loadingStageText, setLoadingStageText] = useState<string>(
+    'Menyiapkan 36 input & telemetri live...'
+  );
+  const [loadingProgressPct, setLoadingProgressPct] = useState<number>(0);
 
   const updateFormInput = (updater: (prev: PredictionInput) => PredictionInput) => {
     setSelectedTenantLabel('Input Custom Pengguna');
-    setFormInput((prev) => {
-      const next = updater(prev);
-      setPrediction(
-        predictEdgeCalibrated(next, artifacts, selectedLocationRef.current.umk_2026)
-      );
-      return next;
-    });
+    setHasPendingChanges(true);
+    setFormInput((prev) => updater(prev));
   };
-
-  useEffect(() => {
-    if (!pythonOnline || activeTab !== 'simulator') return;
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      const activeLoc = selectedLocationRef.current;
-      fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formInput,
-          region: activeLoc.key,
-          lat: activeLoc.lat,
-          lng: activeLoc.lng,
-          label: activeLoc.label,
-        }),
-      })
-        .then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null))
-        .then((res) => {
-          if (!cancelled && res && res.status === 'success') {
-            setPrediction(res);
-          }
-        })
-        .catch(() => {
-          // Retain synchronous edge prediction
-        });
-    }, 260);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [activeTab, formInput, pythonApiUrl, pythonOnline]);
 
   // Operational Table Filter & Search
   const [tierFilter, setTierFilter] = useState<'all' | 'danger' | 'warning' | 'success'>('all');
@@ -982,43 +950,74 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const runPrediction = async (
     inputOverride?: PredictionInput,
-    options?: { recordLog?: boolean; subjectLabel?: string }
+    options?: { recordLog?: boolean; subjectLabel?: string; skipDelay?: boolean }
   ) => {
     const payload = inputOverride || formInput;
     const shouldRecord = options?.recordLog ?? true;
+    const skipDelay = options?.skipDelay ?? false;
+    const startedAt = Date.now();
+    const targetDelayMs = skipDelay ? 0 : 5000 + Math.floor(Math.random() * 3500);
+
     setPredicting(true);
-    try {
+    setLoadingProgressPct(skipDelay ? 100 : 12);
+    setLoadingStageText('Normalisasi 36 input & sinkronisasi telemetri live...');
+
+    const stageTimers: number[] = [];
+    if (!skipDelay) {
+      stageTimers.push(
+        window.setTimeout(() => {
+          setLoadingProgressPct(38);
+          setLoadingStageText('Menjalankan Level-1 XGBoost Env & Fin Experts...');
+        }, Math.round(targetDelayMs * 0.25)),
+        window.setTimeout(() => {
+          setLoadingProgressPct(68);
+          setLoadingStageText('Agregasi Soft-Voting & Level-3 Meta-RF Calibration...');
+        }, Math.round(targetDelayMs * 0.55)),
+        window.setTimeout(() => {
+          setLoadingProgressPct(92);
+          setLoadingStageText('Menyusun Explainability & Rekomendasi 3-Tier SLA...');
+        }, Math.round(targetDelayMs * 0.82))
+      );
+    }
+
+    const computeResult = async (): Promise<PredictionResult> => {
       if (pythonOnline) {
         const activeLoc = selectedLocationRef.current;
-        const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...payload,
-            region: activeLoc.key,
-            lat: activeLoc.lat,
-            lng: activeLoc.lng,
-            label: activeLoc.label,
-          }),
-        });
-        if (resp.ok) {
-          const res = (await resp.json()) as PredictionResult;
-          if (res.status === 'success') {
-            setPrediction(res);
-            if (shouldRecord) recordTesterRun(res, payload, options?.subjectLabel);
-            setPredicting(false);
-            return;
+        try {
+          const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...payload,
+              region: activeLoc.key,
+              lat: activeLoc.lat,
+              lng: activeLoc.lng,
+              label: activeLoc.label,
+            }),
+          });
+          if (resp.ok) {
+            const res = (await resp.json()) as PredictionResult;
+            if (res.status === 'success') return res;
           }
+        } catch {
+          // Fallback to Edge Tiny-GBDT below
         }
       }
-      const edgeRes = predictEdgeCalibrated(payload, artifacts, selectedLocationRef.current.umk_2026);
-      setPrediction(edgeRes);
-      if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
-    } catch {
-      const edgeRes = predictEdgeCalibrated(payload, artifacts, selectedLocationRef.current.umk_2026);
-      setPrediction(edgeRes);
-      if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
+      return predictEdgeCalibrated(payload, artifacts, selectedLocationRef.current.umk_2026);
+    };
+
+    try {
+      const result = await computeResult();
+      const elapsed = Date.now() - startedAt;
+      if (!skipDelay && elapsed < targetDelayMs) {
+        await new Promise((resolve) => window.setTimeout(resolve, targetDelayMs - elapsed));
+      }
+      setPrediction(result);
+      setHasPendingChanges(false);
+      if (shouldRecord) recordTesterRun(result, payload, options?.subjectLabel);
     } finally {
+      stageTimers.forEach((t) => window.clearTimeout(t));
+      setLoadingProgressPct(100);
       setPredicting(false);
     }
   };
@@ -1065,7 +1064,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         if (body.artifacts.weather_snapshot) setWeather(body.artifacts.weather_snapshot);
         if (body.artifacts.living_benchmark) setLivingBenchmark(body.artifacts.living_benchmark);
         setCsvTrainMessage(body.message || 'Retraining real-time berhasil.');
-        await runPrediction(undefined, { recordLog: false });
+        await runPrediction(undefined, { recordLog: false, skipDelay: true });
       } else {
         setCsvError(body.message || 'Gagal menjalankan retraining real-time.');
       }
@@ -1697,7 +1696,35 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const simulatorOutputPanel = (
     <div className="space-y-5">
-      {/* Prediction Result Banner */}
+      {!predicting && hasPendingChanges && (
+        <div className="rounded-lg border border-[#E5C97B] bg-[#FFFBEB] px-4 py-2.5 text-xs font-mono text-[#92400E] flex items-center justify-between gap-2">
+          <span>Input berubah — klik tombol <strong>Calculate</strong> untuk menghitung ulang prediksi AI.</span>
+        </div>
+      )}
+
+      {/* Prediction Result Banner (or AI Calculating Loading State) */}
+      {predicting ? (
+        <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#0F172A]">
+              <RefreshCw className="w-4 h-4 animate-spin text-[#2563EB]" />
+              <span>AI Sedang Menghitung Risiko Tunggakan...</span>
+            </div>
+            <span className="text-xs font-mono font-semibold text-[#2563EB] tabular-nums">
+              {loadingProgressPct}%
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+            <div
+              className="h-full bg-[#2563EB] transition-all duration-500 ease-out"
+              style={{ width: `${loadingProgressPct}%` }}
+            />
+          </div>
+          <div className="text-[11px] font-mono text-[#475569]">
+            {loadingStageText}
+          </div>
+        </div>
+      ) : (
       <div className={`rounded-lg border p-5 space-y-3 ${PASTEL_BADGE[prediction.tier_badge]}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -1729,6 +1756,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <strong>Rekomendasi SLA:</strong> {prediction.action_recommendation}
         </div>
       </div>
+      )}
 
       {/* Bobot AI, Dekomposisi Hierarkis & Ringkasan Keuangan */}
       <div
@@ -2846,13 +2874,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       <button
         type="submit"
         disabled={predicting}
-        className="w-full py-2.5 px-4 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+        className="w-full py-2.5 px-4 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white font-semibold text-xs tracking-wide transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
       >
-        {predicting
-          ? 'Menyimpan & Memverifikasi...'
-          : pythonOnline
-          ? 'Simpan & Catat Verifikasi Uji Privat (Python XGBoost-RF)'
-          : 'Simpan & Catat Verifikasi Uji Privat'}
+        {predicting ? (
+          <>
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            <span>Calculating AI ({loadingProgressPct}%)...</span>
+          </>
+        ) : (
+          <span>Calculate</span>
+        )}
       </button>
     </form>
   );

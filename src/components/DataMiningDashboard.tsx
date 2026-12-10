@@ -223,6 +223,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
   const [showAdvancedDbInputs, setShowAdvancedDbInputs] = useState<boolean>(false);
   const [selectedApplianceIds, setSelectedApplianceIds] = useState<string[]>([]);
+  const [customAppliances, setCustomAppliances] = useState<
+    Array<{
+      id: string;
+      name: string;
+      watt: number;
+      hours_per_day: number;
+      est_kwh_per_month: number;
+      default_fee_monthly: number;
+    }>
+  >([]);
+  const [customAppName, setCustomAppName] = useState<string>('');
+  const [customAppWatt, setCustomAppWatt] = useState<string>('120');
+  const [customAppHours, setCustomAppHours] = useState<string>('6');
+  const [customAppFee, setCustomAppFee] = useState<string>('30000');
+  const [showDemoProperties, setShowDemoProperties] = useState<boolean>(false);
   const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
   const [verificationStats, setVerificationStats] = useState<{
     total_runs: number;
@@ -794,13 +809,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
   }, [activeTab, advancedMode, pythonApiUrl, pythonOnline, testerLogs.length]);
 
-  const toggleApplianceItem = (appId: string) => {
-    const catalog = artifacts.appliance_catalog ?? [];
-    const nextIds = selectedApplianceIds.includes(appId)
-      ? selectedApplianceIds.filter((id) => id !== appId)
-      : [...selectedApplianceIds, appId];
-    setSelectedApplianceIds(nextIds);
-    const chosen = catalog.filter((a) => nextIds.includes(a.id));
+  const syncAppliancesToForm = (
+    nextIds: string[],
+    nextCustomList = customAppliances
+  ) => {
+    const combinedCatalog = [...(artifacts.appliance_catalog ?? []), ...nextCustomList];
+    const chosen = combinedCatalog.filter((a) => nextIds.includes(a.id));
     const totalFee = chosen.reduce((acc, a) => acc + a.default_fee_monthly, 0);
     const totalAppKwh = chosen.reduce((acc, a) => acc + a.est_kwh_per_month, 0);
     updateFormInput((p) => {
@@ -812,6 +826,48 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         Monthly_Kwh_Estimate: Math.round((baseRoomKwh + totalAppKwh) * 10) / 10,
       };
     });
+  };
+
+  const toggleApplianceItem = (appId: string) => {
+    const nextIds = selectedApplianceIds.includes(appId)
+      ? selectedApplianceIds.filter((id) => id !== appId)
+      : [...selectedApplianceIds, appId];
+    setSelectedApplianceIds(nextIds);
+    syncAppliancesToForm(nextIds);
+  };
+
+  const handleAddCustomAppliance = () => {
+    const cleanName = customAppName.trim();
+    if (!cleanName) return;
+    const watt = Math.max(5, Math.min(5000, Number(customAppWatt) || 100));
+    const hours = Math.max(0.5, Math.min(24, Number(customAppHours) || 6));
+    const fee = Math.max(0, Math.min(2000000, Math.round(Number(customAppFee) || 0)));
+    const estKwh = Math.round(((watt * hours * 30) / 1000) * 10) / 10;
+    const newId = `custom_${Date.now()}`;
+    const nextCustom = [
+      ...customAppliances,
+      {
+        id: newId,
+        name: cleanName,
+        watt,
+        hours_per_day: hours,
+        est_kwh_per_month: estKwh,
+        default_fee_monthly: fee,
+      },
+    ];
+    const nextIds = [...selectedApplianceIds, newId];
+    setCustomAppliances(nextCustom);
+    setSelectedApplianceIds(nextIds);
+    setCustomAppName('');
+    syncAppliancesToForm(nextIds, nextCustom);
+  };
+
+  const handleRemoveCustomAppliance = (appId: string) => {
+    const nextCustom = customAppliances.filter((a) => a.id !== appId);
+    const nextIds = selectedApplianceIds.filter((id) => id !== appId);
+    setCustomAppliances(nextCustom);
+    setSelectedApplianceIds(nextIds);
+    syncAppliancesToForm(nextIds, nextCustom);
   };
 
   const edgeDepositComparison = useMemo(() => {
@@ -2127,10 +2183,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           (formInput.scoring_mode !== 'full_db' && (isNonKost || zeroHist));
 
         const visibleUserInputsCount = isNonKost
-          ? 4
+          ? 6
           : isColdStartActive
-          ? 7
-          : 11;
+          ? 9
+          : 15;
 
         return (
           <div className="space-y-2">
@@ -2196,6 +2252,36 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           >
             Tier 1 Aman
           </button>
+        </div>
+      </div>
+
+      <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex-1 space-y-1">
+          <label htmlFor="tester-name-input" className="block text-xs font-medium text-[#161615]">
+            Nama / Inisial Penguji (Otomatis Disensor &amp; Diblur · Tidak Dipublikasikan)
+          </label>
+          <input
+            id="tester-name-input"
+            aria-label="Nama atau Inisial Penguji (Otomatis Disensor)"
+            type="password"
+            autoComplete="off"
+            value={testerNameInput}
+            onChange={(e) => setTesterNameInput(e.target.value)}
+            placeholder="Ketik nama Anda (otomatis disensor ••• & diblur)"
+            className="w-full px-3 py-2 rounded-md bg-white border border-[#D8D7D2] text-xs text-[#161615] focus:border-[#161615] outline-none"
+          />
+        </div>
+        <div className="sm:w-64 p-3 rounded-md bg-white border border-[#E5E5E0] space-y-1">
+          <div className="text-[10px] font-mono uppercase text-[#787774]">Status Tampilan Identitas:</div>
+          <div className="flex items-center gap-2">
+            <span
+              aria-label="Nama penguji tersamar dan diblur"
+              className="text-xs font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none px-1.5 py-0.5 rounded bg-[#EAEAEA]"
+            >
+              {maskAndBlurName(testerNameInput || 'Penguji Anonim')}
+            </span>
+            <span className="text-[10px] font-mono text-[#346538]">Privat (Non-Publik)</span>
+          </div>
         </div>
       </div>
 
@@ -2692,8 +2778,139 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
                     />
                   </div>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">
+                      Invoice Sudah Lunas (x)
+                    </label>
+                    <input
+                      aria-label="Jumlah Invoice Lunas (x)"
+                      type="number"
+                      min={0}
+                      max={60}
+                      step={1}
+                      value={formInput.Paid_Invoices_Count ?? 3}
+                      onChange={(e) =>
+                        updateFormInput((p) => ({
+                          ...p,
+                          Paid_Invoices_Count: Math.min(60, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">
+                      Kanal Pembayaran
+                    </label>
+                    <select
+                      aria-label="Kanal Pembayaran"
+                      value={formInput.Payment_Channel ?? 'QRIS'}
+                      onChange={(e) =>
+                        updateFormInput((p) => ({ ...p, Payment_Channel: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                    >
+                      <option value="QRIS">QRIS Instant</option>
+                      <option value="Transfer Bank / VA">Transfer Bank / VA</option>
+                      <option value="Tunai / Kasir">Tunai / Kasir</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">
+                      Durasi Kontrak &amp; Lama Huni (Bln)
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        aria-label="Durasi Kontrak Sewa (Bulan)"
+                        title="Durasi Kontrak (Bln)"
+                        type="number"
+                        min={1}
+                        max={24}
+                        step={1}
+                        value={contractDurationDraft}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setContractDurationDraft(raw);
+                          const n = Math.floor(Number(raw));
+                          if (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 24) {
+                            updateFormInput((p) => ({ ...p, Contract_Duration_Months: n }));
+                          }
+                        }}
+                        onBlur={() => {
+                          const n = Math.floor(Number(contractDurationDraft));
+                          const clamped =
+                            contractDurationDraft.trim() !== '' && Number.isFinite(n)
+                              ? Math.max(1, Math.min(24, n))
+                              : 6;
+                          setContractDurationDraft(String(clamped));
+                          updateFormInput((p) => ({ ...p, Contract_Duration_Months: clamped }));
+                        }}
+                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                      />
+                      <input
+                        aria-label="Lama Huni Kost (Bulan)"
+                        title="Lama Huni (Bln)"
+                        type="number"
+                        min={0}
+                        max={120}
+                        step={1}
+                        value={formInput.Tenure_Months ?? 6}
+                        onChange={(e) => {
+                          const val = Math.floor(Number(e.target.value));
+                          updateFormInput((p) => ({
+                            ...p,
+                            Tenure_Months: Number.isFinite(val) ? Math.max(0, Math.min(120, val)) : 0,
+                          }));
+                        }}
+                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-[#787774] mt-1">Kiri: Kontrak · Kanan: Lama Huni</span>
+                  </div>
                 </>
               )}
+
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">
+                  Tanggungan Keluarga (Org)
+                </label>
+                <input
+                  aria-label="Jumlah Tanggungan Keluarga"
+                  type="number"
+                  min={0}
+                  max={8}
+                  step={1}
+                  value={formInput.Dependents_Count ?? 0}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Dependents_Count: Math.max(0, Math.min(8, Math.floor(Number(e.target.value) || 0))),
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">
+                  Jarak Komuter Kerja/Kampus (Km)
+                </label>
+                <input
+                  aria-label="Jarak Komuter ke Tempat Kerja atau Kampus (Km)"
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={0.5}
+                  value={formInput.Commute_Distance_Km ?? 4}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Commute_Distance_Km: Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
             </div>
           </div>
 
@@ -2716,144 +2933,18 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </span>
           </span>
           <span className="text-[10px] text-[#5C5B57] font-semibold">
-            {showAdvancedDbInputs ? '− Tutup Opsional' : '+ Buka 17 Field Opsional'}
+            {showAdvancedDbInputs ? '− Tutup Opsional' : '+ Buka 11 Field Opsional'}
           </span>
         </button>
 
         {showAdvancedDbInputs && (
           <div className="px-3.5 pb-3.5 pt-3 border-t border-[#E5E5E0] space-y-4">
-            {/* Sub-grup A: Profil Komuter & Tanggungan */}
+            {/* Sub-grup A: Operasional, Denda & Fasilitas KostKu */}
             <div className="space-y-2">
               <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774] font-semibold">
-                A. Profil Komuter &amp; Tanggungan (Opsional)
+                A. Operasional, Denda &amp; Fasilitas KostKu (Opsional)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tanggungan Keluarga (Org)</label>
-                  <input
-                    aria-label="Jumlah Tanggungan Keluarga"
-                    type="number"
-                    min={0}
-                    max={8}
-                    step={1}
-                    value={formInput.Dependents_Count ?? 0}
-                    onChange={(e) =>
-                      updateFormInput((p) => ({
-                        ...p,
-                        Dependents_Count: Math.max(0, Math.min(8, Math.floor(Number(e.target.value) || 0))),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Jarak Komuter Kerja/Kampus (Km)</label>
-                  <input
-                    aria-label="Jarak Komuter ke Tempat Kerja atau Kampus (Km)"
-                    type="number"
-                    min={0}
-                    max={60}
-                    step={0.5}
-                    value={formInput.Commute_Distance_Km ?? 4}
-                    onChange={(e) =>
-                      updateFormInput((p) => ({
-                        ...p,
-                        Commute_Distance_Km: Math.max(0, Math.min(60, Number(e.target.value) || 0)),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Sub-grup B: Riwayat Kontrak, Pembayaran & Operasional KostKu */}
-            <div className="pt-3 border-t border-[#E5E5E0] space-y-2">
-              <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774] font-semibold">
-                B. Riwayat Kontrak, Pembayaran &amp; Operasional KostKu (Opsional)
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Durasi Kontrak (Bln)</label>
-                  <input
-                    aria-label="Durasi Kontrak Sewa (Bulan)"
-                    type="number"
-                    min={1}
-                    max={24}
-                    step={1}
-                    value={contractDurationDraft}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      setContractDurationDraft(raw);
-                      const n = Math.floor(Number(raw));
-                      if (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 24) {
-                        updateFormInput((p) => ({ ...p, Contract_Duration_Months: n }));
-                      }
-                    }}
-                    onBlur={() => {
-                      const n = Math.floor(Number(contractDurationDraft));
-                      const clamped =
-                        contractDurationDraft.trim() !== '' && Number.isFinite(n)
-                          ? Math.max(1, Math.min(24, n))
-                          : 6;
-                      setContractDurationDraft(String(clamped));
-                      updateFormInput((p) => ({ ...p, Contract_Duration_Months: clamped }));
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Lama Huni (Bln)</label>
-                  <input
-                    aria-label="Lama Huni Kost (Bulan)"
-                    type="number"
-                    min={0}
-                    max={120}
-                    step={1}
-                    value={formInput.Tenure_Months ?? 6}
-                    onChange={(e) => {
-                      const val = Math.floor(Number(e.target.value));
-                      updateFormInput((p) => ({
-                        ...p,
-                        Tenure_Months: Number.isFinite(val) ? Math.max(0, Math.min(120, val)) : 0,
-                      }));
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Invoice Sudah Lunas (x)</label>
-                  <input
-                    aria-label="Jumlah Invoice Lunas (x)"
-                    type="number"
-                    min={0}
-                    max={60}
-                    step={1}
-                    value={formInput.Paid_Invoices_Count ?? 3}
-                    onChange={(e) =>
-                      updateFormInput((p) => ({
-                        ...p,
-                        Paid_Invoices_Count: Math.min(60, Math.max(0, Math.floor(Number(e.target.value) || 0))),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kanal Pembayaran</label>
-                  <select
-                    aria-label="Kanal Pembayaran"
-                    value={formInput.Payment_Channel ?? 'QRIS'}
-                    onChange={(e) =>
-                      updateFormInput((p) => ({ ...p, Payment_Channel: e.target.value }))
-                    }
-                    className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-                  >
-                    <option value="QRIS">QRIS Instant</option>
-                    <option value="Transfer Bank / VA">Transfer Bank / VA</option>
-                    <option value="Tunai / Kasir">Tunai / Kasir</option>
-                  </select>
-                </div>
                 <div>
                   <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Denda Harian (Rp/hr)</label>
                   <ThousandNumberInput
@@ -3117,8 +3208,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAEAEA]">
-                  {artifacts.appliance_catalog.map((item) => {
+                  {[...(artifacts.appliance_catalog ?? []), ...customAppliances].map((item) => {
                     const isSelected = selectedApplianceIds.includes(item.id);
+                    const isCustom = item.id.startsWith('custom_');
                     return (
                       <tr
                         key={item.id}
@@ -3127,7 +3219,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                           isSelected ? 'bg-[#F7F6F3]' : 'hover:bg-[#FBFBFA]'
                         }`}
                       >
-                        <td className="py-2.5 pr-3 font-medium text-[#161615]">{item.name}</td>
+                        <td className="py-2.5 pr-3 font-medium text-[#161615]">
+                          <span>{item.name}</span>
+                          {isCustom && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] text-[9px] font-mono">
+                              Custom
+                            </span>
+                          )}
+                        </td>
                         <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
                           {item.watt} W ({item.hours_per_day}j/hr)
                         </td>
@@ -3137,7 +3236,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums">
                           {formatIdr(item.default_fee_monthly)}
                         </td>
-                        <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                        <td className="py-2.5 pl-3 text-right whitespace-nowrap space-x-1.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
                               isSelected
@@ -3145,14 +3244,87 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                                 : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
                             }`}
                           >
-                            {isSelected ? '✓ Terpasang di Kamar' : '+ Tambah'}
+                            {isSelected ? '✓ Terpasang' : '+ Tambah'}
                           </span>
+                          {isCustom && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveCustomAppliance(item.id);
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-mono text-[#9F2F2D] hover:bg-[#FDEBEC] cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Tambah Perangkat Elektronik Custom */}
+            <div className="p-3 rounded-md bg-[#FBFBFA] border border-[#E5E5E0] grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+              <div className="sm:col-span-4">
+                <label className="block text-[10px] font-mono text-[#5C5B57] mb-1">
+                  Nama Elektronik Custom
+                </label>
+                <input
+                  type="text"
+                  value={customAppName}
+                  onChange={(e) => setCustomAppName(e.target.value)}
+                  placeholder="Mis. Rice Cooker / Monitor"
+                  className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-mono text-[#5C5B57] mb-1">Daya (Watt)</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={5000}
+                  value={customAppWatt}
+                  onChange={(e) => setCustomAppWatt(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-mono text-[#5C5B57] mb-1">Jam/Hari</label>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={24}
+                  step={0.5}
+                  value={customAppHours}
+                  onChange={(e) => setCustomAppHours(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-mono text-[#5C5B57] mb-1">Biaya (Rp/Bln)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={2000000}
+                  step={5000}
+                  value={customAppFee}
+                  onChange={(e) => setCustomAppFee(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={handleAddCustomAppliance}
+                  disabled={!customAppName.trim()}
+                  className="w-full py-1.5 px-2.5 rounded bg-[#161615] hover:bg-[#2F3437] text-white text-[11px] font-mono font-semibold cursor-pointer disabled:opacity-40"
+                >
+                  + Custom
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -3597,7 +3769,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             { id: 'simulator' as const, label: 'Kalkulasi', icon: Sliders },
             {
               id: 'overview' as const,
-              label: `Data & Input Real (${(
+              label: `Data Input AI (${(
                 artifacts.empirical_provenance?.kostku_ledger_stats.production.total_records ??
                 realTierCounts.total
               ).toLocaleString('id-ID')})`,
@@ -4479,36 +4651,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <strong className="text-[#161615]">keperluan verifikasi serta evaluasi akurasi Machine Learning</strong>.
                 </p>
               </div>
-
-              <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex-1 space-y-1">
-                  <label htmlFor="tester-name-input" className="block text-xs font-medium text-[#161615]">
-                    Nama / Inisial Penguji (Otomatis Disensor &amp; Diblur · Tidak Dipublikasikan)
-                  </label>
-                  <input
-                    id="tester-name-input"
-                    aria-label="Nama atau Inisial Penguji (Otomatis Disensor)"
-                    type="password"
-                    autoComplete="off"
-                    value={testerNameInput}
-                    onChange={(e) => setTesterNameInput(e.target.value)}
-                    placeholder="Ketik nama Anda (otomatis disensor ••• & diblur)"
-                    className="w-full px-3 py-2 rounded-md bg-white border border-[#D8D7D2] text-xs text-[#161615] focus:border-[#161615] outline-none"
-                  />
-                </div>
-                <div className="sm:w-64 p-3 rounded-md bg-white border border-[#E5E5E0] space-y-1">
-                  <div className="text-[10px] font-mono uppercase text-[#787774]">Status Tampilan Identitas:</div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-label="Nama penguji tersamar dan diblur"
-                      className="text-xs font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none px-1.5 py-0.5 rounded bg-[#EAEAEA]"
-                    >
-                      {maskAndBlurName(testerNameInput || 'Penguji Anonim')}
-                    </span>
-                    <span className="text-[10px] font-mono text-[#346538]">Privat (Non-Publik)</span>
-                  </div>
-                </div>
-              </div>
             </section>
 
             {/* Google Maps Location Picker & Multi-Region Real-Time Data */}
@@ -4662,8 +4804,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </span>
                   </div>
                   {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono">
-                      {livingBenchmark.commodities.slice(0, 4).map((item) => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px] font-mono">
+                      {livingBenchmark.commodities.map((item) => (
                         <div key={item.id} className="p-2 rounded bg-white border border-[#E5E5E0]">
                           <div className="text-[#787774] truncate">{item.name}</div>
                           <div className="font-semibold text-[#161615] tabular-nums">
@@ -4693,15 +4835,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="lg:col-span-6 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-mono font-semibold text-[#161615]">
-                      Properti &amp; Tarif Kamar Real DB KostKu (Radius 35 km)
+                      Properti &amp; Tarif Kamar DB KostKu (Radius 35 km)
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-white text-[#5C5B57] border border-[#E5E5E0]">
-                      {nearbyProperties.length} Properti DB Nyata
-                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-[10px] font-mono text-[#5C5B57] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showDemoProperties}
+                        onChange={(e) => setShowDemoProperties(e.target.checked)}
+                        className="accent-[#161615] cursor-pointer"
+                      />
+                      <span>Sertakan Seed/Demo (demo_db)</span>
+                    </label>
                   </div>
-                  {nearbyProperties.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-0.5">
-                      {nearbyProperties.slice(0, 4).map((prop) => (
+                  {(() => {
+                    const visibleProps = showDemoProperties
+                      ? nearbyProperties
+                      : nearbyProperties.filter((p) => p.is_production);
+                    return visibleProps.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                      {visibleProps.map((prop) => (
                         <div
                           key={prop.uid}
                           className="p-2 rounded bg-white border border-[#E5E5E0] flex flex-col justify-between gap-1.5 text-[10px]"
@@ -4713,10 +4865,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                                 className={`px-1.5 py-0.2 rounded font-mono text-[9px] shrink-0 ${
                                   prop.is_production
                                     ? 'bg-[#EEF5EE] text-[#346538]'
-                                    : 'bg-[#F7F6F3] text-[#5C5B57]'
+                                    : 'bg-[#FBF3DB] text-[#956400]'
                                 }`}
                               >
-                                {prop.is_production ? 'DB Prod' : 'DB Mitra'}
+                                {prop.is_production ? 'Prod (db.json)' : 'Seed (demo_db)'}
                               </span>
                             </div>
                             <div className="font-mono text-[#787774] truncate">{prop.address}</div>
@@ -4731,7 +4883,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             <button
                               type="button"
                               onClick={() => {
-                                const appKwh = (artifacts.appliance_catalog ?? [])
+                                const combinedCatalog = [
+                                  ...(artifacts.appliance_catalog ?? []),
+                                  ...customAppliances,
+                                ];
+                                const appKwh = combinedCatalog
                                   .filter((a) => selectedApplianceIds.includes(a.id))
                                   .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
                                 updateFormInput((p) => {
@@ -4757,9 +4913,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </div>
                   ) : (
                     <div className="p-2.5 rounded bg-white border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57]">
-                      Belum ada unit properti DB KostKu (db.json / demo_db.json) dalam radius 35 km dari pin ini. Masukkan tarif sewa kamar real Anda secara manual (tanpa estimasi fiktif).
+                      Tidak ada properti produksi (db.json) dalam radius 35 km dari pin ini. Centang &quot;Sertakan Seed/Demo&quot; untuk melihat data demo_db atau isi tarif sewa manual.
                     </div>
-                  )}
+                  );
+                  })()}
                 </div>
               </div>
             </section>

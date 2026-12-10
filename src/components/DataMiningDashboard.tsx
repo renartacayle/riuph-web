@@ -2669,6 +2669,22 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
           </div>
         </div>
+
+        {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 && (
+          <div className="pt-2 border-t border-[#DCEAD9] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+            <span className="text-[#346538] font-semibold">
+              Keranjang KHL Bapanas ({livingBenchmark.commodities.length} Komoditas):
+            </span>
+            {livingBenchmark.commodities.map((c) => (
+              <span
+                key={c.id}
+                className="px-1.5 py-0.5 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
+              >
+                {c.name}: {formatIdr(c.price_today_idr)}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Bagian 2: Input Opsional & Parameter Lanjutan (Default Terisi Aman) */}

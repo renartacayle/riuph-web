@@ -1,4 +1,12 @@
-import { type MedicationPricelistItem } from './dataminingEngine.ts';
+export interface MedicationPricelistItem {
+  id: string;
+  name: string;
+  category: string;
+  min_price_idr: number;
+  max_price_idr: number;
+  default_price_idr: number;
+  typical_visits?: number;
+}
 
 export interface PopularMedicationOption {
   id: string;

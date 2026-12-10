@@ -1,3 +1,16 @@
+export const UMK_SEMARANG_2026_IDR = 3701709;
+export const UMP_JATENG_2026_IDR = 2327386;
+export const KOSTKU_GRACE_PERIOD_DAYS = 2;
+export const KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR = 5000;
+export const KOSTKU_GUEST_NIGHT_FEE_IDR = 25000;
+export const PLN_TARIFFS_IDR_PER_KWH: Record<string, number> = {
+  '900VA_Subsidi': 605.0,
+  '900VA_RTM': 1352.0,
+  '1300VA_R1': 1444.7,
+  '2200VA_R1': 1444.7,
+  '3500VA_R2': 1699.53,
+};
+
 export interface MacroDetail {
   symbol: string;
   price: number;
@@ -12,6 +25,10 @@ export interface MacroSnapshot {
   JPY_Vol_Idx: number;
   IHSG_Composite: number;
   JPY_Rate?: number;
+  EUR_IDR_Rate?: number;
+  SGD_IDR_Rate?: number;
+  JPY_IDR_Rate?: number;
+  fx_provider?: string;
   source: string;
   live: boolean;
   fetched_symbols?: string[];
@@ -43,6 +60,10 @@ export interface LivingCommodityItem {
 
 export interface LivingBenchmark {
   region: string;
+  province_id?: number;
+  city_id?: number;
+  city_name?: string;
+  price_date?: string;
   monthly_kost_living_idr: number;
   raw_food_basket_idr: number;
   warung_multiplier: number;
@@ -51,6 +72,249 @@ export interface LivingBenchmark {
   commodities: LivingCommodityItem[];
   source: string;
   live: boolean;
+  updated_at?: string;
+}
+
+export interface KostKuPropertyItem {
+  uid: string;
+  kost_name: string;
+  city: string;
+  address: string;
+  lat: number;
+  lng: number;
+  gmaps_url: string;
+  source_db: string;
+  is_production: boolean;
+  room_count: number;
+  prices_idr: number[];
+  min_price_idr: number;
+  max_price_idr: number;
+  rating?: number;
+  distance_km?: number;
+}
+
+export interface UmkHistoryItem {
+  year: number;
+  umk_semarang_idr: number;
+  ump_jateng_idr: number;
+  yoy_pct: number | null;
+}
+
+export interface LocationProfile {
+  key: string;
+  label: string;
+  province: string;
+  province_id: number;
+  city_id: number;
+  city_name: string;
+  lat: number;
+  lng: number;
+  umk_2026: number;
+  ump_2026: number;
+  yoy_pct: number;
+  legal_basis: string;
+}
+
+export const INDONESIA_LOCATION_PRESETS: LocationProfile[] = [
+  { key: 'semarang', label: 'Kota Semarang (UDINUS / KostKu)', province: 'Jawa Tengah', province_id: 13, city_id: 218, city_name: 'Kota Semarang', lat: -6.9826, lng: 110.4091, umk_2026: 3701709, ump_2026: 2327386, yoy_pct: 7.15, legal_basis: 'SK Gubernur Jateng No. 100.3.3.1/505 Tahun 2025' },
+  { key: 'jakarta', label: 'DKI Jakarta (Jakarta Pusat)', province: 'DKI Jakarta', province_id: 11, city_id: 156, city_name: 'Kota Jakarta Pusat', lat: -6.1944, lng: 106.8229, umk_2026: 5729876, ump_2026: 5729876, yoy_pct: 6.17, legal_basis: 'Kepgub DKI Jakarta UMP 2026 (PP No. 49/2025)' },
+  { key: 'bekasi', label: 'Kota Bekasi', province: 'Jawa Barat', province_id: 12, city_id: 181, city_name: 'Kota Bekasi', lat: -6.2383, lng: 106.9756, umk_2026: 5999443, ump_2026: 2317601, yoy_pct: 5.77, legal_basis: 'Kepgub Jawa Barat UMK 2026 (PP No. 49/2025)' },
+  { key: 'bandung', label: 'Kota Bandung', province: 'Jawa Barat', province_id: 12, city_id: 179, city_name: 'Kota Bandung', lat: -6.9175, lng: 107.6191, umk_2026: 4737678, ump_2026: 2317601, yoy_pct: 5.77, legal_basis: 'Kepgub Jawa Barat UMK 2026 (PP No. 49/2025)' },
+  { key: 'depok', label: 'Kota Depok (UI / Margonda)', province: 'Jawa Barat', province_id: 12, city_id: 182, city_name: 'Kota Depok', lat: -6.3646, lng: 106.8286, umk_2026: 5522662, ump_2026: 2317601, yoy_pct: 6.29, legal_basis: 'Kepgub Jawa Barat No. 561.7/Kep.862-Kesra/2025' },
+  { key: 'sumedang', label: 'Kab. Sumedang (Jatinangor)', province: 'Jawa Barat', province_id: 12, city_id: 169, city_name: 'Kab. Sumedang', lat: -6.9277, lng: 107.7720, umk_2026: 3949856, ump_2026: 2317601, yoy_pct: 5.83, legal_basis: 'Kepgub Jawa Barat No. 561.7/Kep.862-Kesra/2025' },
+  { key: 'tangerang', label: 'Kota Tangerang', province: 'Banten', province_id: 16, city_id: 268, city_name: 'Kota Tangerang', lat: -6.1783, lng: 106.6319, umk_2026: 5399406, ump_2026: 3100881, yoy_pct: 6.50, legal_basis: 'Kepgub Banten UMK 2026 (PP No. 49/2025)' },
+  { key: 'yogyakarta', label: 'Kota Yogyakarta', province: 'D.I Yogyakarta', province_id: 14, city_id: 225, city_name: 'Kota Yogyakarta', lat: -7.7956, lng: 110.3695, umk_2026: 2827593, ump_2026: 2417495, yoy_pct: 6.78, legal_basis: 'Kepgub DIY UMK 2026 (PP No. 49/2025)' },
+  { key: 'sleman', label: 'Kab. Sleman (UGM / UII)', province: 'D.I Yogyakarta', province_id: 14, city_id: 224, city_name: 'Kab. Sleman', lat: -7.7520, lng: 110.3880, umk_2026: 2624387, ump_2026: 2417495, yoy_pct: 6.40, legal_basis: 'Kepgub DIY No. 443 Tahun 2025' },
+  { key: 'surakarta', label: 'Kota Surakarta (Solo)', province: 'Jawa Tengah', province_id: 13, city_id: 216, city_name: 'Kota Surakarta', lat: -7.5755, lng: 110.8243, umk_2026: 2570000, ump_2026: 2327386, yoy_pct: 6.66, legal_basis: 'SK Gubernur Jateng UMK 2026 (PP No. 49/2025)' },
+  { key: 'surabaya', label: 'Kota Surabaya', province: 'Jawa Timur', province_id: 15, city_id: 262, city_name: 'Kota Surabaya', lat: -7.2575, lng: 112.7521, umk_2026: 5288796, ump_2026: 2446880, yoy_pct: 6.11, legal_basis: 'Kepgub Jawa Timur UMK 2026 (PP No. 49/2025)' },
+  { key: 'malang', label: 'Kota Malang', province: 'Jawa Timur', province_id: 15, city_id: 257, city_name: 'Kota Malang', lat: -7.9797, lng: 112.6304, umk_2026: 3736101, ump_2026: 2446880, yoy_pct: 6.11, legal_basis: 'Kepgub Jawa Timur UMK 2026 (PP No. 49/2025)' },
+  { key: 'kediri', label: 'Kota Kediri', province: 'Jawa Timur', province_id: 15, city_id: 255, city_name: 'Kota Kediri', lat: -7.8480, lng: 112.0178, umk_2026: 2742806, ump_2026: 2446880, yoy_pct: 6.63, legal_basis: 'Kepgub Jawa Timur No. 100.3.3.1/937/013/2025' },
+  { key: 'denpasar', label: 'Kota Denpasar', province: 'Bali', province_id: 17, city_id: 280, city_name: 'Kota Denpasar', lat: -8.6705, lng: 115.2126, umk_2026: 3499878, ump_2026: 3207459, yoy_pct: 7.04, legal_basis: 'Kepgub Bali UMK 2026 (PP No. 49/2025)' },
+  { key: 'mataram', label: 'Kota Mataram (Lombok)', province: 'Nusa Tenggara Barat', province_id: 18, city_id: 289, city_name: 'Kota Mataram', lat: -8.5770, lng: 116.1005, umk_2026: 3019015, ump_2026: 2673861, yoy_pct: 5.57, legal_basis: 'Kepgub NTB UMK 2026 (PP No. 49/2025)' },
+  { key: 'medan', label: 'Kota Medan', province: 'Sumatera Utara', province_id: 2, city_id: 53, city_name: 'Kota Medan', lat: 3.5952, lng: 98.6722, umk_2026: 4335198, ump_2026: 3228971, yoy_pct: 7.90, legal_basis: 'Kepgub Sumatera Utara UMK 2026 (PP No. 49/2025)' },
+  { key: 'makassar', label: 'Kota Makassar', province: 'Sulawesi Selatan', province_id: 27, city_id: 414, city_name: 'Kota Makassar', lat: -5.1477, lng: 119.4327, umk_2026: 4148719, ump_2026: 3921088, yoy_pct: 7.21, legal_basis: 'Kepgub Sulawesi Selatan UMK 2026 (PP No. 49/2025)' },
+];
+
+export function computeHaversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+export function findNearbyKostkuProperties(
+  properties: KostKuPropertyItem[] | undefined,
+  lat: number,
+  lng: number,
+  radiusKm = 35
+): KostKuPropertyItem[] {
+  if (!properties || properties.length === 0) return [];
+  return properties
+    .map((p) => ({
+      ...p,
+      distance_km: Number(computeHaversineKm(lat, lng, p.lat, p.lng).toFixed(1)),
+    }))
+    .filter((p) => p.distance_km <= radiusKm)
+    .sort((a, b) => {
+      if (a.distance_km !== b.distance_km) return a.distance_km - b.distance_km;
+      return (b.is_production ? 1 : 0) - (a.is_production ? 1 : 0);
+    });
+}
+
+export function resolveNearestLocationPreset(
+  lat: number,
+  lng: number,
+  customLabel?: string
+): LocationProfile {
+  let best = INDONESIA_LOCATION_PRESETS[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const preset of INDONESIA_LOCATION_PRESETS) {
+    const dist = (preset.lat - lat) ** 2 + (preset.lng - lng) ** 2;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = preset;
+    }
+  }
+  return {
+    ...best,
+    lat: Number(lat.toFixed(5)),
+    lng: Number(lng.toFixed(5)),
+    label: customLabel && customLabel.trim() ? customLabel.trim().slice(0, 80) : `Pin Kustom (${best.label})`,
+  };
+}
+
+export function isGoogleMapsShortUrl(raw: string): boolean {
+  return /^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(raw.trim());
+}
+
+export function isGoogleMapsHost(host: string): boolean {
+  const h = (host || '').trim().toLowerCase();
+  return h === 'maps.app.goo.gl' || h === 'goo.gl' || h === 'google.com' || h.endsWith('.google.com');
+}
+
+export function extractGoogleMapsCoordsFromRedirect(
+  finalUrl: string,
+  htmlSnippet?: string
+): { lat: number; lng: number } | null {
+  try {
+    const parsed = new URL(finalUrl);
+    if (!isGoogleMapsHost(parsed.hostname)) {
+      return null;
+    }
+    const direct = parseGoogleMapsInput(finalUrl);
+    if (direct) return direct;
+
+    const contParam = parsed.searchParams.get('continue');
+    if (contParam) {
+      try {
+        const contParsed = new URL(contParam);
+        if (isGoogleMapsHost(contParsed.hostname)) {
+          const fromCont = parseGoogleMapsInput(contParam);
+          if (fromCont) return fromCont;
+        }
+      } catch {
+        // ignore malformed continue URL
+      }
+    }
+
+    if (htmlSnippet) {
+      return parseGoogleMapsInput(htmlSnippet.slice(0, 65536));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function extractResolvedEdgeCoords(edgePayload: {
+  resolved_maps_coords?: { lat?: number; lng?: number } | null;
+}): { lat: number; lng: number } | null {
+  const rc = edgePayload?.resolved_maps_coords;
+  if (
+    rc &&
+    typeof rc.lat === 'number' &&
+    typeof rc.lng === 'number' &&
+    Number.isFinite(rc.lat) &&
+    Number.isFinite(rc.lng)
+  ) {
+    return { lat: rc.lat, lng: rc.lng };
+  }
+  return null;
+}
+
+export function parseGoogleMapsInput(raw: string): { lat: number; lng: number } | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const isValidCoord = (lat: number, lng: number) =>
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180;
+
+  // Match !3dLAT!4dLNG (Google Maps embed / place canonical)
+  const bangMatch = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (bangMatch) {
+    const lat = Number(bangMatch[1]);
+    const lng = Number(bangMatch[2]);
+    if (isValidCoord(lat, lng)) return { lat, lng };
+  }
+
+  // Match @LAT,LNG in Google Maps URLs
+  const atMatch = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (isValidCoord(lat, lng)) return { lat, lng };
+  }
+
+  // Match ?q=LAT,LNG or &ll=LAT,LNG or ?query=LAT,LNG
+  const paramMatch = s.match(/[?&](?:q|ll|query|center)=(-?\d+(?:\.\d+)?)(?:,|%2C)(-?\d+(?:\.\d+)?)/i);
+  if (paramMatch) {
+    const lat = Number(paramMatch[1]);
+    const lng = Number(paramMatch[2]);
+    if (isValidCoord(lat, lng)) return { lat, lng };
+  }
+
+  // Match raw coordinate pair: "-6.9826, 110.4091"
+  const rawMatch = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (rawMatch) {
+    const lat = Number(rawMatch[1]);
+    const lng = Number(rawMatch[2]);
+    if (isValidCoord(lat, lng)) return { lat, lng };
+  }
+
+  return null;
+}
+
+export interface UmkBenchmark {
+  region: string;
+  region_key?: string;
+  city_label?: string;
+  province_name?: string;
+  province_id?: number;
+  latitude?: number;
+  longitude?: number;
+  active_year: number;
+  umk_semarang_idr: number;
+  ump_jateng_idr: number;
+  umk_regional_idr?: number;
+  ump_regional_idr?: number;
+  yoy_growth_pct: number;
+  usd_idr_rate: number;
+  umk_usd_equivalent: number;
+  cpi_pct: number;
+  real_purchasing_power_idr: number;
+  khl_coverage_ratio: number;
+  history: UmkHistoryItem[];
+  legal_basis: string;
+  live: boolean;
+  source: string;
   updated_at?: string;
 }
 
@@ -74,6 +338,7 @@ export interface NormalizationStats {
 export interface ModelBenchmark {
   name: string;
   is_primary: boolean;
+  is_cold_start_fallback?: boolean;
   threshold: number;
   tn: number;
   fp: number;
@@ -104,20 +369,14 @@ export interface FeatureImportanceItem {
   surrogate_weight?: number;
 }
 
-export interface MedicationPricelistItem {
+export interface ApplianceCatalogItem {
   id: string;
   name: string;
-  category: string;
-  min_price_idr: number;
-  max_price_idr: number;
-  default_price_idr: number;
-  typical_visits: number;
-  bpjs_prob: number;
-  bpjs_eligible: boolean;
-  cohort_weight: number;
-  train_count: number;
-  train_share_sick_pct: number;
-  mean_train_cost_idr: number;
+  watt: number;
+  hours_per_day: number;
+  duty_cycle: number;
+  est_kwh_per_month: number;
+  default_fee_monthly: number;
 }
 
 export interface TierSummaryItem {
@@ -172,36 +431,34 @@ export interface Tier2Evaluation {
 }
 
 export interface PredictionInput {
-  Water_Source: string;
-  Water_pH: number;
-  Water_Turbidity: string;
-  Health_Issue_Last3M: number;
-  Medical_Shock_Cost: number;
-  Medical_Visit_Count?: number;
-  BPJS_Status?: 'Ditanggung BPJS' | 'Mandiri / Non-BPJS';
-  Non_Claim_Personal_Cost?: number;
-  Room_Type: string;
-  Electricity_Model: string;
-  Monthly_Kwh_Estimate?: number;
-  Open_Complaints_Count?: number;
-  Facility_Late_Fee_IDR?: number;
   Monthly_Rent: number;
+  Deposit_IDR?: number;
+  Contract_Duration_Months?: number;
+  Contract_Signed?: number;
   Income_Est?: number;
-  Side_Income_IDR?: number;
-  Emergency_Savings_IDR?: number;
-  Monthly_Debt_Installment_IDR?: number;
-  Internet_Utility_IDR?: number;
-  Basic_Living_Cost?: number;
-  Dependents_Count?: number;
-  Support_Own_Family?: number;
-  Support_InLaw_Family?: number;
-  Support_Distant_Family?: number;
-  Occupation_Status?: string;
-  Tenure_Months?: number;
-  Payday_Cycle?: string;
-  Has_Vehicle?: string;
-  Rent_to_Income_Ratio: number;
+  Paid_Invoices_Count?: number;
   Late_History_Count: number;
+  Days_Past_Due?: number;
+  Daily_Late_Fee_IDR?: number;
+  Tenure_Months?: number;
+  Occupation_Status?: string;
+  Room_Type: string;
+  Room_Size_Sqm?: number;
+  Electricity_Model: string;
+  PLN_Tariff_Group?: string;
+  Monthly_Kwh_Estimate?: number;
+  Declared_Appliances_Count?: number;
+  Appliance_Extra_Fee_IDR?: number;
+  Open_Complaints_Count?: number;
+  Facility_Review_Score?: number;
+  SmartLock_Access_Count?: number;
+  Overnight_Guest_Nights?: number;
+  Inspection_Damage_Est_IDR?: number;
+  Payment_Channel?: string;
+  Kantin_Tx_Count?: number;
+  Kantin_Spend_IDR?: number;
+  Basic_Living_Cost?: number;
+  Rent_to_Income_Ratio?: number;
   DXY_Index: number;
   USD_IDR_Rate: number;
   JPY_Vol_Idx: number;
@@ -211,6 +468,7 @@ export interface PredictionInput {
   Rice_Price_IDR?: number;
   Egg_Price_IDR?: number;
   Inflation_CPI_Pct?: number;
+  scoring_mode?: 'auto' | 'full_db' | 'cold_start';
 }
 
 export interface KostKuTenantRecord {
@@ -245,9 +503,33 @@ export interface LinearSurrogateHead {
   weights: number[];
 }
 
+export interface SerializedDecisionTree {
+  f: number[];
+  t: number[];
+  l: number[];
+  r: number[];
+  v: number[];
+}
+
+export interface DistilledTreeEnsemble {
+  base_score: number;
+  lr: number;
+  trees: SerializedDecisionTree[];
+  extra_cols?: string[];
+}
+
+export interface RiskDriverItem {
+  key: string;
+  label: string;
+  detail: string;
+  impact_pct: number;
+  direction: 'risk' | 'protect';
+}
+
 export interface EdgeSurrogate {
   intercept: number;
   num_cols: string[];
+  pruned_collinear_cols?: string[];
   num_mean: number[];
   num_scale: number[];
   cat_cols: string[];
@@ -258,6 +540,7 @@ export interface EdgeSurrogate {
   w_fin?: number;
   env_surrogate?: LinearSurrogateHead | null;
   fin_surrogate?: LinearSurrogateHead | null;
+  distilled_trees?: DistilledTreeEnsemble | null;
 }
 
 export interface EmpiricalUciBenchmarkItem {
@@ -307,8 +590,22 @@ export interface EmpiricalProvenance {
     safe_count: number;
     default_rate_pct: number;
     calibrated_threshold: number;
+    top_feature_correlations?: Array<{ key: string; pearson_r: number }>;
     hierarchical_metrics: Omit<EmpiricalUciBenchmarkItem, 'name'>;
     baseline_benchmarks: EmpiricalUciBenchmarkItem[];
+  };
+  uci_vs_bootstrap_comparison?: {
+    uci_roc_auc: number;
+    bootstrap_roc_auc: number;
+    roc_auc_gap: number;
+    uci_pr_auc: number;
+    bootstrap_pr_auc: number;
+    uci_precision_calibrated: number;
+    uci_fp_out_of_holdout: number;
+    uci_holdout_rows: number;
+    uci_top_corr_r: number;
+    bootstrap_top_corr_r: number;
+    summary: string;
   };
   kostku_ledger_stats: {
     production: KostKuLedgerSlice;
@@ -330,9 +627,22 @@ export interface EmpiricalProvenance {
   calibration_cohort_rows: number;
 }
 
+export interface RegulatoryBenchmarks {
+  umk_semarang_2026_idr: number;
+  ump_jateng_2026_idr: number;
+  umk_legal_basis: string;
+  pln_tariffs_idr_per_kwh: Record<string, number>;
+  pln_legal_basis: string;
+  dunning_grace_period_days?: number;
+  dunning_daily_late_fee_idr?: number;
+  guest_night_fee_idr?: number;
+  kostku_policy_basis?: string;
+}
+
 export interface DataminingArtifacts {
   generated_at: string;
   dataset_source: string;
+  regulatory_benchmarks?: RegulatoryBenchmarks;
   empirical_provenance?: EmpiricalProvenance;
   dataset_stats: {
     total_rows: number;
@@ -356,20 +666,98 @@ export interface DataminingArtifacts {
   learning_curve?: LearningCurvePoint[];
   tier2_evaluation?: Tier2Evaluation;
   feature_importance: FeatureImportanceItem[];
-  medication_pricelist?: MedicationPricelistItem[];
+  appliance_catalog?: ApplianceCatalogItem[];
   tier_summary: TierSummaryItem[];
   roc_curve: Array<{ fpr: number; tpr: number }>;
   macro_snapshot: MacroSnapshot;
   weather_snapshot?: WeatherSnapshot;
   living_benchmark?: LivingBenchmark;
+  umk_benchmark?: UmkBenchmark;
+  regional_benchmarks?: LocationProfile[];
+  kostku_properties?: KostKuPropertyItem[];
   normalization_stats?: NormalizationStats;
   kostku_operational: KostKuTenantRecord[];
   edge_surrogate: EdgeSurrogate;
+  cold_start_model?: {
+    architecture: string;
+    feature_count: number;
+    features_used: string[];
+    calibrated_threshold: number;
+    warning_threshold: number;
+    metrics: ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary' | 'is_cold_start_fallback'> : never;
+    auc_delta_vs_full_db: number;
+    pr_auc_delta_vs_full_db: number;
+    top_features: FeatureImportanceItem[];
+    edge_surrogate: EdgeSurrogate & {
+      calibrated_threshold?: number;
+      warning_threshold?: number;
+    };
+  };
+  correlation_audit?: {
+    fit_scope: string;
+    pruned_collinear_twins: string[];
+    target_correlations: Array<{
+      key: string;
+      label: string;
+      pearson_r: number;
+      spearman_rho: number;
+      pruned_from_surrogate: boolean;
+    }>;
+    multicollinearity_pairs: Array<{
+      feature_a: string;
+      feature_b: string;
+      pearson_r: number;
+      pruned_from_surrogate: boolean;
+    }>;
+    categorical_default_rates: Record<
+      string,
+      Array<{ category: string; count: number; default_rate_pct: number }>
+    >;
+    data_provenance_ratio: {
+      synthetic_bootstrap_rows: number;
+      synthetic_train_rows: number;
+      synthetic_holdout_rows: number;
+      uci_real_human_rows: number;
+      uci_holdout_rows: number;
+      kostku_ledger_records: number;
+      kostku_operational_tenants: number;
+      kostku_real_verified_tenants: number;
+      kostku_labeled_tenants: number;
+      historical_daily_series: number;
+    };
+  };
+  kostku_db_backtest?: {
+    out_of_sample: boolean;
+    total_operational_tenants: number;
+    real_verified_tenants: number;
+    labeled_rows: number;
+    full_model_at_warn: (ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary' | 'is_cold_start_fallback'> : never) | null;
+    full_model_at_crit: (ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary' | 'is_cold_start_fallback'> : never) | null;
+    cold_start_at_warn: (ModelBenchmark extends infer T ? Omit<T, 'name' | 'is_primary' | 'is_cold_start_fallback'> : never) | null;
+    records_masked: Array<{
+      tenant_ref: string;
+      db_source: string;
+      is_real_verified: boolean;
+      observed_label: number;
+      full_prob_pct: number;
+      cold_prob_pct: number;
+      days_past_due: number;
+      late_history_count: number;
+    }>;
+    multi_table_settlement_audit: {
+      production: KostKuLedgerSlice;
+      mitra_network: KostKuLedgerSlice;
+      combined_ledger_records: number;
+      combined_volume_idr: number;
+    };
+    caveat: string;
+  };
 }
 
 export interface PredictionResult {
   status: 'success' | 'error';
   engine: string;
+  scoring_mode_used?: 'full_db' | 'cold_start';
   prob_default_pct: number;
   prob_safe_pct: number;
   pred_binary: number;
@@ -384,35 +772,27 @@ export interface PredictionResult {
   };
   audit_metrics: {
     income_est_idr: number;
-    total_income_idr?: number;
-    side_income_idr?: number;
-    emergency_savings_idr?: number;
-    savings_buffer_months?: number;
-    monthly_debt_installment_idr?: number;
-    debt_service_ratio?: number;
-    internet_utility_idr?: number;
-    facility_late_fee_idr?: number;
+    deposit_idr?: number;
+    net_deposit_idr?: number;
+    deposit_coverage_ratio?: number;
+    paid_invoice_ratio?: number;
+    accrued_late_fee_idr?: number;
+    guest_extra_fee_idr?: number;
+    appliance_extra_fee_idr?: number;
+    electricity_cost_idr?: number;
+    total_room_bill_idr?: number;
+    bill_to_income_ratio?: number;
+    rent_to_income_ratio?: number;
     monthly_kwh_estimate?: number;
     basic_living_cost_idr?: number;
-    dependents_count?: number;
-    support_own_family?: number;
-    support_inlaw_family?: number;
-    support_distant_family?: number;
-    dependent_support_cost_idr?: number;
-    per_capita_income_idr?: number;
+    kantin_spend_idr?: number;
     discretionary_cash_idr: number;
     macro_stress_idx: number;
-    acid_water_flag: number;
     ac_token_flag: number;
     threshold_calibrated: number;
     warning_threshold?: number;
-    medical_visit_count?: number;
-    bpjs_status?: string;
-    raw_medical_cost_idr?: number;
-    non_claim_personal_cost_idr?: number;
-    effective_medical_oop_idr?: number;
-    bpjs_savings_idr?: number;
     normalized_top_features?: Array<{ key: string; raw: number; z_score: number }>;
+    risk_drivers?: RiskDriverItem[];
   };
   message?: string;
 }
@@ -420,6 +800,7 @@ export interface PredictionResult {
 export interface CsvCohortEvaluation {
   filename: string;
   totalRows: number;
+  skippedRows?: number;
   hasGroundTruth: boolean;
   defaultRatePct: number | null;
   tierCounts: { danger: number; warning: number; success: number };
@@ -430,7 +811,7 @@ export interface CsvCohortEvaluation {
     roomType: string;
     monthlyRent: number;
     lateHistory: number;
-    waterPh: number;
+    daysPastDue: number;
     probDefaultPct: number;
     tier: 'danger' | 'warning' | 'success';
     actual?: number;
@@ -438,15 +819,9 @@ export interface CsvCohortEvaluation {
 }
 
 export const REQUIRED_CSV_COLUMNS = [
-  'Water_Source',
-  'Water_pH',
-  'Water_Turbidity',
-  'Health_Issue_Last3M',
-  'Medical_Shock_Cost',
   'Room_Type',
   'Electricity_Model',
   'Monthly_Rent',
-  'Rent_to_Income_Ratio',
   'Late_History_Count',
   'DXY_Index',
   'USD_IDR_Rate',
@@ -455,36 +830,33 @@ export const REQUIRED_CSV_COLUMNS = [
 ];
 
 export const TEMPLATE_CSV_COLUMNS = [
-  'Water_Source',
-  'Water_pH',
-  'Water_Turbidity',
-  'Health_Issue_Last3M',
-  'Medical_Shock_Cost',
-  'Medical_Visit_Count',
-  'BPJS_Status',
-  'Non_Claim_Personal_Cost',
-  'Room_Type',
-  'Electricity_Model',
-  'Monthly_Kwh_Estimate',
-  'Open_Complaints_Count',
-  'Facility_Late_Fee_IDR',
   'Monthly_Rent',
+  'Deposit_IDR',
+  'Contract_Duration_Months',
+  'Contract_Signed',
   'Income_Est',
-  'Side_Income_IDR',
-  'Emergency_Savings_IDR',
-  'Monthly_Debt_Installment_IDR',
-  'Internet_Utility_IDR',
-  'Basic_Living_Cost',
-  'Dependents_Count',
-  'Support_Own_Family',
-  'Support_InLaw_Family',
-  'Support_Distant_Family',
-  'Occupation_Status',
-  'Tenure_Months',
-  'Payday_Cycle',
-  'Has_Vehicle',
-  'Rent_to_Income_Ratio',
+  'Paid_Invoices_Count',
   'Late_History_Count',
+  'Days_Past_Due',
+  'Daily_Late_Fee_IDR',
+  'Tenure_Months',
+  'Occupation_Status',
+  'Room_Type',
+  'Room_Size_Sqm',
+  'Electricity_Model',
+  'PLN_Tariff_Group',
+  'Monthly_Kwh_Estimate',
+  'Declared_Appliances_Count',
+  'Appliance_Extra_Fee_IDR',
+  'Open_Complaints_Count',
+  'Facility_Review_Score',
+  'SmartLock_Access_Count',
+  'Overnight_Guest_Nights',
+  'Inspection_Damage_Est_IDR',
+  'Payment_Channel',
+  'Kantin_Tx_Count',
+  'Kantin_Spend_IDR',
+  'Basic_Living_Cost',
   'DXY_Index',
   'USD_IDR_Rate',
   'JPY_Vol_Idx',
@@ -496,40 +868,82 @@ export const TEMPLATE_CSV_COLUMNS = [
   'Inflation_CPI_Pct',
 ];
 
-export function computeEngineeredFeatures(input: PredictionInput) {
+export function computeEngineeredFeatures(
+  input: PredictionInput,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+) {
   const rent =
     input.Monthly_Rent !== undefined && Number.isFinite(Number(input.Monthly_Rent))
       ? Math.max(0, Number(input.Monthly_Rent))
-      : 850000;
+      : 1500000;
+  const Deposit_IDR =
+    input.Deposit_IDR !== undefined && Number.isFinite(Number(input.Deposit_IDR))
+      ? Math.max(0, Number(input.Deposit_IDR))
+      : 500000;
+  const Contract_Duration_Months = Math.max(
+    1,
+    Math.min(24, Math.floor(Number(input.Contract_Duration_Months) || 6))
+  );
+  const Contract_Signed = input.Contract_Signed !== undefined ? (Number(input.Contract_Signed) > 0 ? 1 : 0) : 1;
   const explicitIncome =
     input.Income_Est !== undefined && Number.isFinite(Number(input.Income_Est)) && Number(input.Income_Est) > 0
       ? Number(input.Income_Est)
       : undefined;
-  const ratio =
-    rent === 0
-      ? 0
-      : explicitIncome !== undefined
-      ? Math.min(Math.max(rent / explicitIncome, 0.05), 1.0)
-      : Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
-  const healthFlag = Number(input.Health_Issue_Last3M) || 0;
-  const visitCount =
-    input.Medical_Visit_Count !== undefined
-      ? Math.max(0, Number(input.Medical_Visit_Count) || 0)
-      : healthFlag > 0
-      ? 1
-      : 0;
-  const bpjsStatus = input.BPJS_Status || 'Mandiri / Non-BPJS';
-  const rawBaseMed = Number(input.Medical_Shock_Cost) || 0;
-  const rawMedCost = rawBaseMed > 0 ? rawBaseMed : visitCount * 95000;
-  const nonClaimPersonal = Math.max(0, Number(input.Non_Claim_Personal_Cost) || 0);
-  // Perpres 82/2018 & Perpres 59/2024: Klaim JKN sesuai prosedur & Fornas ditanggung 100% (Rp 0);
-  // hanya biaya pribadi non-klaim (transport/OTC/selisih naik kelas) yang dihitung OOP.
-  const effectiveMedCost =
-    bpjsStatus === 'Ditanggung BPJS' ? nonClaimPersonal : rawMedCost + nonClaimPersonal;
-  const bpjsSavings = bpjsStatus === 'Ditanggung BPJS' ? rawMedCost : 0;
+  const legacyRatio = Math.min(Math.max(Number(input.Rent_to_Income_Ratio) || 0.4, 0.05), 1.0);
+  const Income_Est =
+    explicitIncome !== undefined
+      ? explicitIncome
+      : rent > 0 && input.Rent_to_Income_Ratio !== undefined && Number(input.Rent_to_Income_Ratio) > 0
+      ? Math.round(rent / legacyRatio)
+      : fallbackUmkIdr;
 
-  const late = Number(input.Late_History_Count) || 0;
-  const ph = Number(input.Water_pH) || 6.8;
+  const Paid_Invoices_Count = Math.max(0, Math.floor(Number(input.Paid_Invoices_Count ?? 3) || 0));
+  const Late_History_Count = Math.max(0, Math.floor(Number(input.Late_History_Count) || 0));
+  const Days_Past_Due = Math.max(0, Math.min(60, Math.floor(Number(input.Days_Past_Due) || 0)));
+  const Daily_Late_Fee_IDR =
+    input.Daily_Late_Fee_IDR !== undefined && Number.isFinite(Number(input.Daily_Late_Fee_IDR))
+      ? Math.max(0, Number(input.Daily_Late_Fee_IDR))
+      : KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR;
+  const Tenure_Months =
+    input.Tenure_Months !== undefined && Number.isFinite(Number(input.Tenure_Months))
+      ? Math.max(0, Math.min(120, Math.floor(Number(input.Tenure_Months))))
+      : 6;
+  const Occupation_Status = input.Occupation_Status || 'Pekerja Tetap';
+  const Room_Type = input.Room_Type || 'Kamar AC';
+  const Room_Size_Sqm =
+    input.Room_Size_Sqm !== undefined && Number.isFinite(Number(input.Room_Size_Sqm))
+      ? Math.max(0, Number(input.Room_Size_Sqm))
+      : Room_Type === 'Kamar AC'
+      ? 14
+      : 10.5;
+  const Electricity_Model = input.Electricity_Model || 'Token Mandiri';
+  const PLN_Tariff_Group = input.PLN_Tariff_Group || '1300VA_R1';
+  const Monthly_Kwh_Estimate =
+    input.Monthly_Kwh_Estimate !== undefined && Number.isFinite(Number(input.Monthly_Kwh_Estimate))
+      ? Math.max(0, Number(input.Monthly_Kwh_Estimate))
+      : Room_Type === 'Kamar AC'
+      ? 185
+      : 65;
+  const Declared_Appliances_Count = Math.max(0, Math.floor(Number(input.Declared_Appliances_Count) || 0));
+  const Appliance_Extra_Fee_IDR = Math.max(0, Number(input.Appliance_Extra_Fee_IDR) || 0);
+  const Open_Complaints_Count = Math.max(0, Math.floor(Number(input.Open_Complaints_Count) || 0));
+  const Facility_Review_Score = Math.min(
+    5.0,
+    Math.max(1.0, Number(input.Facility_Review_Score ?? 4.5) || 4.5)
+  );
+  const SmartLock_Access_Count = Math.max(
+    0,
+    Math.floor(Number(input.SmartLock_Access_Count ?? 45) || 0)
+  );
+  const Overnight_Guest_Nights = Math.max(
+    0,
+    Math.min(30, Math.floor(Number(input.Overnight_Guest_Nights) || 0))
+  );
+  const Inspection_Damage_Est_IDR = Math.max(0, Number(input.Inspection_Damage_Est_IDR) || 0);
+  const Payment_Channel = input.Payment_Channel || 'QRIS';
+  const Kantin_Tx_Count = Math.max(0, Math.floor(Number(input.Kantin_Tx_Count ?? 2) || 0));
+  const Kantin_Spend_IDR = Math.max(0, Number(input.Kantin_Spend_IDR ?? 75000) || 0);
+
   const dxy = Number(input.DXY_Index) || 104.95;
   const usdIdr = Number(input.USD_IDR_Rate) || 18400;
   const jpyVol = Number(input.JPY_Vol_Idx) || 4.92;
@@ -540,95 +954,57 @@ export function computeEngineeredFeatures(input: PredictionInput) {
   const Egg_Price_IDR = Math.max(10000, Number(input.Egg_Price_IDR) || 28600);
   const Inflation_CPI_Pct = Number(input.Inflation_CPI_Pct) || 2.35;
 
-  const Income_Est =
-    explicitIncome !== undefined
-      ? explicitIncome
-      : rent > 0
-      ? rent / Math.max(ratio, 0.05)
-      : 3089888;
-  const Side_Income_IDR = Math.max(0, Number(input.Side_Income_IDR) || 0);
-  const Total_Income_Est = Income_Est + Side_Income_IDR;
-  const Emergency_Savings_IDR =
-    input.Emergency_Savings_IDR !== undefined && Number.isFinite(Number(input.Emergency_Savings_IDR))
-      ? Math.max(0, Number(input.Emergency_Savings_IDR))
-      : 750000;
-  const Monthly_Debt_Installment_IDR = Math.max(0, Number(input.Monthly_Debt_Installment_IDR) || 0);
-  const Internet_Utility_IDR =
-    input.Internet_Utility_IDR !== undefined && Number.isFinite(Number(input.Internet_Utility_IDR))
-      ? Math.max(0, Number(input.Internet_Utility_IDR))
-      : 150000;
-  const Monthly_Kwh_Estimate =
-    input.Monthly_Kwh_Estimate !== undefined && Number.isFinite(Number(input.Monthly_Kwh_Estimate))
-      ? Math.max(0, Number(input.Monthly_Kwh_Estimate))
-      : input.Room_Type === 'Kamar AC'
-      ? 185
-      : 65;
-  const Open_Complaints_Count = Math.max(0, Math.floor(Number(input.Open_Complaints_Count) || 0));
-  const Facility_Late_Fee_IDR =
-    input.Facility_Late_Fee_IDR !== undefined && Number.isFinite(Number(input.Facility_Late_Fee_IDR))
-      ? Math.max(0, Number(input.Facility_Late_Fee_IDR))
-      : late > 0
-      ? late * 35000
-      : 0;
-  const Occupation_Status = input.Occupation_Status || 'Pekerja Tetap';
-  const Tenure_Months = Math.max(1, Math.min(120, Math.floor(Number(input.Tenure_Months) || 6)));
-  const Payday_Cycle = input.Payday_Cycle || 'Tanggal 25-31';
-  const Has_Vehicle = input.Has_Vehicle || 'Motor Pribadi';
-  const Vehicle_Upkeep_Est =
-    Has_Vehicle === 'Mobil Pribadi' ? 650000 : Has_Vehicle === 'Motor Pribadi' ? 175000 : 75000;
-
-  const rawLiving =
+  const Basic_Living_Cost =
     input.Basic_Living_Cost !== undefined && Number.isFinite(Number(input.Basic_Living_Cost))
       ? Math.max(0, Number(input.Basic_Living_Cost))
-      : (() => {
-          const baseLiving = input.Room_Type === 'Kamar AC' ? 1045000 : 850000;
-          return Math.max(0, Math.round((0.6 * baseLiving + 0.4 * (Income_Est * 0.3)) / 25000) * 25000);
-        })();
-  const Living_Cost_Ratio = Math.max(0, rawLiving / Math.max(Total_Income_Est, 1));
-  const Dependents_Count = Math.max(0, Math.floor(Number(input.Dependents_Count) || 0));
-  let Support_Own_Family = Number(input.Support_Own_Family ?? 0) > 0 ? 1 : 0;
-  let Support_InLaw_Family = Number(input.Support_InLaw_Family ?? 0) > 0 ? 1 : 0;
-  let Support_Distant_Family = Number(input.Support_Distant_Family ?? 0) > 0 ? 1 : 0;
-  if (Dependents_Count === 0) {
-    Support_Own_Family = 0;
-    Support_InLaw_Family = 0;
-    Support_Distant_Family = 0;
-  } else if (Support_Own_Family + Support_InLaw_Family + Support_Distant_Family > Dependents_Count) {
-    let rem = Dependents_Count;
-    Support_Own_Family = Support_Own_Family && rem > 0 ? (rem--, 1) : 0;
-    Support_InLaw_Family = Support_InLaw_Family && rem > 0 ? (rem--, 1) : 0;
-    Support_Distant_Family = Support_Distant_Family && rem > 0 ? (rem--, 1) : 0;
-  }
-  const checkedCnt = Support_Own_Family + Support_InLaw_Family + Support_Distant_Family;
-  const weightedSum =
-    Support_Own_Family * 500000 +
-    Support_InLaw_Family * 350000 +
-    Support_Distant_Family * 200000;
-  const unitRate = checkedCnt > 0 ? weightedSum / checkedCnt : 450000;
-  const Dependent_Support_Cost = Dependents_Count > 0 ? Dependents_Count * unitRate : 0;
-  const Per_Capita_Income = Total_Income_Est / (1 + Dependents_Count);
-  const Debt_Service_Ratio = Math.min(2.0, Monthly_Debt_Installment_IDR / Math.max(Total_Income_Est, 1));
-  const monthlyObligations = Math.max(
-    rent + rawLiving + Monthly_Debt_Installment_IDR + Internet_Utility_IDR,
-    250000
-  );
-  const Savings_Buffer_Months = Math.min(12.0, Emergency_Savings_IDR / monthlyObligations);
+      : 1050000;
 
-  const Discretionary_Cash =
-    Total_Income_Est -
-    rent -
-    effectiveMedCost -
-    rawLiving -
-    Dependent_Support_Cost -
-    Monthly_Debt_Installment_IDR -
-    Internet_Utility_IDR -
-    Facility_Late_Fee_IDR -
-    Vehicle_Upkeep_Est;
-  const Late_Rent_Interact = late * ratio;
-  const Acid_Water_Flag = ph < 6.2 ? 1 : 0;
-  const AC_Token_Flag =
-    input.Room_Type === 'Kamar AC' && input.Electricity_Model === 'Token Mandiri' ? 1 : 0;
-  const Thermal_AC_Load = Monthly_Kwh_Estimate * (1.0 + Math.max(0.0, Local_Temp_C - 28.0) * 0.05);
+  const isKost = rent > 0;
+  const plnRate = PLN_TARIFFS_IDR_PER_KWH[PLN_Tariff_Group] ?? 1444.7;
+  const Electricity_Cost_IDR =
+    isKost && Electricity_Model === 'Token Mandiri' ? Math.round(Monthly_Kwh_Estimate * plnRate) : 0;
+  const Accrued_Late_Fee_IDR = isKost
+    ? Math.max(0, Days_Past_Due - KOSTKU_GRACE_PERIOD_DAYS) * Daily_Late_Fee_IDR
+    : 0;
+  const Guest_Extra_Fee_IDR = isKost ? Overnight_Guest_Nights * KOSTKU_GUEST_NIGHT_FEE_IDR : 0;
+  const Total_Room_Bill_IDR = isKost
+    ? rent +
+      Electricity_Cost_IDR +
+      Appliance_Extra_Fee_IDR +
+      Accrued_Late_Fee_IDR +
+      Guest_Extra_Fee_IDR
+    : 0;
+
+  const Net_Deposit_IDR = Math.max(0, Deposit_IDR - Inspection_Damage_Est_IDR);
+  const Deposit_Coverage_Ratio = isKost
+    ? Math.min(4.0, Math.max(0, Net_Deposit_IDR / Math.max(rent, 1)))
+    : Net_Deposit_IDR > 0
+    ? 1.0
+    : 0.0;
+  const Deposit_Quote_Ratio = isKost
+    ? Math.min(4.0, Math.max(0, Deposit_IDR / Math.max(rent, 1)))
+    : Deposit_IDR > 0
+    ? 1.0
+    : 0.0;
+  const Paid_Invoice_Ratio =
+    Paid_Invoices_Count / Math.max(Paid_Invoices_Count + Late_History_Count, 1);
+  const Rent_to_Income_Ratio = !isKost
+    ? 0
+    : Math.min(Math.max(rent / Math.max(Income_Est, 1), 0.0), 2.5);
+  const Bill_to_Income_Ratio = !isKost
+    ? 0
+    : Math.min(Math.max(Total_Room_Bill_IDR / Math.max(Income_Est, 1), 0.0), 3.0);
+  const Living_Cost_Ratio = Math.max(0, Basic_Living_Cost / Math.max(Income_Est, 1));
+  const effKantinSpend = isKost ? Kantin_Spend_IDR : 0;
+  const Discretionary_Cash = Income_Est - Total_Room_Bill_IDR - Basic_Living_Cost - effKantinSpend;
+  const Cold_Start_Cash_Buffer = Income_Est - rent - Basic_Living_Cost;
+  const Late_Rent_Interact = (Late_History_Count + Days_Past_Due / 7.0) * Bill_to_Income_Ratio;
+  const AC_Token_Flag = Room_Type === 'Kamar AC' && Electricity_Model === 'Token Mandiri' ? 1 : 0;
+  const Thermal_AC_Load =
+    Monthly_Kwh_Estimate *
+    (1.0 +
+      Math.max(0.0, Local_Temp_C - 28.0) * 0.05 +
+      Math.max(0.0, Local_Humidity_Pct - 70.0) * 0.008);
   const Food_Inflation_Pressure =
     Rice_Price_IDR / 13200.0 - 1.0 + (Egg_Price_IDR / 28500.0 - 1.0) + Inflation_CPI_Pct / 100.0;
   const Macro_Stress_Idx =
@@ -639,17 +1015,49 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     0.45 * Food_Inflation_Pressure;
 
   return {
-    Water_pH: ph,
-    Medical_Shock_Cost: effectiveMedCost,
-    Non_Claim_Personal_Cost: nonClaimPersonal,
-    Effective_Medical_OOP: effectiveMedCost,
-    Raw_Medical_Cost: rawMedCost,
-    BPJS_Savings: bpjsSavings,
-    Medical_Visit_Count: visitCount,
-    BPJS_Status: bpjsStatus,
+    Monthly_Rent: rent,
+    Deposit_IDR,
+    Net_Deposit_IDR,
+    Deposit_Coverage_Ratio,
+    Deposit_Quote_Ratio,
+    Contract_Duration_Months,
+    Contract_Signed,
+    Income_Est,
+    Paid_Invoices_Count,
+    Paid_Invoice_Ratio,
+    Late_History_Count,
+    Days_Past_Due,
+    Daily_Late_Fee_IDR,
+    Accrued_Late_Fee_IDR,
+    Tenure_Months,
+    Occupation_Status,
+    Room_Type,
+    Room_Size_Sqm,
+    Electricity_Model,
+    PLN_Tariff_Group,
     Monthly_Kwh_Estimate,
+    Electricity_Cost_IDR,
+    Declared_Appliances_Count,
+    Appliance_Extra_Fee_IDR,
     Open_Complaints_Count,
-    Facility_Late_Fee_IDR,
+    Facility_Review_Score,
+    SmartLock_Access_Count,
+    Overnight_Guest_Nights,
+    Guest_Extra_Fee_IDR,
+    Inspection_Damage_Est_IDR,
+    Total_Room_Bill_IDR,
+    Rent_to_Income_Ratio,
+    Bill_to_Income_Ratio,
+    Payment_Channel,
+    Kantin_Tx_Count,
+    Kantin_Spend_IDR,
+    Basic_Living_Cost,
+    Living_Cost_Ratio,
+    Discretionary_Cash,
+    Cold_Start_Cash_Buffer,
+    Late_Rent_Interact,
+    AC_Token_Flag,
+    Thermal_AC_Load,
     DXY_Index: dxy,
     USD_IDR_Rate: usdIdr,
     JPY_Vol_Idx: jpyVol,
@@ -659,37 +1067,8 @@ export function computeEngineeredFeatures(input: PredictionInput) {
     Rice_Price_IDR,
     Egg_Price_IDR,
     Inflation_CPI_Pct,
-    Thermal_AC_Load,
     Food_Inflation_Pressure,
-    Acid_Water_Flag,
-    AC_Token_Flag,
     Macro_Stress_Idx,
-    Monthly_Rent: rent,
-    Income_Est,
-    Side_Income_IDR,
-    Total_Income_Est,
-    Emergency_Savings_IDR,
-    Savings_Buffer_Months,
-    Monthly_Debt_Installment_IDR,
-    Debt_Service_Ratio,
-    Internet_Utility_IDR,
-    Occupation_Status,
-    Tenure_Months,
-    Payday_Cycle,
-    Has_Vehicle,
-    Vehicle_Upkeep_Est,
-    Basic_Living_Cost: rawLiving,
-    Living_Cost_Ratio,
-    Dependents_Count,
-    Support_Own_Family,
-    Support_InLaw_Family,
-    Support_Distant_Family,
-    Dependent_Support_Cost,
-    Per_Capita_Income,
-    Rent_to_Income_Ratio: ratio,
-    Late_History_Count: late,
-    Discretionary_Cash,
-    Late_Rent_Interact,
   };
 }
 
@@ -699,27 +1078,177 @@ function sigmoid(z: number): number {
   return 1 / (1 + Math.exp(-z));
 }
 
-export function predictEdgeCalibrated(
-  input: PredictionInput,
-  artifacts: DataminingArtifacts
-): PredictionResult {
-  const sur = artifacts.edge_surrogate;
-  const eng = computeEngineeredFeatures(input);
-  const threshold = artifacts.primary_model.calibrated_threshold || 0.74;
-  const warningThreshold = artifacts.primary_model.warning_threshold ?? 0.27;
+export function evaluateDistilledTrees(
+  ensemble: DistilledTreeEnsemble,
+  featureVec: number[]
+): number {
+  let logit = ensemble.base_score;
+  const lr = ensemble.lr || 0.14;
+  for (let i = 0; i < ensemble.trees.length; i++) {
+    const tr = ensemble.trees[i];
+    let node = 0;
+    let steps = 0;
+    while (tr.f[node] >= 0 && steps < 12) {
+      const fIdx = tr.f[node];
+      const fVal = featureVec[fIdx] ?? 0;
+      node = fVal <= tr.t[node] ? tr.l[node] : tr.r[node];
+      steps++;
+    }
+    logit += lr * (tr.v[node] ?? 0);
+  }
+  return sigmoid(logit);
+}
 
-  const featureVec: number[] = [];
+const HUMAN_DRIVER_META: Record<string, { label: string; detailFn: (eng: ReturnType<typeof computeEngineeredFeatures>) => string }> = {
+  num__Late_History_Count: {
+    label: 'Riwayat Tagihan Telat / Belum Lunas',
+    detailFn: (e) => `${e.Late_History_Count}x riwayat tunggakan`,
+  },
+  num__Days_Past_Due: {
+    label: 'Lewat Jatuh Tempo (Due Date)',
+    detailFn: (e) => `${e.Days_Past_Due} hari lewat tempo (grace 2 hr)`,
+  },
+  num__Bill_to_Income_Ratio: {
+    label: 'Beban Total Tagihan vs Pendapatan',
+    detailFn: (e) => `${Math.round(e.Bill_to_Income_Ratio * 100)}% dari Rp ${Math.round(e.Income_Est).toLocaleString('id-ID')}`,
+  },
+  num__Rent_to_Income_Ratio: {
+    label: 'Beban Sewa vs Pendapatan Wilayah',
+    detailFn: (e) => `${Math.round(e.Rent_to_Income_Ratio * 100)}% terhadap pendapatan`,
+  },
+  num__Deposit_Coverage_Ratio: {
+    label: 'Proteksi Deposit Bersih',
+    detailFn: (e) => `Deposit bersih Rp ${Math.round(e.Net_Deposit_IDR).toLocaleString('id-ID')} (${e.Deposit_Coverage_Ratio.toFixed(1)}x sewa)`,
+  },
+  num__Deposit_Quote_Ratio: {
+    label: 'Proteksi Deposit Pengajuan',
+    detailFn: (e) => `Deposit Rp ${Math.round(e.Deposit_IDR).toLocaleString('id-ID')} (${e.Deposit_Quote_Ratio.toFixed(1)}x sewa)`,
+  },
+  num__SmartLock_Access_Count: {
+    label: 'Aktivitas SmartLock Pintu (30 Hari)',
+    detailFn: (e) => `${e.SmartLock_Access_Count}x tap akses pintu`,
+  },
+  num__Paid_Invoice_Ratio: {
+    label: 'Konsistensi Pelunasan Invoice',
+    detailFn: (e) => `${Math.round(e.Paid_Invoice_Ratio * 100)}% invoice lunas tepat waktu`,
+  },
+  num__Contract_Duration_Months: {
+    label: 'Durasi Kontrak Sewa',
+    detailFn: (e) => `Kontrak ${e.Contract_Duration_Months} bulan`,
+  },
+  num__Contract_Signed: {
+    label: 'Status Tanda Tangan Kontrak Digital',
+    detailFn: (e) => (e.Contract_Signed > 0 ? 'Sudah TTD kontrak digital' : 'Belum TTD kontrak'),
+  },
+  num__Open_Complaints_Count: {
+    label: 'Keluhan Fasilitas Kamar Aktif',
+    detailFn: (e) => `${e.Open_Complaints_Count} komplain terbuka`,
+  },
+  num__Living_Cost_Ratio: {
+    label: 'Beban Biaya Pokok Hidup KHL',
+    detailFn: (e) => `KHL ${Math.round(e.Living_Cost_Ratio * 100)}% dari pendapatan`,
+  },
+  num__Macro_Stress_Idx: {
+    label: 'Tekanan Makro (Kurs IDR / DXY / IHSG)',
+    detailFn: (e) => `Kurs Rp ${Math.round(e.USD_IDR_Rate).toLocaleString('id-ID')} · Stress ${e.Macro_Stress_Idx >= 0 ? '+' : ''}${e.Macro_Stress_Idx.toFixed(2)}`,
+  },
+  num__AC_Token_Flag: {
+    label: 'Beban Kamar AC + Token Mandiri',
+    detailFn: (e) => (e.AC_Token_Flag > 0 ? `${e.Monthly_Kwh_Estimate} kWh (Rp ${Math.round(e.Electricity_Cost_IDR).toLocaleString('id-ID')})` : 'Non-Token / Non-AC'),
+  },
+  num__Inspection_Damage_Est_IDR: {
+    label: 'Taksiran Kerusakan Fasilitas Kamar',
+    detailFn: (e) => `Rp ${Math.round(e.Inspection_Damage_Est_IDR).toLocaleString('id-ID')}`,
+  },
+};
+
+export function computeHumanRiskDrivers(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): RiskDriverItem[] {
+  const eng = computeEngineeredFeatures(input, fallbackUmkIdr);
+  const requestedMode = input.scoring_mode ?? 'auto';
+  const zeroKostkuHistory =
+    eng.Paid_Invoices_Count === 0 &&
+    eng.Late_History_Count === 0 &&
+    eng.Tenure_Months === 0 &&
+    eng.SmartLock_Access_Count === 0;
+  const useColdStart =
+    Boolean(artifacts.cold_start_model?.edge_surrogate) &&
+    (requestedMode === 'cold_start' ||
+      (requestedMode !== 'full_db' && (eng.Monthly_Rent <= 0 || zeroKostkuHistory)));
+  const sur =
+    useColdStart && artifacts.cold_start_model?.edge_surrogate
+      ? artifacts.cold_start_model.edge_surrogate
+      : artifacts.edge_surrogate;
+
+  const drivers: RiskDriverItem[] = [];
+  for (let i = 0; i < sur.num_cols.length; i++) {
+    const col = sur.num_cols[i] as keyof typeof eng;
+    const rawVal = Number(eng[col] ?? 0);
+    const zVal = Math.max(-3.5, Math.min(4.5, (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1)));
+    const w = sur.weights[i] ?? 0;
+    const contribLogit = zVal * w;
+    if (Math.abs(contribLogit) < 0.015) continue;
+    const featKey = `num__${String(col)}`;
+    const meta = HUMAN_DRIVER_META[featKey];
+    if (!meta) continue;
+    drivers.push({
+      key: featKey,
+      label: meta.label,
+      detail: meta.detailFn(eng),
+      impact_pct: Number((contribLogit * 15).toFixed(1)),
+      direction: contribLogit >= 0 ? 'risk' : 'protect',
+    });
+  }
+
+  let catOffset = sur.num_cols.length;
+  for (let c = 0; c < sur.cat_cols.length; c++) {
+    const colName = sur.cat_cols[c] as keyof PredictionInput;
+    const val = String(input[colName] ?? eng[colName as keyof typeof eng] ?? '');
+    const cats = sur.cat_categories[c] || [];
+    for (let j = 1; j < cats.length; j++) {
+      const w = sur.weights[catOffset++] ?? 0;
+      if (val === cats[j] && Math.abs(w) >= 0.03) {
+        const label =
+          colName === 'Occupation_Status'
+            ? `Pekerjaan: ${val}`
+            : colName === 'Payment_Channel'
+              ? `Kanal Bayar: ${val}`
+              : colName === 'Room_Type'
+                ? `Tipe Kamar: ${val}`
+                : `${String(colName)}: ${val}`;
+        drivers.push({
+          key: `cat__${String(colName)}_${val}`,
+          label,
+          detail: w >= 0 ? 'Segmen korelasi tunggakan lebih tinggi' : 'Segmen histori bayar lebih stabil',
+          impact_pct: Number((w * 15).toFixed(1)),
+          direction: w >= 0 ? 'risk' : 'protect',
+        });
+      }
+    }
+  }
+
+  return drivers.sort((a, b) => Math.abs(b.impact_pct) - Math.abs(a.impact_pct)).slice(0, 6);
+}
+
+function evaluateSurrogateVector(
+  sur: EdgeSurrogate,
+  input: PredictionInput,
+  eng: ReturnType<typeof computeEngineeredFeatures>,
+  useRawZForTrees = true
+) {
+  const treeVec: number[] = [];
+  const linearVec: number[] = [];
   const normVector: Array<{ key: string; raw: number; z_score: number }> = [];
   for (let i = 0; i < sur.num_cols.length; i++) {
     const col = sur.num_cols[i] as keyof typeof eng;
     const rawVal = Number(eng[col] ?? 0);
     const rawZ = (rawVal - sur.num_mean[i]) / (sur.num_scale[i] || 1);
-    // Bound linear surrogate extrapolation to mirror decision-tree quantile saturation cleanly
-    const clampedZ =
-      col === 'BPJS_Savings'
-        ? Math.max(-2.0, Math.min(2.0, rawZ))
-        : Math.max(-3.5, Math.min(4.5, rawZ));
-    featureVec.push(clampedZ);
+    const clampedZ = Math.max(-3.5, Math.min(4.5, rawZ));
+    treeVec.push(useRawZForTrees ? rawZ : clampedZ);
+    linearVec.push(clampedZ);
     normVector.push({
       key: String(sur.num_cols[i]),
       raw: Number(rawVal.toFixed(2)),
@@ -733,34 +1262,156 @@ export function predictEdgeCalibrated(
     const val = String(input[colName] ?? eng[colName as keyof typeof eng] ?? '');
     const cats = sur.cat_categories[c] || [];
     for (let j = 1; j < cats.length; j++) {
-      featureVec.push(val === cats[j] ? 1 : 0);
+      const bit = val === cats[j] ? 1 : 0;
+      treeVec.push(bit);
+      linearVec.push(bit);
     }
   }
 
   const evalLinear = (intercept: number, weights: number[]) => {
     let acc = intercept;
-    const n = Math.min(featureVec.length, weights.length);
-    for (let i = 0; i < n; i++) acc += featureVec[i] * weights[i];
+    const n = Math.min(linearVec.length, weights.length);
+    for (let i = 0; i < n; i++) acc += linearVec[i] * weights[i];
     return sigmoid(acc);
   };
 
-  const prob = evalLinear(sur.intercept, sur.weights);
+  const extraTreeVals =
+    sur.distilled_trees?.extra_cols?.map((col) => Number(eng[col as keyof typeof eng] ?? 0)) ?? [];
+  const finalTreeVec = extraTreeVals.length > 0 ? [...treeVec, ...extraTreeVals] : treeVec;
+
+  const prob = sur.distilled_trees?.trees?.length
+    ? evaluateDistilledTrees(sur.distilled_trees, finalTreeVec)
+    : evalLinear(sur.intercept, sur.weights);
+
+  return { prob, normVector, evalLinear };
+}
+
+export function predictEdgeCalibrated(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): PredictionResult {
+  const eng = computeEngineeredFeatures(input, fallbackUmkIdr);
+  const requestedMode = input.scoring_mode ?? 'auto';
+  const zeroKostkuHistory =
+    eng.Paid_Invoices_Count === 0 &&
+    eng.Late_History_Count === 0 &&
+    eng.Tenure_Months === 0 &&
+    eng.SmartLock_Access_Count === 0;
+  const useColdStart =
+    Boolean(artifacts.cold_start_model?.edge_surrogate) &&
+    (requestedMode === 'cold_start' ||
+      (requestedMode !== 'full_db' && (eng.Monthly_Rent <= 0 || zeroKostkuHistory)));
+
+  if (useColdStart && artifacts.cold_start_model) {
+    const csModel = artifacts.cold_start_model;
+    const csSur = csModel.edge_surrogate;
+    const threshold = csModel.calibrated_threshold || csSur.calibrated_threshold || 0.55;
+    const warningThreshold = csModel.warning_threshold ?? csSur.warning_threshold ?? 0.25;
+    const { prob, normVector } = evaluateSurrogateVector(csSur, input, eng);
+
+    let tierBadge: 'danger' | 'warning' | 'success' = 'success';
+    let tierTitle =
+      eng.Monthly_Rent <= 0
+        ? 'Tier 1: Hijau (Daya Beli KHL Sehat · Non-Kost)'
+        : 'Tier 1: Hijau (Affordability Kuat · Calon Penghuni Baru)';
+    let actionRec =
+      eng.Monthly_Rent <= 0
+        ? 'Kas bebas pasca biaya pokok hidup KHL sehat (Sewa Rp 0); profil aman untuk pengajuan sewa kamar baru.'
+        : 'Screening awal (0 histori DB) aman berdasarkan rasio sewa/pendapatan, KHL, dan makro live.';
+
+    if (prob >= threshold) {
+      tierBadge = 'danger';
+      tierTitle =
+        eng.Monthly_Rent <= 0
+          ? 'Tier 3: Merah (Tekanan Makro & Rasio KHL Tinggi · Non-Kost)'
+          : 'Tier 3: Merah (Risiko Tinggi Cold-Start / 0 Riwayat DB)';
+      actionRec =
+        eng.Monthly_Rent <= 0
+          ? 'Non-Kost (Sewa Rp 0): Tekanan biaya hidup & makro tinggi; jika mengajukan sewa kost baru, wajibkan deposit penuh 1 bulan.'
+          : 'Calon Penghuni Baru (0 Histori KostKu): Wajibkan deposit penuh 1 bulan + tanda tangan kontrak digital sebelum serah kunci.';
+    } else if (prob >= warningThreshold) {
+      tierBadge = 'warning';
+      tierTitle =
+        eng.Monthly_Rent <= 0
+          ? 'Tier 2: Kuning (Screening Awal Tanpa Data KostKu)'
+          : 'Tier 2: Kuning (Screening Calon Penghuni Baru Tanpa Histori)';
+      actionRec =
+        eng.Monthly_Rent <= 0
+          ? 'Mode Non-Kost / Cold-Start: Pantau likuiditas KHL vs pendapatan serta fluktuasi inflasi pangan Bapanas.'
+          : 'Belum ada riwayat invoice/SmartLock KostKu; verifikasi bukti pendapatan & pastikan kontrak TTD + deposit minimal 50% sewa.';
+    }
+
+    const csDrivers = computeHumanRiskDrivers(input, artifacts, fallbackUmkIdr);
+    return {
+      status: 'success',
+      engine: csSur.distilled_trees?.trees?.length
+        ? 'Edge Fallback Macro & Affordability (0 Data KostKu · Tiny-GBDT)'
+        : 'Edge Fallback Macro & Affordability (0 Data KostKu)',
+      scoring_mode_used: 'cold_start',
+      prob_default_pct: Number((prob * 100).toFixed(2)),
+      prob_safe_pct: Number(((1 - prob) * 100).toFixed(2)),
+      pred_binary: prob >= threshold ? 1 : 0,
+      tier_title: tierTitle,
+      tier_badge: tierBadge,
+      action_recommendation: actionRec,
+      stage_breakdown: {
+        level1_env_expert_pct: Number((prob * 100).toFixed(2)),
+        level1_fin_expert_pct: Number((prob * 100).toFixed(2)),
+        level2_soft_vote_pct: Number((prob * 100).toFixed(2)),
+        level3_rf_final_pct: Number((prob * 100).toFixed(2)),
+      },
+      audit_metrics: {
+        income_est_idr: Math.round(eng.Income_Est),
+        deposit_idr: Math.round(eng.Deposit_IDR),
+        net_deposit_idr: Math.round(eng.Net_Deposit_IDR),
+        deposit_coverage_ratio: Number(eng.Deposit_Coverage_Ratio.toFixed(2)),
+        paid_invoice_ratio: Number(eng.Paid_Invoice_Ratio.toFixed(3)),
+        accrued_late_fee_idr: Math.round(eng.Accrued_Late_Fee_IDR),
+        guest_extra_fee_idr: Math.round(eng.Guest_Extra_Fee_IDR),
+        appliance_extra_fee_idr: Math.round(eng.Appliance_Extra_Fee_IDR),
+        electricity_cost_idr: Math.round(eng.Electricity_Cost_IDR),
+        total_room_bill_idr: Math.round(eng.Total_Room_Bill_IDR),
+        bill_to_income_ratio: Number(eng.Bill_to_Income_Ratio.toFixed(4)),
+        rent_to_income_ratio: Number(eng.Rent_to_Income_Ratio.toFixed(4)),
+        monthly_kwh_estimate: Number(eng.Monthly_Kwh_Estimate.toFixed(1)),
+        basic_living_cost_idr: Math.round(eng.Basic_Living_Cost),
+        kantin_spend_idr: eng.Monthly_Rent > 0 ? Math.round(eng.Kantin_Spend_IDR) : 0,
+        discretionary_cash_idr: Math.round(eng.Cold_Start_Cash_Buffer),
+        macro_stress_idx: Number(eng.Macro_Stress_Idx.toFixed(4)),
+        ac_token_flag: eng.AC_Token_Flag,
+        threshold_calibrated: threshold,
+        warning_threshold: warningThreshold,
+        normalized_top_features: normVector.slice(0, 6),
+        risk_drivers: csDrivers,
+      },
+    };
+  }
+
+  const sur = artifacts.edge_surrogate;
+  const threshold = artifacts.primary_model.calibrated_threshold || 0.78;
+  const warningThreshold = artifacts.primary_model.warning_threshold ?? 0.27;
+  const { prob, normVector, evalLinear } = evaluateSurrogateVector(sur, input, eng);
+
   const envProb = sur.env_surrogate
     ? evalLinear(sur.env_surrogate.intercept, sur.env_surrogate.weights)
     : sigmoid(
-        -1.35 +
-          (eng.Acid_Water_Flag ? 0.95 : 0) +
-          (input.Water_Turbidity !== 'Jernih' ? 0.55 : 0) +
-          Math.min(eng.Medical_Shock_Cost / 300000, 1.5) +
-          eng.Macro_Stress_Idx * 0.45
+        -1.4 +
+          eng.Open_Complaints_Count * 0.45 +
+          Math.max(0, 4.0 - eng.Facility_Review_Score) * 0.4 +
+          (eng.SmartLock_Access_Count < 12 ? 0.65 : 0) +
+          eng.Declared_Appliances_Count * 0.15 +
+          eng.Macro_Stress_Idx * 0.35
       );
   const finProb = sur.fin_surrogate
     ? evalLinear(sur.fin_surrogate.intercept, sur.fin_surrogate.weights)
     : sigmoid(
         -1.65 +
           eng.Late_History_Count * 0.72 +
-          (eng.Rent_to_Income_Ratio - 0.35) * 3.1 +
-          (eng.Discretionary_Cash < 250000 ? 0.68 : -0.25)
+          Math.max(0, eng.Days_Past_Due - KOSTKU_GRACE_PERIOD_DAYS) * 0.18 +
+          (eng.Bill_to_Income_Ratio - 0.38) * 2.4 -
+          eng.Deposit_Coverage_Ratio * 0.5 +
+          (eng.Discretionary_Cash < 250000 ? 0.65 : -0.25)
       );
 
   const wEnv = sur.w_env ?? artifacts.primary_model.w_env ?? 0.5;
@@ -768,24 +1419,30 @@ export function predictEdgeCalibrated(
   const voteComposite = wEnv * envProb + wFin * finProb;
 
   let tierBadge: 'danger' | 'warning' | 'success' = 'success';
-  let tierTitle = 'Tier 1: Hijau (Aman / Likuiditas Lancar)';
-  let actionRec = 'Kondisi Stabil: Pertahankan monitoring rutin H-10 tanpa penagihan intrusif.';
+  let tierTitle = 'Tier 1: Hijau (Aman / Kontrak & Pembayaran Lancar)';
+  let actionRec = 'Kondisi Stabil: Pertahankan monitoring rutin H-10 via aplikasi KostKu.';
 
   if (prob >= threshold) {
     tierBadge = 'danger';
     tierTitle = 'Tier 3: Merah (Kritis / Potensi Gagal Bayar Tinggi)';
     actionRec =
-      'Intervensi Tegas Segera: Negosiasi split-payment H-7 sebelum jatuh tempo dan kirim pengingat resmi.';
+      'Intervensi Dunning H-3: Negosiasi split-payment sebelum jatuh tempo & review jaminan deposit.';
   } else if (prob >= warningThreshold) {
     tierBadge = 'warning';
-    tierTitle = 'Tier 2: Kuning (Waspada / Preventif Fasilitas)';
+    tierTitle = 'Tier 2: Kuning (Waspada / Preventif Fasilitas & Kontrak)';
     actionRec =
-      'Intervensi Fasilitas Terarah: Audit pH air sumur/filter, cek kondisi AC, dan tawarkan subsidi token listrik.';
+      'Tindak lanjuti keluhan fasilitas kamar, audit beban kWh/elektronik tambahan, dan kirim pengingat sebelum grace period.';
   }
 
+  const fullDrivers = computeHumanRiskDrivers(input, artifacts, fallbackUmkIdr);
   return {
     status: 'success',
-    engine: sur.env_surrogate ? 'Edge Dynamic Surrogate (Stage 1/2/3 Calibrated)' : 'Edge TypeScript Calibrated Surrogate',
+    engine: sur.distilled_trees?.trees?.length
+      ? 'Edge Tiny-GBDT Distilled (Stage 1/2/3 Calibrated)'
+      : sur.env_surrogate
+        ? 'Edge Dynamic Surrogate (Stage 1/2/3 Calibrated)'
+        : 'Edge TypeScript Calibrated Surrogate',
+    scoring_mode_used: 'full_db',
     prob_default_pct: Number((prob * 100).toFixed(2)),
     prob_safe_pct: Number(((1 - prob) * 100).toFixed(2)),
     pred_binary: prob >= threshold ? 1 : 0,
@@ -800,34 +1457,27 @@ export function predictEdgeCalibrated(
     },
     audit_metrics: {
       income_est_idr: Math.round(eng.Income_Est),
-      total_income_idr: Math.round(eng.Total_Income_Est),
-      side_income_idr: Math.round(eng.Side_Income_IDR),
-      emergency_savings_idr: Math.round(eng.Emergency_Savings_IDR),
-      savings_buffer_months: Number(eng.Savings_Buffer_Months.toFixed(2)),
-      monthly_debt_installment_idr: Math.round(eng.Monthly_Debt_Installment_IDR),
-      debt_service_ratio: Number(eng.Debt_Service_Ratio.toFixed(4)),
-      internet_utility_idr: Math.round(eng.Internet_Utility_IDR),
-      facility_late_fee_idr: Math.round(eng.Facility_Late_Fee_IDR),
+      deposit_idr: Math.round(eng.Deposit_IDR),
+      net_deposit_idr: Math.round(eng.Net_Deposit_IDR),
+      deposit_coverage_ratio: Number(eng.Deposit_Coverage_Ratio.toFixed(2)),
+      paid_invoice_ratio: Number(eng.Paid_Invoice_Ratio.toFixed(3)),
+      accrued_late_fee_idr: Math.round(eng.Accrued_Late_Fee_IDR),
+      guest_extra_fee_idr: Math.round(eng.Guest_Extra_Fee_IDR),
+      appliance_extra_fee_idr: Math.round(eng.Appliance_Extra_Fee_IDR),
+      electricity_cost_idr: Math.round(eng.Electricity_Cost_IDR),
+      total_room_bill_idr: Math.round(eng.Total_Room_Bill_IDR),
+      bill_to_income_ratio: Number(eng.Bill_to_Income_Ratio.toFixed(4)),
+      rent_to_income_ratio: Number(eng.Rent_to_Income_Ratio.toFixed(4)),
       monthly_kwh_estimate: Number(eng.Monthly_Kwh_Estimate.toFixed(1)),
       basic_living_cost_idr: Math.round(eng.Basic_Living_Cost),
-      dependents_count: eng.Dependents_Count,
-      support_own_family: eng.Support_Own_Family,
-      support_inlaw_family: eng.Support_InLaw_Family,
-      support_distant_family: eng.Support_Distant_Family,
-      dependent_support_cost_idr: Math.round(eng.Dependent_Support_Cost),
-      per_capita_income_idr: Math.round(eng.Per_Capita_Income),
+      kantin_spend_idr: eng.Monthly_Rent > 0 ? Math.round(eng.Kantin_Spend_IDR) : 0,
       discretionary_cash_idr: Math.round(eng.Discretionary_Cash),
       macro_stress_idx: Number(eng.Macro_Stress_Idx.toFixed(4)),
-      acid_water_flag: eng.Acid_Water_Flag,
       ac_token_flag: eng.AC_Token_Flag,
       threshold_calibrated: threshold,
       warning_threshold: warningThreshold,
-      bpjs_status: eng.BPJS_Status,
-      raw_medical_cost_idr: Math.round(eng.Raw_Medical_Cost),
-      non_claim_personal_cost_idr: Math.round(eng.Non_Claim_Personal_Cost),
-      effective_medical_oop_idr: Math.round(eng.Medical_Shock_Cost),
-      bpjs_savings_idr: Math.round(eng.BPJS_Savings),
       normalized_top_features: normVector.slice(0, 6),
+      risk_drivers: fullDrivers,
     },
   };
 }
@@ -885,74 +1535,71 @@ export function parseAndEvaluateCsv(
   let fp = 0;
   let fn = 0;
   let tp = 0;
+  let skippedRows = 0;
 
   const sampleRows: CsvCohortEvaluation['sampleRows'] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const vals = splitCsvLine(lines[i]);
-    if (vals.length < headers.length) continue;
+    if (vals.length < headers.length) {
+      skippedRows++;
+      continue;
+    }
 
-    const getStr = (k: string, fb = '') => vals[idxMap[k]] ?? fb;
+    const getStr = (k: string, fb = '') =>
+      idxMap[k] !== undefined ? vals[idxMap[k]] ?? fb : fb;
     const getNum = (k: string, fb = 0) => {
+      if (idxMap[k] === undefined) return fb;
       const n = Number(vals[idxMap[k]]);
       return Number.isFinite(n) ? n : fb;
     };
-
-    const healthIssue = getNum('Health_Issue_Last3M', 0);
-    const hasVisitCol = idxMap['Medical_Visit_Count'] !== undefined;
-    const bpjsRaw = getStr('BPJS_Status', '').trim();
+    const getPos = (k: string, fb = 0, maxVal?: number) => {
+      const clamped = Math.max(0, getNum(k, fb));
+      return maxVal !== undefined ? Math.min(maxVal, clamped) : clamped;
+    };
 
     const input: PredictionInput = {
-      Water_Source: getStr('Water_Source', 'Sumur Bor'),
-      Water_pH: getNum('Water_pH', 6.5),
-      Water_Turbidity: getStr('Water_Turbidity', 'Jernih'),
-      Health_Issue_Last3M: healthIssue,
-      Medical_Shock_Cost: getNum('Medical_Shock_Cost', 0),
-      Medical_Visit_Count: hasVisitCol
-        ? getNum('Medical_Visit_Count', healthIssue > 0 ? 1 : 0)
-        : healthIssue > 0
-        ? 1
-        : 0,
-      BPJS_Status: bpjsRaw === 'Ditanggung BPJS' ? 'Ditanggung BPJS' : 'Mandiri / Non-BPJS',
-      Non_Claim_Personal_Cost: idxMap['Non_Claim_Personal_Cost'] !== undefined ? Math.max(0, getNum('Non_Claim_Personal_Cost', 0)) : 0,
+      Monthly_Rent: getPos('Monthly_Rent', 1500000, 25000000),
+      Deposit_IDR: getPos('Deposit_IDR', 500000, 50000000),
+      Contract_Duration_Months: Math.min(24, Math.max(1, Math.round(getNum('Contract_Duration_Months', 6)))),
+      Contract_Signed: getNum('Contract_Signed', 1) > 0 ? 1 : 0,
+      Income_Est: idxMap['Income_Est'] !== undefined ? getPos('Income_Est', 0, 100000000) : undefined,
+      Paid_Invoices_Count: Math.round(getPos('Paid_Invoices_Count', 3, 60)),
+      Late_History_Count: Math.round(getPos('Late_History_Count', 0, 24)),
+      Days_Past_Due: Math.round(getPos('Days_Past_Due', 0, 60)),
+      Daily_Late_Fee_IDR: getPos('Daily_Late_Fee_IDR', KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR, 250000),
+      Tenure_Months: Math.round(getPos('Tenure_Months', 6, 120)),
+      Occupation_Status: getStr('Occupation_Status', 'Pekerja Tetap'),
       Room_Type: getStr('Room_Type', 'Kamar AC'),
+      Room_Size_Sqm: idxMap['Room_Size_Sqm'] !== undefined ? Math.max(4, Math.min(100, getNum('Room_Size_Sqm', 14))) : undefined,
       Electricity_Model: getStr('Electricity_Model', 'Token Mandiri'),
-      Monthly_Kwh_Estimate: idxMap['Monthly_Kwh_Estimate'] !== undefined ? getNum('Monthly_Kwh_Estimate', 150) : undefined,
-      Open_Complaints_Count: idxMap['Open_Complaints_Count'] !== undefined ? getNum('Open_Complaints_Count', 0) : 0,
-      Facility_Late_Fee_IDR: idxMap['Facility_Late_Fee_IDR'] !== undefined ? getNum('Facility_Late_Fee_IDR', 0) : undefined,
-      Monthly_Rent: getNum('Monthly_Rent', 850000),
-      Income_Est: idxMap['Income_Est'] !== undefined ? getNum('Income_Est', 0) : undefined,
-      Side_Income_IDR: idxMap['Side_Income_IDR'] !== undefined ? getNum('Side_Income_IDR', 0) : 0,
-      Emergency_Savings_IDR: idxMap['Emergency_Savings_IDR'] !== undefined ? getNum('Emergency_Savings_IDR', 750000) : 750000,
-      Monthly_Debt_Installment_IDR: idxMap['Monthly_Debt_Installment_IDR'] !== undefined ? getNum('Monthly_Debt_Installment_IDR', 0) : 0,
-      Internet_Utility_IDR: idxMap['Internet_Utility_IDR'] !== undefined ? getNum('Internet_Utility_IDR', 150000) : 150000,
+      PLN_Tariff_Group: getStr('PLN_Tariff_Group', '1300VA_R1'),
+      Monthly_Kwh_Estimate:
+        idxMap['Monthly_Kwh_Estimate'] !== undefined ? getPos('Monthly_Kwh_Estimate', 150, 900) : undefined,
+      Declared_Appliances_Count: Math.round(getPos('Declared_Appliances_Count', 0, 20)),
+      Appliance_Extra_Fee_IDR: getPos('Appliance_Extra_Fee_IDR', 0, 5000000),
+      Open_Complaints_Count: Math.round(getPos('Open_Complaints_Count', 0, 10)),
+      Facility_Review_Score: Math.min(5, Math.max(1, getNum('Facility_Review_Score', 4.5))),
+      SmartLock_Access_Count: Math.round(getPos('SmartLock_Access_Count', 45, 200)),
+      Overnight_Guest_Nights: Math.round(getPos('Overnight_Guest_Nights', 0, 30)),
+      Inspection_Damage_Est_IDR: getPos('Inspection_Damage_Est_IDR', 0, 50000000),
+      Payment_Channel: getStr('Payment_Channel', 'QRIS'),
+      Kantin_Tx_Count: Math.round(getPos('Kantin_Tx_Count', 2, 100)),
+      Kantin_Spend_IDR: getPos('Kantin_Spend_IDR', 75000, 10000000),
       Basic_Living_Cost:
         idxMap['Basic_Living_Cost'] !== undefined
-          ? getNum('Basic_Living_Cost', 1045000)
-          : artifacts.living_benchmark?.monthly_kost_living_idr ?? 1045000,
-      Dependents_Count:
-        idxMap['Dependents_Count'] !== undefined ? Math.max(0, getNum('Dependents_Count', 0)) : 0,
-      Support_Own_Family:
-        idxMap['Support_Own_Family'] !== undefined ? (getNum('Support_Own_Family', 0) > 0 ? 1 : 0) : 0,
-      Support_InLaw_Family:
-        idxMap['Support_InLaw_Family'] !== undefined ? (getNum('Support_InLaw_Family', 0) > 0 ? 1 : 0) : 0,
-      Support_Distant_Family:
-        idxMap['Support_Distant_Family'] !== undefined ? (getNum('Support_Distant_Family', 0) > 0 ? 1 : 0) : 0,
-      Occupation_Status: getStr('Occupation_Status', 'Pekerja Tetap'),
-      Tenure_Months: idxMap['Tenure_Months'] !== undefined ? getNum('Tenure_Months', 6) : 6,
-      Payday_Cycle: getStr('Payday_Cycle', 'Tanggal 25-31'),
-      Has_Vehicle: getStr('Has_Vehicle', 'Motor Pribadi'),
-      Rent_to_Income_Ratio: getNum('Rent_to_Income_Ratio', 0.4),
-      Late_History_Count: getNum('Late_History_Count', 0),
+          ? getPos('Basic_Living_Cost', 1050000, 20000000)
+          : artifacts.living_benchmark?.monthly_kost_living_idr ?? 1050000,
+      Rent_to_Income_Ratio: idxMap['Rent_to_Income_Ratio'] !== undefined ? Math.min(1, Math.max(0.05, getNum('Rent_to_Income_Ratio', 0.4))) : undefined,
       DXY_Index: getNum('DXY_Index', artifacts.macro_snapshot.DXY_Index),
       USD_IDR_Rate: getNum('USD_IDR_Rate', artifacts.macro_snapshot.USD_IDR_Rate),
       JPY_Vol_Idx: getNum('JPY_Vol_Idx', artifacts.macro_snapshot.JPY_Vol_Idx),
       IHSG_Composite: getNum('IHSG_Composite', artifacts.macro_snapshot.IHSG_Composite),
-      Local_Temp_C: idxMap['Local_Temp_C'] !== undefined ? getNum('Local_Temp_C', 29.4) : 29.4,
-      Local_Humidity_Pct: idxMap['Local_Humidity_Pct'] !== undefined ? getNum('Local_Humidity_Pct', 76) : 76,
-      Rice_Price_IDR: idxMap['Rice_Price_IDR'] !== undefined ? getNum('Rice_Price_IDR', 13450) : 13450,
-      Egg_Price_IDR: idxMap['Egg_Price_IDR'] !== undefined ? getNum('Egg_Price_IDR', 28600) : 28600,
-      Inflation_CPI_Pct: idxMap['Inflation_CPI_Pct'] !== undefined ? getNum('Inflation_CPI_Pct', 2.35) : 2.35,
+      Local_Temp_C: getNum('Local_Temp_C', 29.4),
+      Local_Humidity_Pct: getNum('Local_Humidity_Pct', 76),
+      Rice_Price_IDR: getNum('Rice_Price_IDR', 13450),
+      Egg_Price_IDR: getNum('Egg_Price_IDR', 28600),
+      Inflation_CPI_Pct: getNum('Inflation_CPI_Pct', 2.35),
     };
 
     const pred = predictEdgeCalibrated(input, artifacts);
@@ -971,11 +1618,11 @@ export function parseAndEvaluateCsv(
 
     if (sampleRows.length < 25) {
       sampleRows.push({
-        tenantId: idxMap['Tenant_ID'] !== undefined ? getStr('Tenant_ID', `ROW-${i}`) : `ROW-${i}`,
+        tenantId: getStr('Tenant_ID', `ROW-${i}`),
         roomType: input.Room_Type,
         monthlyRent: input.Monthly_Rent,
         lateHistory: input.Late_History_Count,
-        waterPh: input.Water_pH,
+        daysPastDue: input.Days_Past_Due ?? 0,
         probDefaultPct: pred.prob_default_pct,
         tier: pred.tier_badge,
         actual,
@@ -993,6 +1640,7 @@ export function parseAndEvaluateCsv(
   return {
     filename,
     totalRows,
+    skippedRows,
     hasGroundTruth,
     defaultRatePct: hasGroundTruth ? Number(((actualDefaults / totalRows) * 100).toFixed(2)) : null,
     tierCounts,

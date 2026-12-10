@@ -8,10 +8,12 @@ import {
   CheckCircle2,
   Database,
   Download,
+  ExternalLink,
   EyeOff,
   FileSpreadsheet,
   FlaskConical,
   Layers,
+  MapPin,
   RefreshCw,
   Search,
   Server,
@@ -26,31 +28,44 @@ import rawArtifacts from '../data/dataminingArtifacts.json';
 import {
   CsvCohortEvaluation,
   DataminingArtifacts,
+  INDONESIA_LOCATION_PRESETS,
+  KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR,
+  KOSTKU_GRACE_PERIOD_DAYS,
+  KOSTKU_GUEST_NIGHT_FEE_IDR,
+  KostKuPropertyItem,
   KostKuTenantRecord,
   LivingBenchmark,
+  LocationProfile,
   MacroSnapshot,
+  PLN_TARIFFS_IDR_PER_KWH,
   PredictionInput,
   PredictionResult,
   TEMPLATE_CSV_COLUMNS,
+  UMK_SEMARANG_2026_IDR,
+  UMP_JATENG_2026_IDR,
+  UmkBenchmark,
   WeatherSnapshot,
+  findNearbyKostkuProperties,
   formatIdr,
+  extractResolvedEdgeCoords,
+  computeHumanRiskDrivers,
+  isGoogleMapsShortUrl,
   parseAndEvaluateCsv,
+  parseGoogleMapsInput,
   predictEdgeCalibrated,
+  resolveNearestLocationPreset,
 } from '../utils/dataminingEngine';
 import {
-  FamilyRelationField,
-  applyDependentsCountQuota,
   formatThousandDigits,
   maskAndBlurName,
   maskEmail,
   parseThousandDigitsInput,
   splitRealVsDummyTenants,
-  toggleFamilyRelationQuota,
 } from '../utils/dataminingInputHelpers';
-import {
-  resolveMedicationPricelistTier,
-  searchPopularMedications,
-} from '../utils/medicationPricelistHelper';
+import { RegionLocationSelector } from './datamining/RegionLocationSelector';
+import { ExplainabilityCard } from './datamining/ExplainabilityCard';
+import { MacroPhkAuditPanel } from './datamining/MacroPhkAuditPanel';
+import { VerificationLogPanel, type VerificationLogRow } from './datamining/VerificationLogPanel';
 
 interface DataMiningDashboardProps {
   onBackHome: () => void;
@@ -58,33 +73,9 @@ interface DataMiningDashboardProps {
 
 type ActiveTab = 'overview' | 'dummy' | 'simulator' | 'diagnostics' | 'csv';
 
-interface TesterLogEntry {
-  id: string;
-  timestamp: string;
-  testerNameMasked: string;
-  subjectLabelMasked: string;
-  monthlyRent: number;
-  dependentsCount: number;
-  medicalShockCost: number;
-  pricelistCategory?: string;
-  syncStatus?: string;
-  probDefaultPct: number;
-  tierTitle: string;
-  tierBadge: 'danger' | 'warning' | 'success';
-  engine: string;
-}
+type TesterLogEntry = VerificationLogRow;
 
 const TESTER_LOG_STORAGE_KEY = 'riuph_dm_tester_logs_v1';
-
-const estimateMedicalVisitsFromCost = (costIdr: number): number => {
-  if (!Number.isFinite(costIdr) || costIdr <= 0) return 0;
-  if (costIdr <= 120000) return 1;
-  if (costIdr <= 350000) return 2;
-  if (costIdr <= 1500000) return 3;
-  if (costIdr <= 12000000) return 4;
-  if (costIdr <= 45000000) return 5;
-  return 6;
-};
 
 const DEFAULT_PYTHON_API = 'https://api-ml.riuph.me';
 const LOCAL_PYTHON_API = 'http://127.0.0.1:5050';
@@ -190,6 +181,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
+  const [regulationModalOpen, setRegulationModalOpen] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
     'Penghuni Real #01 · Kamar 122 (Disensor)'
@@ -227,21 +219,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     return saved;
   });
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
+  const [adminTokenInput, setAdminTokenInput] = useState<string>('');
   const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
-  const [drugSearchQuery, setDrugSearchQuery] = useState<string>('');
+  const [showAdvancedDbInputs, setShowAdvancedDbInputs] = useState<boolean>(false);
+  const [selectedApplianceIds, setSelectedApplianceIds] = useState<string[]>([]);
   const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
   const [verificationStats, setVerificationStats] = useState<{
     total_runs: number;
     firebase_rtdb_secret_configured: boolean;
     avg_prob_default_pct: number;
     tier_distribution: { danger: number; warning: number; success: number };
-    bpjs_distribution: Record<string, number>;
-    by_pricelist_category: Array<{
-      category: string;
-      count: number;
-      avg_prob_default_pct: number;
-      avg_cost_idr: number;
-    }>;
+    payment_channel_distribution?: Record<string, number>;
     last_updated_iso: string | null;
   } | null>(null);
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
@@ -258,7 +246,75 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [livingBenchmark, setLivingBenchmark] = useState<LivingBenchmark | undefined>(
     (rawArtifacts as unknown as DataminingArtifacts).living_benchmark
   );
+  const [umkBenchmark, setUmkBenchmark] = useState<UmkBenchmark | undefined>(
+    (rawArtifacts as unknown as DataminingArtifacts).umk_benchmark
+  );
+  const [selectedLocation, setSelectedLocation] = useState<LocationProfile>(
+    INDONESIA_LOCATION_PRESETS[0]
+  );
+  const selectedLocationRef = useRef<LocationProfile>(INDONESIA_LOCATION_PRESETS[0]);
+  useEffect(() => {
+    selectedLocationRef.current = selectedLocation;
+  }, [selectedLocation]);
+  const [gmapsSearchQuery, setGmapsSearchQuery] = useState<string>('');
+  const [gmapsSearching, setGmapsSearching] = useState<boolean>(false);
+  const [gmapsError, setGmapsError] = useState<string | null>(null);
+  const [nearbyProperties, setNearbyProperties] = useState<KostKuPropertyItem[]>(() =>
+    findNearbyKostkuProperties(
+      (rawArtifacts as unknown as DataminingArtifacts).kostku_properties,
+      INDONESIA_LOCATION_PRESETS[0].lat,
+      INDONESIA_LOCATION_PRESETS[0].lng,
+      35
+    )
+  );
   const [macroLoading, setMacroLoading] = useState<boolean>(false);
+
+  const activeUmkInfo = useMemo<UmkBenchmark>(() => {
+    const activeYear = umkBenchmark?.active_year ?? 2026;
+    const isSyncedToSelected = umkBenchmark?.region_key
+      ? umkBenchmark.region_key === selectedLocation.key
+      : selectedLocation.key === 'semarang';
+    const umkIdr = isSyncedToSelected
+      ? (umkBenchmark?.umk_semarang_idr ?? selectedLocation.umk_2026)
+      : selectedLocation.umk_2026;
+    const umpIdr = isSyncedToSelected
+      ? (umkBenchmark?.ump_jateng_idr ?? selectedLocation.ump_2026)
+      : selectedLocation.ump_2026;
+    const usdIdr = macro.USD_IDR_Rate > 0 ? macro.USD_IDR_Rate : umkBenchmark?.usd_idr_rate ?? 18375;
+    const cpiPct = livingBenchmark?.worldbank_cpi_pct ?? umkBenchmark?.cpi_pct ?? 2.35;
+    const khlIdr = livingBenchmark?.monthly_kost_living_idr ?? 1050000;
+    return {
+      region: `${selectedLocation.label}, ${selectedLocation.province}`,
+      region_key: selectedLocation.key,
+      city_label: selectedLocation.label,
+      province_name: selectedLocation.province,
+      province_id: selectedLocation.province_id,
+      latitude: selectedLocation.lat,
+      longitude: selectedLocation.lng,
+      active_year: activeYear,
+      umk_semarang_idr: umkIdr,
+      ump_jateng_idr: umpIdr,
+      umk_regional_idr: umkIdr,
+      ump_regional_idr: umpIdr,
+      yoy_growth_pct: isSyncedToSelected
+        ? (umkBenchmark?.yoy_growth_pct ?? selectedLocation.yoy_pct)
+        : selectedLocation.yoy_pct,
+      usd_idr_rate: Number(usdIdr.toFixed(2)),
+      umk_usd_equivalent: Number((umkIdr / Math.max(usdIdr, 1)).toFixed(2)),
+      cpi_pct: Number(cpiPct.toFixed(2)),
+      real_purchasing_power_idr: Math.round(umkIdr / (1 + Math.max(cpiPct, 0) / 100)),
+      khl_coverage_ratio: Number((umkIdr / Math.max(khlIdr, 1)).toFixed(2)),
+      history: umkBenchmark?.history ?? [],
+      legal_basis: isSyncedToSelected
+        ? (umkBenchmark?.legal_basis ?? selectedLocation.legal_basis)
+        : selectedLocation.legal_basis,
+      live: umkBenchmark?.live ?? macro.live,
+      source: isSyncedToSelected
+        ? (umkBenchmark?.source ?? `Kepgub UMK ${selectedLocation.province} + Live FX & CPI`)
+        : `Kepgub UMK ${selectedLocation.province} + Live FX & CPI`,
+      updated_at: umkBenchmark?.updated_at ?? macro.updated_at,
+    };
+  }, [umkBenchmark, selectedLocation, macro.USD_IDR_Rate, macro.live, macro.updated_at, livingBenchmark]);
 
   // Inference Form State (All 21 ML features rendered openly & pre-filled/optional by default)
   const [autoSyncLive, setAutoSyncLive] = useState<boolean>(true);
@@ -279,38 +335,35 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
   const defaultInput: PredictionInput =
     (rawArtifacts as unknown as DataminingArtifacts).kostku_operational?.[0]?.features ?? {
-      Water_Source: 'Sumur Bor',
-      Water_pH: 5.95,
-      Water_Turbidity: 'Keruh',
-      Health_Issue_Last3M: 1,
-      Medical_Shock_Cost: 185000,
-      Medical_Visit_Count: 1,
-      BPJS_Status: 'Mandiri / Non-BPJS',
-      Non_Claim_Personal_Cost: 0,
-      Room_Type: 'Kamar AC',
-      Electricity_Model: 'Token Mandiri',
-      Monthly_Kwh_Estimate: 210,
-      Open_Complaints_Count: 1,
-      Facility_Late_Fee_IDR: 35000,
       Monthly_Rent: 1500000,
-      Income_Est: 3000000,
-      Side_Income_IDR: 0,
-      Emergency_Savings_IDR: 750000,
-      Monthly_Debt_Installment_IDR: 0,
-      Internet_Utility_IDR: 150000,
+      Deposit_IDR: 500000,
+      Contract_Duration_Months: 6,
+      Contract_Signed: 1,
+      Income_Est: UMK_SEMARANG_2026_IDR,
+      Paid_Invoices_Count: 3,
+      Late_History_Count: 1,
+      Days_Past_Due: 3,
+      Daily_Late_Fee_IDR: KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR,
+      Tenure_Months: 6,
+      Occupation_Status: 'Pekerja Tetap',
+      Room_Type: 'Kamar AC',
+      Room_Size_Sqm: 14,
+      Electricity_Model: 'Token Mandiri',
+      PLN_Tariff_Group: '1300VA_R1',
+      Monthly_Kwh_Estimate: 210,
+      Declared_Appliances_Count: 0,
+      Appliance_Extra_Fee_IDR: 0,
+      Open_Complaints_Count: 1,
+      Facility_Review_Score: 4.4,
+      SmartLock_Access_Count: 42,
+      Overnight_Guest_Nights: 0,
+      Inspection_Damage_Est_IDR: 0,
+      Payment_Channel: 'QRIS',
+      Kantin_Tx_Count: 2,
+      Kantin_Spend_IDR: 75000,
       Basic_Living_Cost:
         (rawArtifacts as unknown as DataminingArtifacts).living_benchmark?.monthly_kost_living_idr ??
-        1045000,
-      Dependents_Count: 0,
-      Support_Own_Family: 0,
-      Support_InLaw_Family: 0,
-      Support_Distant_Family: 0,
-      Occupation_Status: 'Pekerja Tetap',
-      Tenure_Months: 6,
-      Payday_Cycle: 'Tanggal 25-31',
-      Has_Vehicle: 'Motor Pribadi',
-      Rent_to_Income_Ratio: 0.5,
-      Late_History_Count: 1,
+        1050000,
       DXY_Index: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.DXY_Index,
       USD_IDR_Rate: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.USD_IDR_Rate,
       JPY_Vol_Idx: (rawArtifacts as unknown as DataminingArtifacts).macro_snapshot.JPY_Vol_Idx,
@@ -322,14 +375,32 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Rice_Price_IDR: liveRiceInit,
       Egg_Price_IDR: liveEggInit,
       Inflation_CPI_Pct: liveCpiInit,
+      scoring_mode: 'auto',
     };
 
   const [formInput, setFormInput] = useState<PredictionInput>(defaultInput);
+  const preNonKostSnapshotRef = useRef<Partial<PredictionInput> | null>(null);
   const [customIncomeInput, setCustomIncomeInput] = useState<string>(() =>
-    String(Math.round(defaultInput.Monthly_Rent / (defaultInput.Rent_to_Income_Ratio || 0.4)))
+    String(Math.round(defaultInput.Income_Est ?? UMK_SEMARANG_2026_IDR))
   );
+  const [contractDurationDraft, setContractDurationDraft] = useState<string>(() =>
+    String(defaultInput.Contract_Duration_Months ?? 6)
+  );
+  const [facilityScoreDraft, setFacilityScoreDraft] = useState<string>(() =>
+    String(defaultInput.Facility_Review_Score ?? 4.5)
+  );
+  useEffect(() => {
+    setContractDurationDraft(String(formInput.Contract_Duration_Months ?? 6));
+  }, [formInput.Contract_Duration_Months]);
+  useEffect(() => {
+    setFacilityScoreDraft(String(formInput.Facility_Review_Score ?? 4.5));
+  }, [formInput.Facility_Review_Score]);
   const [prediction, setPrediction] = useState<PredictionResult>(() =>
-    predictEdgeCalibrated(defaultInput, rawArtifacts as unknown as DataminingArtifacts)
+    predictEdgeCalibrated(
+      defaultInput,
+      rawArtifacts as unknown as DataminingArtifacts,
+      selectedLocation.umk_2026
+    )
   );
   const [predicting, setPredicting] = useState<boolean>(false);
 
@@ -337,7 +408,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     setSelectedTenantLabel('Input Custom Pengguna');
     setFormInput((prev) => {
       const next = updater(prev);
-      setPrediction(predictEdgeCalibrated(next, artifacts));
+      setPrediction(
+        predictEdgeCalibrated(next, artifacts, selectedLocationRef.current.umk_2026)
+      );
       return next;
     });
   };
@@ -346,10 +419,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     if (!pythonOnline || activeTab !== 'simulator') return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      const activeLoc = selectedLocationRef.current;
       fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formInput),
+        body: JSON.stringify({
+          ...formInput,
+          region: activeLoc.key,
+          lat: activeLoc.lat,
+          lng: activeLoc.lng,
+          label: activeLoc.label,
+        }),
       })
         .then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null))
         .then((res) => {
@@ -366,14 +446,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       window.clearTimeout(timer);
     };
   }, [activeTab, formInput, pythonApiUrl, pythonOnline]);
-
-  const setDependentsCountSmart = (rawVal: number) => {
-    updateFormInput((p) => applyDependentsCountQuota(p, rawVal));
-  };
-
-  const toggleFamilyRelationCheckbox = (field: FamilyRelationField) => {
-    updateFormInput((p) => toggleFamilyRelationQuota(p, field));
-  };
 
   // Operational Table Filter & Search
   const [tierFilter, setTierFilter] = useState<'all' | 'danger' | 'warning' | 'success'>('all');
@@ -447,90 +519,127 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   }, []);
 
   const refreshLiveMacro = useCallback(
-    async (force = false) => {
+    async (force = false, locOverride?: LocationProfile) => {
+      const targetLoc = locOverride ?? selectedLocationRef.current;
+      const isDefaultPresetIncome = (val: number | undefined) =>
+        !val ||
+        val <= 0 ||
+        INDONESIA_LOCATION_PRESETS.some((preset) => Math.abs(preset.umk_2026 - val) < 10);
+
+      if (locOverride) {
+        setSelectedLocation(locOverride);
+        selectedLocationRef.current = locOverride;
+        setAutoSyncLive(true);
+        autoSyncLiveRef.current = true;
+        setGmapsError(null);
+        setNearbyProperties(
+          findNearbyKostkuProperties(
+            (rawArtifacts as unknown as DataminingArtifacts).kostku_properties,
+            locOverride.lat,
+            locOverride.lng,
+            35
+          )
+        );
+        setFormInput((prev) => {
+          if (isDefaultPresetIncome(prev.Income_Est)) {
+            setCustomIncomeInput(String(Math.round(locOverride.umk_2026)));
+            return { ...prev, Income_Est: locOverride.umk_2026 };
+          }
+          return prev;
+        });
+      }
       setMacroLoading(true);
+
+      const applyLivePayload = (payload: {
+        macro?: MacroSnapshot;
+        weather?: WeatherSnapshot;
+        living_benchmark?: LivingBenchmark;
+        umk_benchmark?: UmkBenchmark;
+        nearby_properties?: KostKuPropertyItem[];
+      }) => {
+        if (!payload.macro) return false;
+        setMacro(payload.macro);
+        if (payload.weather) setWeather(payload.weather);
+        if (payload.living_benchmark) setLivingBenchmark(payload.living_benchmark);
+        if (payload.umk_benchmark) setUmkBenchmark(payload.umk_benchmark);
+        if (Array.isArray(payload.nearby_properties)) {
+          setNearbyProperties(payload.nearby_properties);
+        }
+        const pRice = payload.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
+        const pEgg = payload.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
+        const liveUmkIdr = payload.umk_benchmark?.umk_semarang_idr ?? targetLoc.umk_2026;
+
+        setFormInput((prev) => {
+          const shouldSyncIncome =
+            autoSyncLiveRef.current &&
+            (Boolean(locOverride) ? isDefaultPresetIncome(prev.Income_Est) : !prev.Income_Est);
+          if (shouldSyncIncome && liveUmkIdr) {
+            setCustomIncomeInput(String(Math.round(liveUmkIdr)));
+          }
+          return {
+            ...prev,
+            DXY_Index: payload.macro!.DXY_Index,
+            USD_IDR_Rate: payload.macro!.USD_IDR_Rate,
+            JPY_Vol_Idx: payload.macro!.JPY_Vol_Idx,
+            IHSG_Composite: payload.macro!.IHSG_Composite,
+            Income_Est: shouldSyncIncome && liveUmkIdr ? liveUmkIdr : prev.Income_Est,
+            Basic_Living_Cost: autoSyncLiveRef.current
+              ? (payload.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
+              : prev.Basic_Living_Cost,
+            Local_Temp_C: autoSyncLiveRef.current
+              ? (payload.weather?.temperature_c ?? prev.Local_Temp_C)
+              : prev.Local_Temp_C,
+            Local_Humidity_Pct: autoSyncLiveRef.current
+              ? (payload.weather?.humidity_pct ?? prev.Local_Humidity_Pct)
+              : prev.Local_Humidity_Pct,
+            Rice_Price_IDR: autoSyncLiveRef.current ? (pRice ?? prev.Rice_Price_IDR) : prev.Rice_Price_IDR,
+            Egg_Price_IDR: autoSyncLiveRef.current ? (pEgg ?? prev.Egg_Price_IDR) : prev.Egg_Price_IDR,
+            Inflation_CPI_Pct: autoSyncLiveRef.current
+              ? (payload.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct)
+              : prev.Inflation_CPI_Pct,
+          };
+        });
+        return true;
+      };
+
+      const isPresetExact = INDONESIA_LOCATION_PRESETS.some(
+        (p) => p.key === targetLoc.key && p.label === targetLoc.label
+      );
+      const locParams = new URLSearchParams({
+        force: force && !locOverride ? '1' : '0',
+        ...(isPresetExact ? { region: targetLoc.key } : {}),
+        lat: String(targetLoc.lat),
+        lng: String(targetLoc.lng),
+        label: targetLoc.label,
+      });
+
       try {
         if (pythonOnline) {
           const r = await fetch(
-            `${pythonApiUrl.replace(/\/$/, '')}/api/macro/live?force=${force ? '1' : '0'}`
+            `${pythonApiUrl.replace(/\/$/, '')}/api/macro/live?${locParams.toString()}`
           );
           if (r.ok) {
             const payload = (await r.json()) as {
               macro?: MacroSnapshot;
               weather?: WeatherSnapshot;
               living_benchmark?: LivingBenchmark;
+              umk_benchmark?: UmkBenchmark;
             };
-            if (payload.macro) {
-              setMacro(payload.macro);
-              if (payload.weather) setWeather(payload.weather);
-              if (payload.living_benchmark) setLivingBenchmark(payload.living_benchmark);
-              const pRice =
-                payload.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
-              const pEgg =
-                payload.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
-              setFormInput((prev) => ({
-                ...prev,
-                DXY_Index: payload.macro!.DXY_Index,
-                USD_IDR_Rate: payload.macro!.USD_IDR_Rate,
-                JPY_Vol_Idx: payload.macro!.JPY_Vol_Idx,
-                IHSG_Composite: payload.macro!.IHSG_Composite,
-                Basic_Living_Cost: autoSyncLiveRef.current
-                  ? (payload.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
-                  : prev.Basic_Living_Cost,
-                Local_Temp_C: autoSyncLiveRef.current
-                  ? (payload.weather?.temperature_c ?? prev.Local_Temp_C)
-                  : prev.Local_Temp_C,
-                Local_Humidity_Pct: autoSyncLiveRef.current
-                  ? (payload.weather?.humidity_pct ?? prev.Local_Humidity_Pct)
-                  : prev.Local_Humidity_Pct,
-                Rice_Price_IDR: autoSyncLiveRef.current ? (pRice ?? prev.Rice_Price_IDR) : prev.Rice_Price_IDR,
-                Egg_Price_IDR: autoSyncLiveRef.current ? (pEgg ?? prev.Egg_Price_IDR) : prev.Egg_Price_IDR,
-                Inflation_CPI_Pct: autoSyncLiveRef.current
-                  ? (payload.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct)
-                  : prev.Inflation_CPI_Pct,
-              }));
+            if (applyLivePayload(payload)) {
               setMacroLoading(false);
               return;
             }
           }
         }
-        const edgeResp = await fetch('/api/datamining/macro');
+        const edgeResp = await fetch(`/api/datamining/macro?${locParams.toString()}`);
         if (edgeResp.ok) {
           const edgeJson = (await edgeResp.json()) as {
             macro?: MacroSnapshot;
             weather?: WeatherSnapshot;
             living_benchmark?: LivingBenchmark;
+            umk_benchmark?: UmkBenchmark;
           };
-          if (edgeJson.macro) {
-            setMacro(edgeJson.macro);
-            if (edgeJson.weather) setWeather(edgeJson.weather);
-            if (edgeJson.living_benchmark) setLivingBenchmark(edgeJson.living_benchmark);
-            const eRice =
-              edgeJson.living_benchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr;
-            const eEgg =
-              edgeJson.living_benchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr;
-            setFormInput((prev) => ({
-              ...prev,
-              DXY_Index: edgeJson.macro!.DXY_Index,
-              USD_IDR_Rate: edgeJson.macro!.USD_IDR_Rate,
-              JPY_Vol_Idx: edgeJson.macro!.JPY_Vol_Idx,
-              IHSG_Composite: edgeJson.macro!.IHSG_Composite,
-              Basic_Living_Cost: autoSyncLiveRef.current
-                ? (edgeJson.living_benchmark?.monthly_kost_living_idr ?? prev.Basic_Living_Cost)
-                : prev.Basic_Living_Cost,
-              Local_Temp_C: autoSyncLiveRef.current
-                ? (edgeJson.weather?.temperature_c ?? prev.Local_Temp_C)
-                : prev.Local_Temp_C,
-              Local_Humidity_Pct: autoSyncLiveRef.current
-                ? (edgeJson.weather?.humidity_pct ?? prev.Local_Humidity_Pct)
-                : prev.Local_Humidity_Pct,
-              Rice_Price_IDR: autoSyncLiveRef.current ? (eRice ?? prev.Rice_Price_IDR) : prev.Rice_Price_IDR,
-              Egg_Price_IDR: autoSyncLiveRef.current ? (eEgg ?? prev.Egg_Price_IDR) : prev.Egg_Price_IDR,
-              Inflation_CPI_Pct: autoSyncLiveRef.current
-                ? (edgeJson.living_benchmark?.worldbank_cpi_pct ?? prev.Inflation_CPI_Pct)
-                : prev.Inflation_CPI_Pct,
-            }));
-          }
+          applyLivePayload(edgeJson);
         }
       } catch {
         // Retain cached snapshot
@@ -540,6 +649,119 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     },
     [pythonApiUrl, pythonOnline]
   );
+
+  const handleGmapsSearchOrLink = useCallback(async () => {
+    const q = gmapsSearchQuery.trim();
+    if (!q) return;
+    setGmapsSearching(true);
+    setGmapsError(null);
+    try {
+      const coords = parseGoogleMapsInput(q);
+      if (coords) {
+        const nextLoc = resolveNearestLocationPreset(coords.lat, coords.lng);
+        await refreshLiveMacro(true, nextLoc);
+        return;
+      }
+
+      if (isGoogleMapsShortUrl(q)) {
+        let resolvedCoords: { lat: number; lng: number } | null = null;
+        if (pythonOnline) {
+          try {
+            const pyRes = await fetch(
+              `${pythonApiUrl.replace(/\/$/, '')}/api/maps/resolve?url=${encodeURIComponent(q)}`
+            );
+            if (pyRes.ok) {
+              const pyJson = (await pyRes.json()) as { lat?: number; lng?: number };
+              if (typeof pyJson.lat === 'number' && typeof pyJson.lng === 'number') {
+                resolvedCoords = { lat: pyJson.lat, lng: pyJson.lng };
+              }
+            }
+          } catch {
+            // fallback to Edge
+          }
+        }
+        if (!resolvedCoords) {
+          const edgeMapsResp = await fetch(
+            `/api/datamining/macro?maps_url=${encodeURIComponent(q)}`
+          );
+          if (edgeMapsResp.ok) {
+            const edgeMapsJson = (await edgeMapsResp.json()) as {
+              resolved_maps_coords?: { lat?: number; lng?: number } | null;
+              location?: { lat?: number; lng?: number };
+            };
+            resolvedCoords = extractResolvedEdgeCoords(edgeMapsJson);
+          }
+        }
+        if (resolvedCoords) {
+          const nextLoc = resolveNearestLocationPreset(resolvedCoords.lat, resolvedCoords.lng);
+          await refreshLiveMacro(true, nextLoc);
+          return;
+        }
+        setGmapsError(
+          'Link pendek maps.app.goo.gl tidak dapat dibuka otomatis. Buka link di browser lalu tempel URL lengkap yang memuat @lat,lng atau ketik nama kota/kampus.'
+        );
+        return;
+      }
+
+      const lower = q.toLowerCase();
+      const aliasMap: Record<string, string> = {
+        jogja: 'yogyakarta',
+        yogya: 'yogyakarta',
+        ugm: 'sleman',
+        uii: 'sleman',
+        sleman: 'sleman',
+        ui: 'depok',
+        depok: 'depok',
+        margonda: 'depok',
+        jatinangor: 'sumedang',
+        unpad: 'sumedang',
+        sumedang: 'sumedang',
+        solo: 'surakarta',
+        bali: 'denpasar',
+        udinus: 'semarang',
+        kediri: 'kediri',
+        lombok: 'mataram',
+        ntb: 'mataram',
+      };
+      const directPreset = INDONESIA_LOCATION_PRESETS.find(
+        (p) =>
+          p.key === (aliasMap[lower] ?? lower) ||
+          p.label.toLowerCase().includes(lower) ||
+          p.province.toLowerCase().includes(lower)
+      );
+      if (directPreset) {
+        await refreshLiveMacro(true, directPreset);
+        return;
+      }
+
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&limit=1&q=${encodeURIComponent(q)}`;
+      const nomResp = await fetch(nomUrl, { headers: { Accept: 'application/json' } });
+      if (nomResp.ok) {
+        const nomRows = (await nomResp.json()) as Array<{
+          lat?: string;
+          lon?: string;
+          display_name?: string;
+        }>;
+        if (nomRows.length > 0 && nomRows[0].lat && nomRows[0].lon) {
+          const shortLabel = (nomRows[0].display_name ?? q).split(',').slice(0, 2).join(', ').trim();
+          const nextLoc = resolveNearestLocationPreset(
+            Number(nomRows[0].lat),
+            Number(nomRows[0].lon),
+            shortLabel
+          );
+          await refreshLiveMacro(true, nextLoc);
+          return;
+        }
+      }
+      setGmapsError(
+        'Lokasi tidak ditemukan. Coba nama kota/kampus (mis. "UI Depok", "ITS Surabaya") atau tempel link Google Maps (@lat,lng).'
+      );
+    } catch {
+      setGmapsError('Gagal menghubungi layanan geocoding. Pilih salah satu kota preset di bawah.');
+    } finally {
+      setGmapsSearching(false);
+    }
+  }, [gmapsSearchQuery, refreshLiveMacro]);
 
   useEffect(() => {
     localStorage.setItem('riuph_dm_api_url', pythonApiUrl);
@@ -590,73 +812,80 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
   }, [activeTab, advancedMode, pythonApiUrl, pythonOnline, testerLogs.length]);
 
-  const matchedPopularDrugs = useMemo(
-    () => searchPopularMedications(drugSearchQuery),
-    [drugSearchQuery]
-  );
+  const toggleApplianceItem = (appId: string) => {
+    const catalog = artifacts.appliance_catalog ?? [];
+    const nextIds = selectedApplianceIds.includes(appId)
+      ? selectedApplianceIds.filter((id) => id !== appId)
+      : [...selectedApplianceIds, appId];
+    setSelectedApplianceIds(nextIds);
+    const chosen = catalog.filter((a) => nextIds.includes(a.id));
+    const totalFee = chosen.reduce((acc, a) => acc + a.default_fee_monthly, 0);
+    const totalAppKwh = chosen.reduce((acc, a) => acc + a.est_kwh_per_month, 0);
+    updateFormInput((p) => {
+      const baseRoomKwh = p.Room_Type === 'Kamar AC' ? 185 : 65;
+      return {
+        ...p,
+        Declared_Appliances_Count: chosen.length,
+        Appliance_Extra_Fee_IDR: totalFee,
+        Monthly_Kwh_Estimate: Math.round((baseRoomKwh + totalAppKwh) * 10) / 10,
+      };
+    });
+  };
 
-  const edgeMandiriVsBpjs = useMemo(() => {
-    const rawCost = Number(formInput.Medical_Shock_Cost) || 0;
-    const basePayload: PredictionInput = {
-      ...formInput,
-      Health_Issue_Last3M: rawCost > 0 || (formInput.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
-    };
-    const mandiri = predictEdgeCalibrated(
-      { ...basePayload, BPJS_Status: 'Mandiri / Non-BPJS' },
+  const edgeDepositComparison = useMemo(() => {
+    const rawDeposit = Math.max(500000, Number(formInput.Deposit_IDR) || Number(formInput.Monthly_Rent) || 500000);
+    const unprotected = predictEdgeCalibrated(
+      { ...formInput, Deposit_IDR: 0, Contract_Signed: 0 },
       artifacts
     );
-    const bpjs = predictEdgeCalibrated(
-      { ...basePayload, BPJS_Status: 'Ditanggung BPJS' },
+    const protectedCase = predictEdgeCalibrated(
+      { ...formInput, Deposit_IDR: rawDeposit, Contract_Signed: 1 },
       artifacts
     );
     return {
-      rawCost,
-      mandiri,
-      bpjs,
-      deltaRiskPct: Number((mandiri.prob_default_pct - bpjs.prob_default_pct).toFixed(2)),
+      rawDeposit,
+      unprotected,
+      protectedCase,
+      deltaRiskPct: Number((unprotected.prob_default_pct - protectedCase.prob_default_pct).toFixed(2)),
     };
   }, [artifacts, formInput]);
 
-  const [liveMandiriVsBpjs, setLiveMandiriVsBpjs] = useState<{
-    rawCost: number;
-    mandiri: PredictionResult;
-    bpjs: PredictionResult;
+  const [liveDepositComparison, setLiveDepositComparison] = useState<{
+    rawDeposit: number;
+    unprotected: PredictionResult;
+    protectedCase: PredictionResult;
     deltaRiskPct: number;
   } | null>(null);
 
   useEffect(() => {
     if (!pythonOnline) {
-      setLiveMandiriVsBpjs(null);
+      setLiveDepositComparison(null);
       return;
     }
     let cancelled = false;
-    const rawCost = Number(formInput.Medical_Shock_Cost) || 0;
-    const basePayload: PredictionInput = {
-      ...formInput,
-      Health_Issue_Last3M: rawCost > 0 || (formInput.Medical_Visit_Count ?? 0) > 0 ? 1 : 0,
-    };
+    const rawDeposit = Math.max(500000, Number(formInput.Deposit_IDR) || Number(formInput.Monthly_Rent) || 500000);
     const timer = window.setTimeout(() => {
       const apiBase = pythonApiUrl.replace(/\/$/, '');
       void Promise.all([
         fetch(`${apiBase}/api/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...basePayload, BPJS_Status: 'Mandiri / Non-BPJS' }),
+          body: JSON.stringify({ ...formInput, Deposit_IDR: 0, Contract_Signed: 0 }),
         }).then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null)),
         fetch(`${apiBase}/api/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...basePayload, BPJS_Status: 'Ditanggung BPJS' }),
+          body: JSON.stringify({ ...formInput, Deposit_IDR: rawDeposit, Contract_Signed: 1 }),
         }).then((r) => (r.ok ? (r.json() as Promise<PredictionResult>) : null)),
       ])
-        .then(([mandiriRes, bpjsRes]) => {
-          if (cancelled || !mandiriRes || !bpjsRes) return;
-          if (mandiriRes.status === 'success' && bpjsRes.status === 'success') {
-            setLiveMandiriVsBpjs({
-              rawCost,
-              mandiri: mandiriRes,
-              bpjs: bpjsRes,
-              deltaRiskPct: Number((mandiriRes.prob_default_pct - bpjsRes.prob_default_pct).toFixed(2)),
+        .then(([unpRes, proRes]) => {
+          if (cancelled || !unpRes || !proRes) return;
+          if (unpRes.status === 'success' && proRes.status === 'success') {
+            setLiveDepositComparison({
+              rawDeposit,
+              unprotected: unpRes,
+              protectedCase: proRes,
+              deltaRiskPct: Number((unpRes.prob_default_pct - proRes.prob_default_pct).toFixed(2)),
             });
           }
         })
@@ -670,17 +899,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
   }, [formInput, pythonApiUrl, pythonOnline]);
 
-  const mandiriVsBpjsComparison = liveMandiriVsBpjs ?? edgeMandiriVsBpjs;
+  const depositComparison = liveDepositComparison ?? edgeDepositComparison;
 
   const recordTesterRun = useCallback(
     (res: PredictionResult, payload: PredictionInput, subjectOverride?: string) => {
       const subjectRaw = subjectOverride || selectedTenantLabel || 'Input Custom Pengguna';
       const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const matchedTier = resolveMedicationPricelistTier(
-        Number(payload.Medical_Shock_Cost) || 0,
-        artifacts.medication_pricelist
-      );
-      const pricelistCategory = matchedTier ? matchedTier.category : 'Custom Nominal Obat';
       const testerMasked = maskAndBlurName(testerNameInput || 'Penguji Publik');
       const subjectMasked = maskAndBlurName(subjectRaw);
       const entry: TesterLogEntry = {
@@ -693,9 +917,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         testerNameMasked: testerMasked,
         subjectLabelMasked: subjectMasked,
         monthlyRent: Number(payload.Monthly_Rent) || 0,
-        dependentsCount: Math.max(0, Math.floor(Number(payload.Dependents_Count) || 0)),
-        medicalShockCost: Number(payload.Medical_Shock_Cost) || 0,
-        pricelistCategory,
+        depositIdr: Number(payload.Deposit_IDR) || 0,
+        daysPastDue: Math.max(0, Math.floor(Number(payload.Days_Past_Due) || 0)),
+        paymentChannel: payload.Payment_Channel ?? 'QRIS',
         syncStatus: 'Menyimpan Privat...',
         probDefaultPct: res.prob_default_pct,
         tierTitle: res.tier_title,
@@ -709,17 +933,15 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          log_id: entryId,
           tester_masked: testerMasked,
           subject_masked: subjectMasked,
-          pricelist_tier_id: matchedTier ? matchedTier.id : 'custom',
-          pricelist_category: pricelistCategory,
-          medical_shock_cost_idr: Number(payload.Medical_Shock_Cost) || 0,
-          non_claim_personal_cost_idr: Number(payload.Non_Claim_Personal_Cost) || 0,
-          effective_medical_oop_idr:
-            res.audit_metrics.effective_medical_oop_idr ?? (Number(payload.Medical_Shock_Cost) || 0),
-          bpjs_status: payload.BPJS_Status ?? 'Mandiri / Non-BPJS',
+          payment_channel: payload.Payment_Channel ?? 'QRIS',
           monthly_rent_idr: Number(payload.Monthly_Rent) || 0,
-          dependents_count: Math.max(0, Math.floor(Number(payload.Dependents_Count) || 0)),
+          deposit_idr: Number(payload.Deposit_IDR) || 0,
+          appliance_extra_fee_idr: Number(payload.Appliance_Extra_Fee_IDR) || 0,
+          accrued_late_fee_idr: res.audit_metrics.accrued_late_fee_idr ?? 0,
+          days_past_due: Math.max(0, Math.floor(Number(payload.Days_Past_Due) || 0)),
           prob_default_pct: res.prob_default_pct,
           tier_title: res.tier_title,
           tier_badge: res.tier_badge,
@@ -755,7 +977,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           );
         });
     },
-    [artifacts.medication_pricelist, pythonApiUrl, selectedTenantLabel, testerNameInput]
+    [pythonApiUrl, selectedTenantLabel, testerNameInput]
   );
 
   const runPrediction = async (
@@ -767,10 +989,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     setPredicting(true);
     try {
       if (pythonOnline) {
+        const activeLoc = selectedLocationRef.current;
         const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            region: activeLoc.key,
+            lat: activeLoc.lat,
+            lng: activeLoc.lng,
+            label: activeLoc.label,
+          }),
         });
         if (resp.ok) {
           const res = (await resp.json()) as PredictionResult;
@@ -782,17 +1011,33 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           }
         }
       }
-      const edgeRes = predictEdgeCalibrated(payload, artifacts);
+      const edgeRes = predictEdgeCalibrated(payload, artifacts, selectedLocationRef.current.umk_2026);
       setPrediction(edgeRes);
       if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
     } catch {
-      const edgeRes = predictEdgeCalibrated(payload, artifacts);
+      const edgeRes = predictEdgeCalibrated(payload, artifacts, selectedLocationRef.current.umk_2026);
       setPrediction(edgeRes);
       if (shouldRecord) recordTesterRun(edgeRes, payload, options?.subjectLabel);
     } finally {
       setPredicting(false);
     }
   };
+
+  const handleRecordOutcome = useCallback(
+    (logId: string, outcome: 0 | 1) => {
+      setTesterLogs((prev) =>
+        prev.map((item) => (item.id === logId ? { ...item, actualOutcome: outcome } : item))
+      );
+      if (pythonOnline) {
+        void fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/verification-log/outcome`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ log_id: logId, actual_outcome: outcome }),
+        }).catch(() => {});
+      }
+    },
+    [pythonApiUrl, pythonOnline]
+  );
 
   const triggerRealtimeRetrain = async () => {
     if (!pythonOnline) {
@@ -803,8 +1048,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     setCsvError(null);
     setCsvTrainMessage(null);
     try {
+      const headers: Record<string, string> = {};
+      if (adminTokenInput.trim()) headers['X-Admin-Token'] = adminTokenInput.trim();
       const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/train/realtime`, {
         method: 'POST',
+        headers,
       });
       const body = (await resp.json()) as {
         status: string;
@@ -828,7 +1076,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     }
   };
 
-  const applyPreset = (preset: 'custom' | 'oscar' | 'critical' | 'safe') => {
+  const applyPreset = (preset: 'custom' | 'cold_start' | 'oscar' | 'critical' | 'safe') => {
     const liveRice =
       livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13450;
     const liveEgg =
@@ -849,125 +1097,161 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     };
 
     let next: PredictionInput;
-    if (preset === 'custom') {
-      setSelectedTenantLabel('Input Custom Pengguna');
+    const regionUmkIdr = activeUmkInfo.umk_semarang_idr;
+    if (preset === 'cold_start') {
+      setSelectedTenantLabel('Calon Penghuni Baru (0 Data KostKu · Cold-Start)');
+      setSelectedApplianceIds([]);
+      setShowAdvancedDbInputs(false);
       next = {
-        Water_Source: 'PDAM',
-        Water_pH: 7.0,
-        Water_Turbidity: 'Jernih',
-        Health_Issue_Last3M: 0,
-        Medical_Shock_Cost: 0,
-        Medical_Visit_Count: 0,
-        BPJS_Status: 'Mandiri / Non-BPJS',
-        Non_Claim_Personal_Cost: 0,
-        Room_Type: 'Kamar AC',
-        Electricity_Model: 'Token Mandiri',
-        Monthly_Kwh_Estimate: 165,
-        Open_Complaints_Count: 0,
-        Facility_Late_Fee_IDR: 0,
-        Monthly_Rent: 1000000,
-        Income_Est: 3000000,
-        Side_Income_IDR: 0,
-        Emergency_Savings_IDR: 750000,
-        Monthly_Debt_Installment_IDR: 0,
-        Internet_Utility_IDR: 150000,
-        Basic_Living_Cost: livingBenchmark?.monthly_kost_living_idr ?? 1045000,
-        Dependents_Count: 0,
-        Support_Own_Family: 0,
-        Support_InLaw_Family: 0,
-        Support_Distant_Family: 0,
-        Occupation_Status: 'Pekerja Tetap',
-        Tenure_Months: 6,
-        Payday_Cycle: 'Tanggal 25-31',
-        Has_Vehicle: 'Motor Pribadi',
-        Rent_to_Income_Ratio: 0.33,
+        Monthly_Rent: 1500000,
+        Deposit_IDR: 500000,
+        Contract_Duration_Months: 6,
+        Contract_Signed: 1,
+        Income_Est: regionUmkIdr,
+        Paid_Invoices_Count: 0,
         Late_History_Count: 0,
+        Days_Past_Due: 0,
+        Daily_Late_Fee_IDR: 0,
+        Tenure_Months: 0,
+        Occupation_Status: 'Pekerja Tetap',
+        Room_Type: 'Kamar AC',
+        Room_Size_Sqm: 14,
+        Electricity_Model: 'Token Mandiri',
+        PLN_Tariff_Group: '1300VA_R1',
+        Monthly_Kwh_Estimate: 0,
+        Declared_Appliances_Count: 0,
+        Appliance_Extra_Fee_IDR: 0,
+        Open_Complaints_Count: 0,
+        Facility_Review_Score: 4.5,
+        SmartLock_Access_Count: 0,
+        Overnight_Guest_Nights: 0,
+        Inspection_Damage_Est_IDR: 0,
+        Payment_Channel: 'QRIS',
+        Kantin_Tx_Count: 0,
+        Kantin_Spend_IDR: 0,
+        Basic_Living_Cost: livingBenchmark?.monthly_kost_living_idr ?? 1050000,
         ...liveTelemetryFields,
+        scoring_mode: 'cold_start',
+      };
+    } else if (preset === 'custom') {
+      setSelectedTenantLabel('Input Custom Pengguna');
+      setSelectedApplianceIds([]);
+      next = {
+        Monthly_Rent: 1000000,
+        Deposit_IDR: 500000,
+        Contract_Duration_Months: 6,
+        Contract_Signed: 1,
+        Income_Est: regionUmkIdr,
+        Paid_Invoices_Count: 3,
+        Late_History_Count: 0,
+        Days_Past_Due: 0,
+        Daily_Late_Fee_IDR: KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR,
+        Tenure_Months: 6,
+        Occupation_Status: 'Pekerja Tetap',
+        Room_Type: 'Kamar AC',
+        Room_Size_Sqm: 14,
+        Electricity_Model: 'Token Mandiri',
+        PLN_Tariff_Group: '1300VA_R1',
+        Monthly_Kwh_Estimate: 165,
+        Declared_Appliances_Count: 0,
+        Appliance_Extra_Fee_IDR: 0,
+        Open_Complaints_Count: 0,
+        Facility_Review_Score: 4.5,
+        SmartLock_Access_Count: 45,
+        Overnight_Guest_Nights: 0,
+        Inspection_Damage_Est_IDR: 0,
+        Payment_Channel: 'QRIS',
+        Kantin_Tx_Count: 2,
+        Kantin_Spend_IDR: 75000,
+        Basic_Living_Cost: livingBenchmark?.monthly_kost_living_idr ?? 1050000,
+        ...liveTelemetryFields,
+        scoring_mode: 'auto',
       };
     } else if (preset === 'oscar') {
       const oscar = artifacts.kostku_operational?.[0];
       setSelectedTenantLabel('Penghuni Real #01 · Kamar 122 (Disensor)');
+      setSelectedApplianceIds([]);
       next = oscar
         ? {
             ...oscar.features,
             ...liveTelemetryFields,
+            scoring_mode: 'full_db',
           }
-        : { ...defaultInput, ...liveTelemetryFields };
+        : { ...defaultInput, ...liveTelemetryFields, scoring_mode: 'full_db' };
     } else if (preset === 'critical') {
-      setSelectedTenantLabel('Simulasi Risiko Kritis');
+      setSelectedTenantLabel('Simulasi Risiko Kritis (Dunning Overdue)');
+      setSelectedApplianceIds(['kulkas_mini', 'pc_gaming', 'dispenser_panas']);
       next = {
-        Water_Source: 'Sumur Gali',
-        Water_pH: 5.4,
-        Water_Turbidity: 'Berbau',
-        Health_Issue_Last3M: 1,
-        Medical_Shock_Cost: 420000,
-        Medical_Visit_Count: 3,
-        BPJS_Status: 'Mandiri / Non-BPJS',
-        Non_Claim_Personal_Cost: 50000,
-        Room_Type: 'Kamar AC',
-        Electricity_Model: 'Token Mandiri',
-        Monthly_Kwh_Estimate: 265,
-        Open_Complaints_Count: 2,
-        Facility_Late_Fee_IDR: 150000,
-        Monthly_Rent: 1450000,
+        Monthly_Rent: 1650000,
+        Deposit_IDR: 0,
+        Contract_Duration_Months: 1,
+        Contract_Signed: 0,
         Income_Est: 2350000,
-        Side_Income_IDR: 0,
-        Emergency_Savings_IDR: 0,
-        Monthly_Debt_Installment_IDR: 850000,
-        Internet_Utility_IDR: 200000,
-        Basic_Living_Cost: Math.max(livingBenchmark?.monthly_kost_living_idr ?? 1045000, 1175000),
-        Dependents_Count: 2,
-        Support_Own_Family: 1,
-        Support_InLaw_Family: 1,
-        Support_Distant_Family: 0,
-        Occupation_Status: 'Freelance / Gig',
+        Paid_Invoices_Count: 0,
+        Late_History_Count: 4,
+        Days_Past_Due: 12,
+        Daily_Late_Fee_IDR: 5000,
         Tenure_Months: 2,
-        Payday_Cycle: 'Tidak Tetap',
-        Has_Vehicle: 'Motor Pribadi',
-        Rent_to_Income_Ratio: 0.62,
-        Late_History_Count: 3,
+        Occupation_Status: 'Freelance / Gig',
+        Room_Type: 'Kamar AC',
+        Room_Size_Sqm: 14,
+        Electricity_Model: 'Token Mandiri',
+        PLN_Tariff_Group: '1300VA_R1',
+        Monthly_Kwh_Estimate: 265,
+        Declared_Appliances_Count: 3,
+        Appliance_Extra_Fee_IDR: 185000,
+        Open_Complaints_Count: 2,
+        Facility_Review_Score: 3.1,
+        SmartLock_Access_Count: 6,
+        Overnight_Guest_Nights: 4,
+        Inspection_Damage_Est_IDR: 250000,
+        Payment_Channel: 'Tunai / Kasir',
+        Kantin_Tx_Count: 1,
+        Kantin_Spend_IDR: 40000,
+        Basic_Living_Cost: Math.max(livingBenchmark?.monthly_kost_living_idr ?? 1050000, 1175000),
         ...liveTelemetryFields,
+        scoring_mode: 'full_db',
       };
     } else {
       setSelectedTenantLabel('Simulasi Penghuni Stabil');
+      setSelectedApplianceIds([]);
       next = {
-        Water_Source: 'PDAM',
-        Water_pH: 7.1,
-        Water_Turbidity: 'Jernih',
-        Health_Issue_Last3M: 0,
-        Medical_Shock_Cost: 0,
-        Medical_Visit_Count: 0,
-        BPJS_Status: 'Ditanggung BPJS',
-        Non_Claim_Personal_Cost: 0,
-        Room_Type: 'Non-AC',
-        Electricity_Model: 'All-in Tagihan Pemilik',
-        Monthly_Kwh_Estimate: 55,
-        Open_Complaints_Count: 0,
-        Facility_Late_Fee_IDR: 0,
         Monthly_Rent: 800000,
-        Income_Est: 3350000,
-        Side_Income_IDR: 500000,
-        Emergency_Savings_IDR: 4500000,
-        Monthly_Debt_Installment_IDR: 0,
-        Internet_Utility_IDR: 100000,
-        Basic_Living_Cost: Math.round((livingBenchmark?.monthly_kost_living_idr ?? 1045000) * 0.85),
-        Dependents_Count: 0,
-        Support_Own_Family: 0,
-        Support_InLaw_Family: 0,
-        Support_Distant_Family: 0,
-        Occupation_Status: 'Pekerja Tetap',
-        Tenure_Months: 18,
-        Payday_Cycle: 'Tanggal 25-31',
-        Has_Vehicle: 'Jalan Kaki / Umum',
-        Rent_to_Income_Ratio: 0.24,
+        Deposit_IDR: 800000,
+        Contract_Duration_Months: 12,
+        Contract_Signed: 1,
+        Income_Est: regionUmkIdr,
+        Paid_Invoices_Count: 12,
         Late_History_Count: 0,
+        Days_Past_Due: 0,
+        Daily_Late_Fee_IDR: 5000,
+        Tenure_Months: 18,
+        Occupation_Status: 'Pekerja Tetap',
+        Room_Type: 'Non-AC',
+        Room_Size_Sqm: 10.5,
+        Electricity_Model: 'All-in Tagihan Pemilik',
+        PLN_Tariff_Group: '900VA_Subsidi',
+        Monthly_Kwh_Estimate: 55,
+        Declared_Appliances_Count: 0,
+        Appliance_Extra_Fee_IDR: 0,
+        Open_Complaints_Count: 0,
+        Facility_Review_Score: 4.8,
+        SmartLock_Access_Count: 55,
+        Overnight_Guest_Nights: 0,
+        Inspection_Damage_Est_IDR: 0,
+        Payment_Channel: 'QRIS',
+        Kantin_Tx_Count: 5,
+        Kantin_Spend_IDR: 95000,
+        Basic_Living_Cost: Math.round((livingBenchmark?.monthly_kost_living_idr ?? 1050000) * 0.9),
         ...liveTelemetryFields,
+        scoring_mode: 'full_db',
       };
     }
     setFormInput(next);
     setCustomIncomeInput(
-      String(Math.round(next.Monthly_Rent / (next.Rent_to_Income_Ratio || 0.4)))
+      String(Math.round(next.Income_Est ?? regionUmkIdr))
     );
+    setPrediction(predictEdgeCalibrated(next, artifacts));
     void runPrediction(next);
   };
 
@@ -986,7 +1270,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     );
     setFormInput(updated);
     setCustomIncomeInput(
-      String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
+      String(Math.round(updated.Income_Est ?? UMK_SEMARANG_2026_IDR))
     );
     setSimulatorOpen(true);
     void runPrediction(updated);
@@ -1004,8 +1288,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       if (pythonOnline) {
         const fd = new FormData();
         fd.append('file', file);
+        const headers: Record<string, string> = {};
+        if (adminTokenInput.trim()) headers['X-Admin-Token'] = adminTokenInput.trim();
         const resp = await fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/train/csv`, {
           method: 'POST',
+          headers,
           body: fd,
         });
         const body = (await resp.json()) as {
@@ -1043,9 +1330,96 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     const liveCpi = livingBenchmark?.worldbank_cpi_pct ?? 2.35;
     const liveTemp = weather?.temperature_c ?? 29.4;
     const liveHum = weather?.humidity_pct ?? 76;
+    const makeRowValues = (
+      tenantId: string,
+      sample: Record<string, string | number>,
+      status: number
+    ) => [tenantId, ...TEMPLATE_CSV_COLUMNS.map((col) => sample[col] ?? ''), status].join(',');
     const rows = [
-      `KST-REAL-01,Sumur Bor,5.85,Keruh,1,210000,1,Mandiri / Non-BPJS,0,Kamar AC,Token Mandiri,210,1,70000,1500000,2885000,0,250000,450000,150000,${Math.round(liveKhl * 1.1)},2,1,1,0,Mahasiswa,4,Tanggal 1-5,Motor Pribadi,0.52,2,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},${liveTemp},${liveHum},${liveRice},${liveEgg},${liveCpi},1`,
-      `KST-REAL-02,PDAM,7.05,Jernih,0,0,0,Ditanggung BPJS,0,Non-AC,All-in Tagihan Pemilik,60,0,0,850000,3035000,500000,3500000,0,100000,${Math.round(liveKhl * 0.9)},0,0,0,0,Pekerja Tetap,18,Tanggal 25-31,Jalan Kaki / Umum,0.28,0,${macro.DXY_Index},${macro.USD_IDR_Rate},${macro.JPY_Vol_Idx},${macro.IHSG_Composite},${liveTemp},${liveHum},${liveRice},${liveEgg},${liveCpi},0`,
+      makeRowValues(
+        'KST-REAL-01',
+        {
+          Monthly_Rent: 1650000,
+          Deposit_IDR: 500000,
+          Contract_Duration_Months: 1,
+          Contract_Signed: 1,
+          Income_Est: UMK_SEMARANG_2026_IDR,
+          Paid_Invoices_Count: 1,
+          Late_History_Count: 2,
+          Days_Past_Due: 6,
+          Daily_Late_Fee_IDR: 5000,
+          Tenure_Months: 4,
+          Occupation_Status: 'Mahasiswa',
+          Room_Type: 'Kamar AC',
+          Room_Size_Sqm: 14,
+          Electricity_Model: 'Token Mandiri',
+          PLN_Tariff_Group: '1300VA_R1',
+          Monthly_Kwh_Estimate: 210,
+          Declared_Appliances_Count: 2,
+          Appliance_Extra_Fee_IDR: 65000,
+          Open_Complaints_Count: 1,
+          Facility_Review_Score: 3.9,
+          SmartLock_Access_Count: 18,
+          Overnight_Guest_Nights: 1,
+          Inspection_Damage_Est_IDR: 100000,
+          Payment_Channel: 'QRIS',
+          Kantin_Tx_Count: 2,
+          Kantin_Spend_IDR: 80000,
+          Basic_Living_Cost: liveKhl,
+          DXY_Index: macro.DXY_Index,
+          USD_IDR_Rate: macro.USD_IDR_Rate,
+          JPY_Vol_Idx: macro.JPY_Vol_Idx,
+          IHSG_Composite: macro.IHSG_Composite,
+          Local_Temp_C: liveTemp,
+          Local_Humidity_Pct: liveHum,
+          Rice_Price_IDR: liveRice,
+          Egg_Price_IDR: liveEgg,
+          Inflation_CPI_Pct: liveCpi,
+        },
+        1
+      ),
+      makeRowValues(
+        'KST-REAL-02',
+        {
+          Monthly_Rent: 850000,
+          Deposit_IDR: 850000,
+          Contract_Duration_Months: 12,
+          Contract_Signed: 1,
+          Income_Est: UMK_SEMARANG_2026_IDR,
+          Paid_Invoices_Count: 14,
+          Late_History_Count: 0,
+          Days_Past_Due: 0,
+          Daily_Late_Fee_IDR: 5000,
+          Tenure_Months: 18,
+          Occupation_Status: 'Pekerja Tetap',
+          Room_Type: 'Non-AC',
+          Room_Size_Sqm: 10.5,
+          Electricity_Model: 'All-in Tagihan Pemilik',
+          PLN_Tariff_Group: '900VA_Subsidi',
+          Monthly_Kwh_Estimate: 60,
+          Declared_Appliances_Count: 0,
+          Appliance_Extra_Fee_IDR: 0,
+          Open_Complaints_Count: 0,
+          Facility_Review_Score: 4.8,
+          SmartLock_Access_Count: 52,
+          Overnight_Guest_Nights: 0,
+          Inspection_Damage_Est_IDR: 0,
+          Payment_Channel: 'QRIS',
+          Kantin_Tx_Count: 4,
+          Kantin_Spend_IDR: 90000,
+          Basic_Living_Cost: Math.round(liveKhl * 0.9),
+          DXY_Index: macro.DXY_Index,
+          USD_IDR_Rate: macro.USD_IDR_Rate,
+          JPY_Vol_Idx: macro.JPY_Vol_Idx,
+          IHSG_Composite: macro.IHSG_Composite,
+          Local_Temp_C: liveTemp,
+          Local_Humidity_Pct: liveHum,
+          Rice_Price_IDR: liveRice,
+          Egg_Price_IDR: liveEgg,
+          Inflation_CPI_Pct: liveCpi,
+        },
+        0
+      ),
     ];
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1338,6 +1712,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               {((prediction.audit_metrics.warning_threshold ?? artifacts.primary_model.warning_threshold ?? 0.27) * 100).toFixed(0)}
               % · Kritis ≥ {(prediction.audit_metrics.threshold_calibrated * 100).toFixed(0)}%
             </div>
+            {prediction.scoring_mode_used === 'cold_start' && (
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/80 border border-current/20 text-[10px] font-mono">
+                Fallback Tanpa Data KostKu (Hanya Makro + Affordability)
+              </div>
+            )}
           </div>
           <div className="text-right">
             <div className="text-[10px] font-mono uppercase opacity-75">Probabilitas</div>
@@ -1366,40 +1745,76 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          {[
-            {
-              label: 'Level 1A · XGBoost Environment',
-              pct: prediction.stage_breakdown.level1_env_expert_pct,
-            },
-            {
-              label: 'Level 1B · XGBoost Financial',
-              pct: prediction.stage_breakdown.level1_fin_expert_pct,
-            },
-            {
-              label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.45) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.55) * 100)})`,
-              pct: prediction.stage_breakdown.level2_soft_vote_pct,
-            },
-            {
-              label: 'Level 3 · RF Meta-Arbitrator',
-              pct: prediction.stage_breakdown.level3_rf_final_pct,
-            },
-          ].map((s) => (
-            <div key={s.label} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[#5C5B57] truncate">{s.label}</span>
-                <span className="font-mono font-semibold text-[#161615] tabular-nums">
-                  {s.pct.toFixed(1)}%
-                </span>
+        <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] text-xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#787774]">
+              {prediction.scoring_mode_used === 'cold_start'
+                ? 'Arsitektur Aktif: Fallback Macro & Affordability (0 Histori DB)'
+                : 'Dekomposisi 3-Tahap Hierarchical (XGBoost → RF)'}
+            </span>
+            {artifacts.cold_start_model && prediction.scoring_mode_used === 'cold_start' && (
+              <span className="font-mono text-[10px] text-[#956400]">
+                Holdout AUC {artifacts.cold_start_model.metrics.roc_auc.toFixed(4)} vs Full DB{' '}
+                {artifacts.primary_model.metrics.roc_auc.toFixed(4)}
+              </span>
+            )}
+          </div>
+          {prediction.scoring_mode_used === 'cold_start' ? (
+            <div className="space-y-2">
+              <div className="text-[11px] text-[#5C5B57] leading-relaxed">
+                Mode <strong>Cold-Start / Tanpa Data KostKu</strong> menilai murni dari rasio tarif sewa vs pendapatan, deposit kontrak, KHL Bapanas, dan telemetri makro-cuaca live tanpa mengasumsikan riwayat invoice atau SmartLock sebelumnya.
               </div>
-              <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
-                <div
-                  className="h-full bg-[#161615]"
-                  style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
-                />
-              </div>
+              {artifacts.cold_start_model?.top_features && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] font-mono">
+                  {artifacts.cold_start_model.top_features.slice(0, 4).map((cf) => (
+                    <div
+                      key={cf.key}
+                      className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-[#E5E5E0]"
+                    >
+                      <span className="text-[#5C5B57] truncate">{cf.feature}</span>
+                      <span className="font-semibold text-[#161615] tabular-nums">{cf.importance_pct.toFixed(1)}%</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[
+                {
+                  label: 'Level 1A · XGBoost Environment',
+                  pct: prediction.stage_breakdown.level1_env_expert_pct,
+                },
+                {
+                  label: 'Level 1B · XGBoost Financial',
+                  pct: prediction.stage_breakdown.level1_fin_expert_pct,
+                },
+                {
+                  label: `Level 2 · Soft-Voting (${Math.round((artifacts.primary_model.w_env ?? artifacts.edge_surrogate?.w_env ?? 0.45) * 100)}/${Math.round((artifacts.primary_model.w_fin ?? artifacts.edge_surrogate?.w_fin ?? 0.55) * 100)})`,
+                  pct: prediction.stage_breakdown.level2_soft_vote_pct,
+                },
+                {
+                  label: 'Level 3 · RF Meta-Arbitrator',
+                  pct: prediction.stage_breakdown.level3_rf_final_pct,
+                },
+              ].map((s) => (
+                <div key={s.label} className="p-3 rounded-md bg-white border border-[#E5E5E0] space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[#5C5B57] truncate">{s.label}</span>
+                    <span className="font-mono font-semibold text-[#161615] tabular-nums">
+                      {s.pct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-sm bg-[#E5E5E0] overflow-hidden">
+                    <div
+                      className="h-full bg-[#161615]"
+                      style={{ width: `${Math.min(100, Math.max(2, s.pct))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {artifacts.feature_importance && artifacts.feature_importance.length > 0 && (
@@ -1455,31 +1870,31 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
 
             {(() => {
-              const medKeys = new Set([
-                'num__Effective_Medical_OOP',
-                'num__Medical_Shock_Cost',
-                'num__Medical_Visit_Count',
-                'num__BPJS_Savings',
-                'cat__BPJS_Status_Mandiri / Non-BPJS',
+              const kostKeys = new Set([
+                'num__Days_Past_Due',
+                'num__Deposit_IDR',
+                'num__Accrued_Late_Fee_IDR',
+                'num__Appliance_Extra_Fee_IDR',
+                'num__SmartLock_Access_Count',
               ]);
-              const medWeights = artifacts.feature_importance.filter((fi) => medKeys.has(fi.key));
-              if (medWeights.length === 0) return null;
+              const kostWeights = artifacts.feature_importance.filter((fi) => kostKeys.has(fi.key));
+              if (kostWeights.length === 0) return null;
               return (
                 <div className="mt-2 p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
                   <div className="text-[10px] font-mono uppercase tracking-[0.04em] text-[#5C5B57]">
-                    Bobot Variabel Pricelist Obat &amp; BPJS di Model AI
+                    Bobot Variabel Operasional KostKu DB (Deposit · Dunning · IoT)
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px] font-mono">
-                    {medWeights.map((mw) => (
+                    {kostWeights.map((kw) => (
                       <div
-                        key={mw.key}
+                        key={kw.key}
                         className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-[#EAEAEA]"
                       >
-                        <span className="text-[#5C5B57] truncate">{mw.feature}</span>
+                        <span className="text-[#5C5B57] truncate">{kw.feature}</span>
                         <span className="text-[#161615] font-semibold tabular-nums shrink-0">
-                          {mw.importance_pct.toFixed(2)}%
-                          {typeof mw.surrogate_weight === 'number'
-                            ? ` (${mw.surrogate_weight >= 0 ? '+' : ''}${mw.surrogate_weight.toFixed(2)}β)`
+                          {kw.importance_pct.toFixed(2)}%
+                          {typeof kw.surrogate_weight === 'number'
+                            ? ` (${kw.surrogate_weight >= 0 ? '+' : ''}${kw.surrogate_weight.toFixed(2)}β)`
                             : ''}
                         </span>
                       </div>
@@ -1492,25 +1907,60 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
-          <div>Est. Gaji: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
+          <div>Acuan Gaji / UMK: {formatIdr(prediction.audit_metrics.income_est_idr)}</div>
           <div>
-            Per Kapita:{' '}
-            {formatIdr(
-              prediction.audit_metrics.per_capita_income_idr ?? prediction.audit_metrics.income_est_idr
-            )}
+            Net Deposit:{' '}
+            <strong className="text-[#346538]">
+              {formatIdr(prediction.audit_metrics.net_deposit_idr ?? formInput.Deposit_IDR ?? 500000)}
+            </strong>{' '}
+            ({(prediction.audit_metrics.deposit_coverage_ratio ?? 0).toFixed(2)}x sewa)
           </div>
           <div>
-            Pokok Hidup:{' '}
+            Pokok Hidup KHL:{' '}
             {formatIdr(
               prediction.audit_metrics.basic_living_cost_idr ??
                 formInput.Basic_Living_Cost ??
                 livingBenchmark?.monthly_kost_living_idr ??
-                1045000
+                1050000
             )}
           </div>
           <div>
-            Tanggungan ({prediction.audit_metrics.dependents_count ?? formInput.Dependents_Count ?? 0}{' '}
-            org): {formatIdr(prediction.audit_metrics.dependent_support_cost_idr ?? 0)}
+            Listrik PLN:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(prediction.audit_metrics.electricity_cost_idr ?? 0)}
+            </strong>{' '}
+            ({prediction.audit_metrics.monthly_kwh_estimate ?? formInput.Monthly_Kwh_Estimate ?? 0} kWh)
+          </div>
+          <div>
+            Elektronik Tambahan:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(prediction.audit_metrics.appliance_extra_fee_idr ?? formInput.Appliance_Extra_Fee_IDR ?? 0)}
+            </strong>{' '}
+            ({formInput.Declared_Appliances_Count ?? 0} unit)
+          </div>
+          <div>
+            Denda Dunning (&gt;2 hr):{' '}
+            <strong
+              className={
+                (prediction.audit_metrics.accrued_late_fee_idr ?? 0) > 0
+                  ? 'text-[#9F2F2D]'
+                  : 'text-[#161615]'
+              }
+            >
+              {formatIdr(prediction.audit_metrics.accrued_late_fee_idr ?? 0)}
+            </strong>{' '}
+            ({formInput.Days_Past_Due ?? 0} hr telat)
+          </div>
+          <div>
+            Tamu Menginap:{' '}
+            {formatIdr(prediction.audit_metrics.guest_extra_fee_idr ?? 0)} (
+            {formInput.Overnight_Guest_Nights ?? 0} mlm)
+          </div>
+          <div>
+            Total Tagihan Kamar:{' '}
+            <strong className="text-[#161615]">
+              {formatIdr(prediction.audit_metrics.total_room_bill_idr ?? formInput.Monthly_Rent)}
+            </strong>
           </div>
           <div>
             Kas Bebas Riil:{' '}
@@ -1518,98 +1968,35 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               className={
                 prediction.audit_metrics.discretionary_cash_idr < 0
                   ? 'text-[#9F2F2D]'
-                  : 'text-[#161615]'
+                  : 'text-[#346538]'
               }
             >
               {formatIdr(prediction.audit_metrics.discretionary_cash_idr)}
             </strong>
           </div>
           <div>
-            Harga Obat Full:{' '}
-            <strong className="text-[#161615]">
-              {formatIdr(
-                prediction.audit_metrics.raw_medical_cost_idr ?? formInput.Medical_Shock_Cost
-              )}
-            </strong>
+            Rasio Pelunasan: {((prediction.audit_metrics.paid_invoice_ratio ?? 1) * 100).toFixed(0)}% ·{' '}
+            {formInput.Payment_Channel ?? 'QRIS'}
           </div>
-          <div>
-            Beban Medis OOP:{' '}
-            {formatIdr(
-              prediction.audit_metrics.effective_medical_oop_idr ?? formInput.Medical_Shock_Cost
-            )}
-          </div>
-          <div>
-            Ditanggung BPJS:{' '}
-            <strong className="text-[#346538]">
-              {formatIdr(prediction.audit_metrics.bpjs_savings_idr ?? 0)}
-            </strong>
-          </div>
-          <div>
-            Non-Klaim Pribadi:{' '}
-            <strong className="text-[#161615]">
-              {formatIdr(
-                prediction.audit_metrics.non_claim_personal_cost_idr ??
-                  formInput.Non_Claim_Personal_Cost ??
-                  0
-              )}
-            </strong>
-          </div>
-          <div>
-            Dana Darurat:{' '}
-            <strong className="text-[#161615]">
-              {formatIdr(
-                prediction.audit_metrics.emergency_savings_idr ??
-                  formInput.Emergency_Savings_IDR ??
-                  0
-              )}
-            </strong>{' '}
-            ({(prediction.audit_metrics.savings_buffer_months ?? 0).toFixed(1)} bln)
-          </div>
-          <div>
-            Cicilan / PayLater:{' '}
-            <strong
-              className={
-                (prediction.audit_metrics.monthly_debt_installment_idr ?? 0) > 0
-                  ? 'text-[#956400]'
-                  : 'text-[#161615]'
-              }
-            >
-              {formatIdr(
-                prediction.audit_metrics.monthly_debt_installment_idr ??
-                  formInput.Monthly_Debt_Installment_IDR ??
-                  0
-              )}
-            </strong>
-          </div>
-          <div>Air Asam: {prediction.audit_metrics.acid_water_flag ? 'Ya (<6.2)' : 'Tidak'}</div>
+          <div>SmartLock 30hr: {formInput.SmartLock_Access_Count ?? 45}x akses</div>
           <div>AC+Token: {prediction.audit_metrics.ac_token_flag ? 'Ya' : 'Tidak'}</div>
         </div>
-        {advancedMode &&
-          prediction.audit_metrics.normalized_top_features &&
-          prediction.audit_metrics.normalized_top_features.length > 0 && (
-            <div className="pt-3 border-t border-[#EAEAEA] space-y-2">
-              <div className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#787774]">
-                Vektor Ternormalisasi Input Ini (StandardScaler Z-Score)
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
-                {prediction.audit_metrics.normalized_top_features.map((nf) => (
-                  <div
-                    key={nf.key}
-                    className="px-2.5 py-1.5 rounded bg-[#F7F6F3] border border-[#E5E5E0] flex items-center justify-between gap-1"
-                  >
-                    <span className="text-[#5C5B57] truncate">{nf.key}</span>
-                    <span
-                      className={`font-semibold tabular-nums ${
-                        Math.abs(nf.z_score) >= 1.5 ? 'text-[#9F2F2D]' : 'text-[#161615]'
-                      }`}
-                    >
-                      {nf.z_score >= 0 ? `+${nf.z_score}σ` : `${nf.z_score}σ`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+        <ExplainabilityCard
+          drivers={
+            prediction.audit_metrics.risk_drivers && prediction.audit_metrics.risk_drivers.length > 0
+              ? prediction.audit_metrics.risk_drivers
+              : computeHumanRiskDrivers(formInput, artifacts, activeUmkInfo.umk_semarang_idr)
+          }
+          normalizedFeatures={prediction.audit_metrics.normalized_top_features}
+          advancedMode={advancedMode}
+          scoringModeUsed={prediction.scoring_mode_used}
+          thresholdCalibrated={prediction.audit_metrics.threshold_calibrated}
+          isDistilledEdge={Boolean(
+            (prediction.scoring_mode_used === 'cold_start'
+              ? artifacts.cold_start_model?.edge_surrogate?.distilled_trees?.trees?.length
+              : artifacts.edge_surrogate?.distilled_trees?.trees?.length) && !pythonOnline
           )}
+        />
       </div>
     </div>
   );
@@ -1623,33 +2010,37 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
     >
       {(() => {
-        const manualFilled = [
-          testerNameInput.trim().length > 0,
-          formInput.Monthly_Rent !== defaultInput.Monthly_Rent,
-          customIncomeInput.trim().length > 0,
-          (formInput.Side_Income_IDR ?? 0) > 0,
-          (formInput.Emergency_Savings_IDR ?? 750000) !== 750000,
-          (formInput.Monthly_Debt_Installment_IDR ?? 0) > 0,
-          (formInput.Internet_Utility_IDR ?? 150000) !== 150000,
-          (formInput.Dependents_Count ?? 0) > 0,
-          formInput.Late_History_Count > 0,
-          formInput.Medical_Shock_Cost > 0,
-          (formInput.Non_Claim_Personal_Cost ?? 0) > 0,
-          (formInput.Open_Complaints_Count ?? 0) > 0,
-        ].filter(Boolean).length;
+        const isNonKost = formInput.Monthly_Rent <= 0;
+        const zeroHist =
+          (formInput.Paid_Invoices_Count ?? 0) === 0 &&
+          formInput.Late_History_Count === 0 &&
+          (formInput.Tenure_Months ?? 0) === 0 &&
+          (formInput.SmartLock_Access_Count ?? 0) === 0;
+        const isColdStartActive =
+          formInput.scoring_mode === 'cold_start' ||
+          (formInput.scoring_mode !== 'full_db' && (isNonKost || zeroHist));
+
+        const visibleUserInputsCount = isNonKost
+          ? 4
+          : isColdStartActive
+          ? 7
+          : 11;
+
         return (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[#161615]">
-                  Semua 39 Fitur Input Model ML (Terisi Otomatis &amp; Semua Boleh Dilewati)
+                  Input Pengguna Ringkas ({visibleUserInputsCount} Input Aktif · Variabel Auto Read-Only)
                 </span>
                 <p className="text-[11px] text-[#787774]">
-                  Seluruh 39 fitur (Keuangan, Cicilan, Profil Penghuni, BPJS, IoT Listrik &amp; Makro/Pangan Live) tampil terbuka; ubah hanya yang ingin diuji, sisanya auto-isi sistem.
+                  Hanya isi data calon/penghuni seperlunya; 10 telemetri API live &amp; parameter DB KostKu otomatis masuk ke model tanpa perlu diketik manual.
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] tabular-nums">
-                39/39 Fitur Tampil · {manualFilled} Diubah Manual · {Math.max(0, 39 - manualFilled)} Auto-Isi
+                {isColdStartActive
+                  ? 'Mode Cold-Start · 0 Riwayat DB'
+                  : `Full 36 Fitur Model · ${visibleUserInputsCount} Input User`}
               </span>
             </div>
             <div className="h-1.5 rounded-sm bg-[#EEF5EE] overflow-hidden">
@@ -1664,6 +2055,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           Preset Cepat Skenario Uji:
         </div>
         <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => applyPreset('cold_start')}
+            className="px-2 py-1 rounded bg-[#FBF3DB] border border-[#EDD99E] hover:border-[#161615] text-[11px] font-mono text-[#956400] cursor-pointer"
+          >
+            Calon Baru (0 Data KostKu)
+          </button>
           <button
             type="button"
             onClick={() => applyPreset('custom')}
@@ -1695,110 +2093,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
-        <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
-                Variabel Otomatis Sistem (Semua Live Sync &amp; Turunan AI)
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !autoSyncLive;
-                  setAutoSyncLive(next);
-                  autoSyncLiveRef.current = next;
-                  if (next) {
-                    setFormInput((p) => ({
-                      ...p,
-                      DXY_Index: macro.DXY_Index,
-                      USD_IDR_Rate: macro.USD_IDR_Rate,
-                      JPY_Vol_Idx: macro.JPY_Vol_Idx,
-                      IHSG_Composite: macro.IHSG_Composite,
-                      Basic_Living_Cost:
-                        livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
-                    }));
-                    void refreshLiveMacro(true);
-                  }
-                }}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
-                  autoSyncLive
-                    ? 'bg-[#346538] text-white border-[#346538]'
-                    : 'bg-white text-[#5C5B57] border-[#D8D7D2]'
-                }`}
-              >
-                {autoSyncLive ? 'Auto-Sync Live: ON' : 'Auto-Sync Live: Manual'}
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono">
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto API · KHL Bapanas</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto API · USD/IDR · DXY</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                Rp {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {formInput.DXY_Index.toFixed(2)}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto API · JPY · IHSG</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                {formInput.JPY_Vol_Idx.toFixed(2)}% · {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto API · Cuaca Semarang</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                {weather ? `${weather.temperature_c}°C` : '30.9°C'} ·{' '}
-                {weather?.ac_heat_stress ? 'Beban AC Tinggi' : 'Normal'}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto Sensor · Air &amp; pH</div>
-              <div className="font-semibold text-[#161615] tabular-nums truncate">
-                {formInput.Water_Source} · pH {formInput.Water_pH} ({formInput.Water_Turbidity})
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto Kamar · Listrik</div>
-              <div className="font-semibold text-[#161615] truncate">
-                {formInput.Room_Type} · {formInput.Electricity_Model === 'Token Mandiri' ? 'Token' : 'All-in'}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto Hitung · Rasio &amp; Gaji</div>
-              <div className="font-semibold text-[#161615] tabular-nums">
-                {(formInput.Rent_to_Income_Ratio * 100).toFixed(1)}% · {formatIdr(prediction.audit_metrics.income_est_idr)}
-              </div>
-            </div>
-            <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[#787774]">Auto Klinis · OOP &amp; Kas</div>
-              <div
-                className={`font-semibold tabular-nums ${
-                  prediction.audit_metrics.discretionary_cash_idr < 0
-                    ? 'text-[#9F2F2D]'
-                    : 'text-[#346538]'
-                }`}
-              >
-                {formInput.Medical_Visit_Count ?? 0}x · OOP {formatIdr(prediction.audit_metrics.effective_medical_oop_idr ?? 0)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-mono text-[#5C5B57] uppercase">
-            Status Hunian &amp; Data Tempat (Semua Opsional · Boleh Tidak Lengkap)
+            Status Hunian &amp; Mode Model Prediksi
           </span>
           <span className="text-[10px] font-mono text-[#346538]">
-            {formInput.Monthly_Rent === 0 ? 'Non-Kost (Sewa Rp 0)' : 'Sewa Kost'} · {formInput.Water_Source} pH {formInput.Water_pH}
+            {formInput.Monthly_Rent === 0
+              ? 'Non-Kost (Tagihan Kamar Rp 0)'
+              : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
+              ? 'Cold-Start (Tanpa Histori DB)'
+              : 'Penghuni Aktif (Full 36 Fitur DB)'}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -1806,25 +2111,88 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             {
               label: formInput.Monthly_Rent === 0 ? '✓ Tidak Sewa Kost (Rp 0)' : 'Tidak Sewa Kost (Rp 0)',
               active: formInput.Monthly_Rent === 0,
-              onClick: () =>
-                updateFormInput((p) => ({
-                  ...p,
-                  Monthly_Rent: 0,
-                  Rent_to_Income_Ratio: 0,
-                  Income_Est: Number(customIncomeInput) > 0 ? Number(customIncomeInput) : p.Income_Est ?? 3089888,
-                })),
+              onClick: () => {
+                setSelectedApplianceIds([]);
+                setShowAdvancedDbInputs(false);
+                updateFormInput((p) => {
+                  if (p.Monthly_Rent > 0) {
+                    preNonKostSnapshotRef.current = {
+                      Deposit_IDR: p.Deposit_IDR,
+                      Paid_Invoices_Count: p.Paid_Invoices_Count,
+                      Late_History_Count: p.Late_History_Count,
+                      Days_Past_Due: p.Days_Past_Due,
+                      Tenure_Months: p.Tenure_Months,
+                      SmartLock_Access_Count: p.SmartLock_Access_Count,
+                      Kantin_Tx_Count: p.Kantin_Tx_Count,
+                      Kantin_Spend_IDR: p.Kantin_Spend_IDR,
+                      Open_Complaints_Count: p.Open_Complaints_Count,
+                      Overnight_Guest_Nights: p.Overnight_Guest_Nights,
+                      Inspection_Damage_Est_IDR: p.Inspection_Damage_Est_IDR,
+                      scoring_mode: p.scoring_mode,
+                    };
+                  }
+                  return {
+                    ...p,
+                    Monthly_Rent: 0,
+                    Deposit_IDR: 0,
+                    Monthly_Kwh_Estimate: 0,
+                    Paid_Invoices_Count: 0,
+                    Late_History_Count: 0,
+                    Days_Past_Due: 0,
+                    Tenure_Months: 0,
+                    SmartLock_Access_Count: 0,
+                    Kantin_Tx_Count: 0,
+                    Kantin_Spend_IDR: 0,
+                    Declared_Appliances_Count: 0,
+                    Appliance_Extra_Fee_IDR: 0,
+                    Overnight_Guest_Nights: 0,
+                    Open_Complaints_Count: 0,
+                    Inspection_Damage_Est_IDR: 0,
+                    scoring_mode: 'auto',
+                    Income_Est:
+                      Number(customIncomeInput) > 0
+                        ? Number(customIncomeInput)
+                        : p.Income_Est ?? activeUmkInfo.umk_semarang_idr,
+                  };
+                });
+              },
             },
             {
               label: formInput.Monthly_Rent > 0 ? '✓ Ngekost / Bayar Sewa' : 'Ngekost / Bayar Sewa',
               active: formInput.Monthly_Rent > 0,
               onClick: () => {
                 const nextRent = formInput.Monthly_Rent > 0 ? formInput.Monthly_Rent : 1500000;
-                const inc = Number(customIncomeInput) > 0 ? Number(customIncomeInput) : 3000000;
+                const inc =
+                  Number(customIncomeInput) > 0
+                    ? Number(customIncomeInput)
+                    : activeUmkInfo.umk_semarang_idr;
+                const restored = preNonKostSnapshotRef.current;
                 updateFormInput((p) => ({
                   ...p,
+                  ...(p.Monthly_Rent === 0
+                    ? restored ?? {
+                        Deposit_IDR: 500000,
+                        Paid_Invoices_Count: 3,
+                        Late_History_Count: 0,
+                        Days_Past_Due: 0,
+                        Tenure_Months: 6,
+                        SmartLock_Access_Count: 42,
+                        Kantin_Tx_Count: 2,
+                        Kantin_Spend_IDR: 75000,
+                        Open_Complaints_Count: 0,
+                        Overnight_Guest_Nights: 0,
+                        Inspection_Damage_Est_IDR: 0,
+                        scoring_mode: 'auto',
+                      }
+                    : {}),
                   Monthly_Rent: nextRent,
+                  Monthly_Kwh_Estimate:
+                    p.Monthly_Kwh_Estimate && p.Monthly_Kwh_Estimate > 0
+                      ? p.Monthly_Kwh_Estimate
+                      : p.Room_Type === 'Kamar AC'
+                      ? 185
+                      : 65,
                   Income_Est: inc,
-                  Rent_to_Income_Ratio: Math.min(1.0, Math.max(0.05, Number((nextRent / inc).toFixed(3)))),
                 }));
               },
             },
@@ -1843,979 +2211,654 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#EAEAEA]">
-          {[
-            {
-              label: 'Data Tidak Lengkap / Netral (Auto Default AI)',
-              room: 'Non-AC',
-              elec: 'All-in Tagihan Pemilik',
-              ws: 'PDAM',
-              ph: 7.0,
-              turb: 'Jernih',
-            },
-            {
-              label: 'Kamar AC · Token · Sumur Bor (pH 5.95)',
-              room: 'Kamar AC',
-              elec: 'Token Mandiri',
-              ws: 'Sumur Bor',
-              ph: 5.95,
-              turb: 'Keruh',
-            },
-            {
-              label: 'Kamar AC · Token · Sumur Gali (pH 5.5 Berbau)',
-              room: 'Kamar AC',
-              elec: 'Token Mandiri',
-              ws: 'Sumur Gali',
-              ph: 5.5,
-              turb: 'Berbau',
-            },
-          ].map((prof) => {
-            const active =
-              formInput.Water_Source === prof.ws &&
-              formInput.Water_pH === prof.ph &&
-              formInput.Room_Type === prof.room &&
-              formInput.Electricity_Model === prof.elec;
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E5E0]">
+          <span className="text-[10px] font-mono text-[#787774] mr-1">Mode Model:</span>
+          {(
+            [
+              { id: 'auto', label: 'Auto (Deteksi 0 Riwayat)' },
+              { id: 'full_db', label: 'Full 36 Fitur DB KostKu' },
+              { id: 'cold_start', label: 'Fallback Tanpa Data KostKu (Makro + Affordability)' },
+            ] as const
+          ).map((m) => {
+            const active = (formInput.scoring_mode ?? 'auto') === m.id;
             return (
               <button
-                key={prof.label}
+                key={m.id}
                 type="button"
-                onClick={() =>
-                  updateFormInput((p) => ({
-                    ...p,
-                    Room_Type: prof.room,
-                    Electricity_Model: prof.elec,
-                    Water_Source: prof.ws,
-                    Water_pH: prof.ph,
-                    Water_Turbidity: prof.turb,
-                  }))
-                }
-                className={`px-2.5 py-1 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                onClick={() => updateFormInput((p) => ({ ...p, scoring_mode: m.id }))}
+                className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#161615] text-white border-[#161615]'
+                    ? 'bg-[#346538] text-white border-[#346538]'
                     : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
                 }`}
               >
-                {prof.label}
+                {m.label}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Tarif Sewa / Bulan (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Opsional · 0 = Non-Kost</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Tarif Sewa per Bulan (Rp)"
-            min={0}
-            max={25000000}
-            value={formInput.Monthly_Rent}
-            onValueChange={(_, rent) => {
-              const inc = Number(customIncomeInput);
-              const nextRatio =
-                rent <= 0
-                  ? 0
-                  : inc > 0
-                  ? Math.min(1.0, Math.max(0.05, Number((rent / inc).toFixed(3))))
-                  : formInput.Rent_to_Income_Ratio;
-              updateFormInput((p) => ({
-                ...p,
-                Monthly_Rent: rent,
-                Income_Est: inc > 0 ? inc : p.Income_Est ?? 3089888,
-                Rent_to_Income_Ratio: nextRatio,
-              }));
-            }}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Pendapatan / Uang Saku / Bln (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Kosong = Auto Median</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
-            min={0}
-            max={100000000}
-            allowEmpty
-            placeholder="Kosong = Auto Rp 3.089.888"
-            value={customIncomeInput}
-            onValueChange={(rawDigits, inc) => {
-              setCustomIncomeInput(rawDigits);
-              const effectiveInc = Number.isFinite(inc) && inc > 0 ? inc : 3089888;
-              const nextRatio =
-                formInput.Monthly_Rent <= 0
-                  ? 0
-                  : Math.min(
-                      1.0,
-                      Math.max(0.05, Number((formInput.Monthly_Rent / effectiveInc).toFixed(3)))
-                    );
-              updateFormInput((p) => ({
-                ...p,
-                Income_Est: effectiveInc,
-                Rent_to_Income_Ratio: nextRatio,
-              }));
-            }}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Penghasilan Sampingan / Kiriman (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Penghasilan Sampingan atau Kiriman (Rp)"
-            min={0}
-            value={formInput.Side_Income_IDR ?? 0}
-            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Side_Income_IDR: v }))}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Saldo Tabungan / Dana Darurat (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Auto Estimasi Rp 750rb</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Saldo Tabungan dan Dana Darurat (Rp)"
-            min={0}
-            value={formInput.Emergency_Savings_IDR ?? 750000}
-            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Emergency_Savings_IDR: v }))}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Cicilan Rutin / PayLater / Pinjol (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Cicilan Rutin PayLater atau Pinjol per Bulan (Rp)"
-            min={0}
-            value={formInput.Monthly_Debt_Installment_IDR ?? 0}
-            onValueChange={(_, v) =>
-              updateFormInput((p) => ({ ...p, Monthly_Debt_Installment_IDR: v }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Tagihan Internet &amp; Utilitas Lain (Rp)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Auto Rp 150.000</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Tagihan Internet dan Utilitas Lain (Rp)"
-            min={0}
-            value={formInput.Internet_Utility_IDR ?? 150000}
-            onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Internet_Utility_IDR: v }))}
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
+      {/* Bagian Input Utama Pengguna (Ringkas & Kontekstual) */}
+      <div className="p-3.5 rounded-md bg-white border border-[#E5E5E0] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
+            Input Data Pengguna
+          </span>
+          <span className="text-[10px] font-mono text-[#787774]">
+            {formInput.Monthly_Rent <= 0
+              ? 'Mode Non-Kost: hanya profil kemampuan finansial dasar'
+              : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
+              ? 'Mode Calon Baru: tanpa riwayat invoice / dunning DB'
+              : 'Profil sewa, jaminan, pekerjaan, kamar & dunning'}
+          </span>
         </div>
 
-        <div className="sm:col-span-2 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
-              Profil Penghuni, Pekerjaan &amp; Siklus Penghasilan (4 Input · Opsional)
-            </span>
-            <span className="text-[10px] font-mono text-[#787774]">Pre-filled otomatis</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+              <span>Tarif Sewa Kamar / Bulan (Rp)</span>
+              <span className="text-[10px] font-mono text-[#787774]">0 = Non-Kost</span>
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Tarif Sewa per Bulan (Rp)"
+              min={0}
+              max={25000000}
+              value={formInput.Monthly_Rent}
+              onValueChange={(_, rent) => {
+                const inc = Number(customIncomeInput);
+                updateFormInput((p) => ({
+                  ...p,
+                  Monthly_Rent: rent,
+                  Income_Est: inc > 0 ? inc : p.Income_Est ?? activeUmkInfo.umk_semarang_idr,
+                }));
+              }}
+              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+            />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Status Pekerjaan / Penghuni</label>
-              <select
-                aria-label="Status Pekerjaan Penghuni"
-                value={formInput.Occupation_Status ?? 'Pekerja Tetap'}
-                onChange={(e) =>
-                  updateFormInput((p) => ({ ...p, Occupation_Status: e.target.value }))
-                }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Pekerja Tetap">Pekerja Tetap</option>
-                <option value="Mahasiswa">Mahasiswa / Kuliah</option>
-                <option value="Freelance / Gig">Freelance / Gig</option>
-                <option value="Wirausaha">Wirausaha / UMKM</option>
-              </select>
+
+          <div>
+            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+              <span>Pendapatan / Uang Saku / Bln (Rp)</span>
+              <span className="text-[10px] font-mono text-[#787774]">
+                Kosong = UMK {activeUmkInfo.active_year} ({formatIdr(activeUmkInfo.umk_semarang_idr)})
+              </span>
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
+              min={0}
+              max={100000000}
+              allowEmpty
+              placeholder={`Kosong = Auto UMK ${formatIdr(activeUmkInfo.umk_semarang_idr)}`}
+              value={customIncomeInput}
+              onValueChange={(rawDigits, inc) => {
+                setCustomIncomeInput(rawDigits);
+                const effectiveInc =
+                  Number.isFinite(inc) && inc > 0 ? inc : activeUmkInfo.umk_semarang_idr;
+                updateFormInput((p) => ({
+                  ...p,
+                  Income_Est: effectiveInc,
+                }));
+              }}
+              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
+              <span>Uang Jaminan / Deposit Kamar (Rp)</span>
+              <span className="text-[10px] font-mono text-[#787774]">applications.deposit</span>
+            </label>
+            <ThousandNumberInput
+              ariaLabel="Uang Jaminan atau Deposit Kamar (Rp)"
+              min={0}
+              max={50000000}
+              value={formInput.Deposit_IDR ?? 500000}
+              onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Deposit_IDR: v }))}
+              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-[#5C5B57] mb-1">Status Pekerjaan</label>
+            <select
+              aria-label="Status Pekerjaan Penghuni"
+              value={formInput.Occupation_Status ?? 'Pekerja Tetap'}
+              onChange={(e) =>
+                updateFormInput((p) => ({ ...p, Occupation_Status: e.target.value }))
+              }
+              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615]"
+            >
+              <option value="Pekerja Tetap">Pekerja Tetap</option>
+              <option value="Mahasiswa">Mahasiswa / Kuliah</option>
+              <option value="Freelance / Gig">Freelance / Gig</option>
+              <option value="Wirausaha">Wirausaha / UMKM</option>
+            </select>
+          </div>
+
+          {formInput.Monthly_Rent > 0 && (
+            <>
+              <div>
+                <label className="block text-xs text-[#5C5B57] mb-1">Tipe Kamar &amp; Kontrak</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Tipe Kamar"
+                    value={formInput.Room_Type}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      const appKwh = (artifacts.appliance_catalog ?? [])
+                        .filter((a) => selectedApplianceIds.includes(a.id))
+                        .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
+                      const baseKwh = nextType === 'Kamar AC' ? 185 : 65;
+                      updateFormInput((p) => ({
+                        ...p,
+                        Room_Type: nextType,
+                        Room_Size_Sqm: nextType === 'Kamar AC' ? 14 : 10.5,
+                        Monthly_Kwh_Estimate:
+                          p.Monthly_Rent > 0 ? Math.round((baseKwh + appKwh) * 10) / 10 : 0,
+                      }));
+                    }}
+                    className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                  >
+                    <option value="Kamar AC">Kamar AC</option>
+                    <option value="Non-AC">Non-AC</option>
+                  </select>
+                  <select
+                    aria-label="Status Tanda Tangan Kontrak"
+                    value={formInput.Contract_Signed ?? 1}
+                    onChange={(e) =>
+                      updateFormInput((p) => ({ ...p, Contract_Signed: Number(e.target.value) }))
+                    }
+                    className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                  >
+                    <option value={1}>TTD Kontrak Digital</option>
+                    <option value={0}>Belum TTD Kontrak</option>
+                  </select>
+                </div>
+              </div>
+
+              {formInput.scoring_mode !== 'cold_start' &&
+                prediction.scoring_mode_used !== 'cold_start' && (
+                  <div>
+                    <label className="block text-xs text-[#5C5B57] mb-1">Model &amp; Golongan Listrik PLN</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label="Model Listrik"
+                        value={formInput.Electricity_Model}
+                        onChange={(e) =>
+                          updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                      >
+                        <option value="Token Mandiri">Token Mandiri</option>
+                        <option value="All-in Tagihan Pemilik">All-in Pemilik</option>
+                      </select>
+                      <select
+                        aria-label="Golongan Tarif Listrik PLN"
+                        value={formInput.PLN_Tariff_Group ?? '1300VA_R1'}
+                        onChange={(e) =>
+                          updateFormInput((p) => ({ ...p, PLN_Tariff_Group: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                      >
+                        <option value="900VA_Subsidi">900VA Subsidi</option>
+                        <option value="900VA_RTM">900VA RTM</option>
+                        <option value="1300VA_R1">1.300VA R-1</option>
+                        <option value="2200VA_R1">2.200VA R-1</option>
+                        <option value="3500VA_R2">3.500VA+ R-2</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+            </>
+          )}
+
+          {formInput.Monthly_Rent > 0 &&
+            formInput.scoring_mode !== 'cold_start' &&
+            prediction.scoring_mode_used !== 'cold_start' && (
+            <>
+              <div>
+                <label className="block text-xs text-[#5C5B57] mb-1">Tagihan Belum Lunas / Telat (x)</label>
+                <input
+                  aria-label="Riwayat Telat Bayar (kali)"
+                  type="number"
+                  min={0}
+                  max={24}
+                  step={1}
+                  value={formInput.Late_History_Count}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Late_History_Count: Math.min(24, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[#5C5B57] mb-1">
+                  Lewat Jatuh Tempo (Hari · DueDate)
+                </label>
+                <input
+                  aria-label="Keterlambatan Melewati Jatuh Tempo (Hari)"
+                  type="number"
+                  min={0}
+                  max={60}
+                  step={1}
+                  value={formInput.Days_Past_Due ?? 0}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({
+                      ...p,
+                      Days_Past_Due: Math.max(0, Math.min(60, Math.floor(Number(e.target.value) || 0))),
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        {formInput.Monthly_Rent > 0 &&
+          formInput.scoring_mode !== 'cold_start' &&
+          prediction.scoring_mode_used !== 'cold_start' &&
+          artifacts.appliance_catalog &&
+          artifacts.appliance_catalog.length > 0 && (
+            <div className="pt-2 border-t border-[#EAEAEA] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#5C5B57]">
+                  Elektronik Tambahan Bawaan User (applianceCatalog)
+                </span>
+                <span className="text-[10px] font-mono text-[#161615] tabular-nums">
+                  {formInput.Declared_Appliances_Count ?? 0} Unit · +{formatIdr(formInput.Appliance_Extra_Fee_IDR ?? 0)}/bln
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {artifacts.appliance_catalog.map((app) => {
+                  const checked = selectedApplianceIds.includes(app.id);
+                  return (
+                    <label
+                      key={app.id}
+                      className={`flex items-start gap-2 p-2 rounded-md border text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-[#F7F6F3] border-[#161615]'
+                          : 'bg-white border-[#D8D7D2] hover:border-[#161615]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleApplianceItem(app.id)}
+                        className="mt-0.5 accent-[#161615] cursor-pointer"
+                      />
+                      <span className="leading-tight">
+                        <span className="block font-medium text-[#161615]">{app.name}</span>
+                        <span className="block text-[10px] font-mono text-[#5C5B57] mt-0.5">
+                          +{app.est_kwh_per_month} kWh · {formatIdr(app.default_fee_monthly)}/bln
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
+          )}
+      </div>
+
+      {/* Nilai Otomatis Sistem: Ditampilkan Nilainya Saja (READ-ONLY · Tanpa Kotak Input User) */}
+      <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
+              Nilai Otomatis Sistem (Read-Only · API Live &amp; DB KostKu)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoSyncLive(true);
+              autoSyncLiveRef.current = true;
+              updateFormInput((p) => ({
+                ...p,
+                DXY_Index: macro.DXY_Index,
+                USD_IDR_Rate: macro.USD_IDR_Rate,
+                JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                IHSG_Composite: macro.IHSG_Composite,
+                Basic_Living_Cost:
+                  livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                Local_Temp_C: weather?.temperature_c ?? p.Local_Temp_C,
+                Local_Humidity_Pct: weather?.humidity_pct ?? p.Local_Humidity_Pct,
+                Rice_Price_IDR:
+                  livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ??
+                  p.Rice_Price_IDR,
+                Egg_Price_IDR:
+                  livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ??
+                  p.Egg_Price_IDR,
+                Inflation_CPI_Pct:
+                  livingBenchmark?.worldbank_cpi_pct ?? p.Inflation_CPI_Pct,
+              }));
+              void refreshLiveMacro(true);
+            }}
+            className="px-2.5 py-0.5 rounded text-[10px] font-mono bg-white text-[#346538] border border-[#BFE0C2] hover:border-[#346538] cursor-pointer"
+          >
+            Sinkronkan Ulang Telemetri Live
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono">
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto API · KHL Bapanas</div>
+            <div className="font-semibold text-[#161615] tabular-nums">
+              {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto API · Beras &amp; Telur</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {formatIdr(formInput.Rice_Price_IDR ?? liveRiceInit)} · {formatIdr(formInput.Egg_Price_IDR ?? liveEggInit)}
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto API · CPI &amp; DXY</div>
+            <div className="font-semibold text-[#161615] tabular-nums">
+              CPI {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}% · {formInput.DXY_Index.toFixed(2)}
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto FX · USD · EUR · SGD</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto UMK Real-Time · {activeUmkInfo.active_year}</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {formatIdr(activeUmkInfo.umk_semarang_idr)} · ${activeUmkInfo.umk_usd_equivalent.toFixed(0)}
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto API · IHSG &amp; JPY Vol</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              IHSG {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')} · {formInput.JPY_Vol_Idx.toFixed(2)}%
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto API · Cuaca {selectedLocation.province}</div>
+            <div className="font-semibold text-[#161615] tabular-nums">
+              {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto DB · Kontrak &amp; Lunas</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {formInput.Contract_Duration_Months ?? 6} bln · Huni {formInput.Tenure_Months ?? 6} bln · {formInput.Paid_Invoices_Count ?? 0}x Lunas
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto DB · IoT, Kunci &amp; Review</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {formInput.Monthly_Kwh_Estimate ?? 0} kWh · {formInput.SmartLock_Access_Count ?? 0}x · ★{(formInput.Facility_Review_Score ?? 4.5).toFixed(1)}
+            </div>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
+            <div className="text-[#787774]">Auto DB · Kantin, Tamu &amp; Denda</div>
+            <div className="font-semibold text-[#161615] tabular-nums truncate">
+              {formInput.Payment_Channel ?? 'QRIS'} · {formatIdr(formInput.Daily_Late_Fee_IDR ?? KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR)}/hr · {formInput.Overnight_Guest_Nights ?? 0} mlm
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible Optional Override untuk Parameter DB Lanjutan */}
+      <div className="rounded-md border border-[#E5E5E0] bg-[#FBFBFA]">
+        <button
+          type="button"
+          onClick={() => setShowAdvancedDbInputs((prev) => !prev)}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#5C5B57] hover:text-[#161615] cursor-pointer"
+        >
+          <span>
+            {showAdvancedDbInputs
+              ? '− Tutup Override Manual Parameter DB Lanjutan'
+              : '+ Buka Override Manual Parameter DB Lanjutan (Opsional · Sudah Auto-Isi DB)'}
+          </span>
+          <span className="text-[10px] text-[#787774]">
+            {showAdvancedDbInputs ? 'Tampilkan ringkas' : '12 field DB KostKu'}
+          </span>
+        </button>
+
+        {showAdvancedDbInputs && (
+          <div className="px-3.5 pb-3.5 pt-2 border-t border-[#E5E5E0] grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Lama Huni / Masa Kerja (Bulan)</label>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Durasi Kontrak (Bln)</label>
               <input
-                aria-label="Lama Huni atau Masa Kerja (Bulan)"
+                aria-label="Durasi Kontrak Sewa (Bulan)"
                 type="number"
                 min={1}
+                max={24}
+                step={1}
+                value={contractDurationDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setContractDurationDraft(raw);
+                  const n = Math.floor(Number(raw));
+                  if (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 24) {
+                    updateFormInput((p) => ({ ...p, Contract_Duration_Months: n }));
+                  }
+                }}
+                onBlur={() => {
+                  const n = Math.floor(Number(contractDurationDraft));
+                  const clamped =
+                    contractDurationDraft.trim() !== '' && Number.isFinite(n)
+                      ? Math.max(1, Math.min(24, n))
+                      : 6;
+                  setContractDurationDraft(String(clamped));
+                  updateFormInput((p) => ({ ...p, Contract_Duration_Months: clamped }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Lama Huni (Bln)</label>
+              <input
+                aria-label="Lama Huni Kost (Bulan)"
+                type="number"
+                min={0}
                 max={120}
                 step={1}
                 value={formInput.Tenure_Months ?? 6}
+                onChange={(e) => {
+                  const val = Math.floor(Number(e.target.value));
+                  updateFormInput((p) => ({
+                    ...p,
+                    Tenure_Months: Number.isFinite(val) ? Math.max(0, Math.min(120, val)) : 0,
+                  }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Invoice Sudah Lunas (x)</label>
+              <input
+                aria-label="Jumlah Invoice Lunas (x)"
+                type="number"
+                min={0}
+                max={60}
+                step={1}
+                value={formInput.Paid_Invoices_Count ?? 3}
                 onChange={(e) =>
                   updateFormInput((p) => ({
                     ...p,
-                    Tenure_Months: Math.max(1, Math.min(120, Math.floor(Number(e.target.value) || 6))),
+                    Paid_Invoices_Count: Math.min(60, Math.max(0, Math.floor(Number(e.target.value) || 0))),
                   }))
                 }
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Siklus Gajian / Kiriman</label>
-              <select
-                aria-label="Siklus Gajian atau Kiriman"
-                value={formInput.Payday_Cycle ?? 'Tanggal 25-31'}
-                onChange={(e) => updateFormInput((p) => ({ ...p, Payday_Cycle: e.target.value }))}
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Denda Harian (Rp/hr)</label>
+              <ThousandNumberInput
+                ariaLabel="Tarif Denda Harian Dunning (Rp)"
+                min={0}
+                max={250000}
+                value={formInput.Daily_Late_Fee_IDR ?? KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR}
+                onValueChange={(_, v) =>
+                  updateFormInput((p) => ({ ...p, Daily_Late_Fee_IDR: v }))
+                }
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Tanggal 25-31">Tanggal 25–31 (Akhir Bln)</option>
-                <option value="Tanggal 1-5">Tanggal 1–5 (Awal Bln)</option>
-                <option value="Mingguan / Harian">Mingguan / Harian</option>
-                <option value="Tidak Tetap">Tidak Tetap</option>
-              </select>
+              />
             </div>
             <div>
-              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kendaraan Harian</label>
-              <select
-                aria-label="Kendaraan Harian"
-                value={formInput.Has_Vehicle ?? 'Motor Pribadi'}
-                onChange={(e) => updateFormInput((p) => ({ ...p, Has_Vehicle: e.target.value }))}
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Taksiran Kerusakan (Rp)</label>
+              <ThousandNumberInput
+                ariaLabel="Taksiran Kerusakan Kamar (Rp)"
+                min={0}
+                max={50000000}
+                value={formInput.Inspection_Damage_Est_IDR ?? 0}
+                onValueChange={(_, v) =>
+                  updateFormInput((p) => ({ ...p, Inspection_Damage_Est_IDR: v }))
+                }
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-              >
-                <option value="Jalan Kaki / Umum">Jalan Kaki / Umum</option>
-                <option value="Motor Pribadi">Motor Pribadi</option>
-                <option value="Mobil Pribadi">Mobil Pribadi</option>
-              </select>
+              />
             </div>
-          </div>
-        </div>
-
-        <div className="sm:col-span-2 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label className="block text-xs font-medium text-[#161615]">
-                Jumlah Tanggungan Saat Ngekost (Orang)
-              </label>
-              <p className="text-[11px] text-[#787774]">
-                Jumlah anggota keluarga yang ikut dibiayai penghuni kost (maks. jenis centang mengikuti jumlah tanggungan).
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Beban Listrik (kWh/Bln)</label>
               <input
-                aria-label="Jumlah Tanggungan Saat Ngekost (Orang)"
+                aria-label="Estimasi Pemakaian Listrik Kamar (kWh)"
                 type="number"
                 min={0}
-                step={1}
-                value={formInput.Dependents_Count ?? 0}
-                onChange={(e) => setDependentsCountSmart(Number(e.target.value))}
-                className="w-20 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] text-right focus:border-[#161615] outline-none"
+                max={900}
+                step={5}
+                value={formInput.Monthly_Kwh_Estimate ?? (formInput.Room_Type === 'Kamar AC' ? 185 : 65)}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Monthly_Kwh_Estimate: Math.min(900, Math.max(0, Number(e.target.value) || 0)),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
-              <span className="text-xs font-mono text-[#5C5B57]">org</span>
             </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: '0 (Sendiri)', val: 0 },
-              { label: '1 Orang', val: 1 },
-              { label: '2 Orang', val: 2 },
-              { label: '3 Orang', val: 3 },
-              { label: '4+ Orang', val: 4 },
-            ].map((chip) => {
-              const active = (formInput.Dependents_Count ?? 0) === chip.val;
-              return (
-                <button
-                  key={chip.val}
-                  type="button"
-                  onClick={() => setDependentsCountSmart(chip.val)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#161615] text-white border-[#161615]'
-                      : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {(() => {
-            const depCnt = Math.max(0, Math.floor(Number(formInput.Dependents_Count ?? 0)));
-            const checkedCnt =
-              (Number(formInput.Support_Own_Family ?? 0) > 0 ? 1 : 0) +
-              (Number(formInput.Support_InLaw_Family ?? 0) > 0 ? 1 : 0) +
-              (Number(formInput.Support_Distant_Family ?? 0) > 0 ? 1 : 0);
-            const quotaReached = depCnt > 0 && checkedCnt >= depCnt;
-            const maxAllowed = Math.min(3, depCnt);
-
-            const boxes: Array<{
-              key: 'Support_Own_Family' | 'Support_InLaw_Family' | 'Support_Distant_Family';
-              label: string;
-              hint: string;
-            }> = [
-              {
-                key: 'Support_Own_Family',
-                label: 'Keluarga Sendiri',
-                hint: 'Orang tua, pasangan, atau anak kandung',
-              },
-              {
-                key: 'Support_InLaw_Family',
-                label: 'Keluarga Menantu / Ipar',
-                hint: 'Mertua, menantu, atau kerabat ipar',
-              },
-              {
-                key: 'Support_Distant_Family',
-                label: 'Keluarga Jauh',
-                hint: 'Saudara jauh / kerabat tambahan',
-              },
-            ];
-
-            return (
-              <div className="pt-2 border-t border-[#E5E5E0] space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#5C5B57]">
-                  <span>Jenis Hubungan Tanggungan (Smart Kuota)</span>
-                  <span className={quotaReached ? 'text-[#956400] font-semibold' : ''}>
-                    {depCnt === 0
-                      ? 'Centang salah satu → otomatis 1 org'
-                      : `${checkedCnt}/${maxAllowed} jenis dipilih`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {boxes.map((b) => {
-                    const checked = Number(formInput[b.key] ?? 0) > 0;
-                    const disabled = quotaReached && !checked;
-                    return (
-                      <label
-                        key={b.key}
-                        className={`flex items-start gap-2 p-2.5 rounded-md border text-xs transition-colors ${
-                          disabled
-                            ? 'bg-[#F2F1EC] border-[#E5E5E0] opacity-50 cursor-not-allowed'
-                            : checked
-                            ? 'bg-white border-[#161615] cursor-pointer'
-                            : 'bg-white border-[#D8D7D2] hover:border-[#161615] cursor-pointer'
-                        }`}
-                        title={
-                          disabled
-                            ? `Maksimal ${maxAllowed} jenis keluarga untuk ${depCnt} tanggungan`
-                            : b.hint
-                        }
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={disabled}
-                          onChange={() => toggleFamilyRelationCheckbox(b.key)}
-                          className="mt-0.5 accent-[#161615] cursor-pointer disabled:cursor-not-allowed"
-                        />
-                        <span className="leading-tight">
-                          <span className="block font-medium text-[#161615]">{b.label}</span>
-                          <span className="block text-[10px] text-[#787774] mt-0.5">{b.hint}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">Riwayat Telat Bayar (kali)</label>
-          <input
-            aria-label="Riwayat Telat Bayar (kali)"
-            type="number"
-            min={0}
-            max={24}
-            step={1}
-            value={formInput.Late_History_Count}
-            onChange={(e) =>
-              updateFormInput((p) => ({
-                ...p,
-                Late_History_Count: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-              }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-xs text-[#5C5B57] mb-1">
-            Cakupan Obat &amp; Berobat (BPJS)
-          </label>
-          <select
-            aria-label="Cakupan Obat dan Berobat (BPJS)"
-            value={formInput.BPJS_Status ?? 'Mandiri / Non-BPJS'}
-            onChange={(e) =>
-              updateFormInput((p) => ({
-                ...p,
-                BPJS_Status: e.target.value as 'Ditanggung BPJS' | 'Mandiri / Non-BPJS',
-              }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          >
-            <option value="Mandiri / Non-BPJS">Mandiri / Non-BPJS (Bayar 100%)</option>
-            <option value="Ditanggung BPJS">Ditanggung BPJS (Rp 0 · Fornas)</option>
-          </select>
-        </div>
-        <div>
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Biaya Pribadi Non-Klaim (Transport / OTC / Naik Kelas)</span>
-            <span className="text-[10px] font-mono text-[#787774]">Opsional · Default Rp 0</span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Biaya Pribadi Non-Klaim BPJS (Rp)"
-            min={0}
-            value={formInput.Non_Claim_Personal_Cost ?? 0}
-            onValueChange={(_, val) =>
-              updateFormInput((p) => ({
-                ...p,
-                Non_Claim_Personal_Cost: val,
-              }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-          <p className="mt-1 text-[10px] text-[#787774]">
-            Sesuai Perpres 82/2018 &amp; 59/2024, klaim layanan &amp; obat Fornas BPJS ditanggung 100% (Rp 0). Isi kolom ini hanya jika ada ongkos transport, obat luar Fornas, atau selisih naik kelas.
-          </p>
-        </div>
-        <div className="sm:col-span-2">
-          <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-            <span>Harga Obat &amp; Biaya Berobat Full (Rp · Bebas Min/Max)</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#F7F6F3] text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
-              Auto Kunjungan: {formInput.Medical_Visit_Count ?? 0}x
-            </span>
-          </label>
-          <ThousandNumberInput
-            ariaLabel="Harga Obat dan Biaya Berobat Full (Rp)"
-            min={0}
-            value={formInput.Medical_Shock_Cost}
-            onValueChange={(_, cost) =>
-              updateFormInput((p) => ({
-                ...p,
-                Medical_Shock_Cost: cost,
-                Medical_Visit_Count: estimateMedicalVisitsFromCost(cost),
-                Health_Issue_Last3M: cost > 0 ? 1 : 0,
-              }))
-            }
-            className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-          />
-          <div className="mt-2 p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#787774] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Akses SmartLock 30hr (x)</label>
               <input
-                id="drug-search-input"
-                type="text"
-                aria-label="Cari nama obat populer di pricelist"
-                value={drugSearchQuery}
-                onChange={(e) => setDrugSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && matchedPopularDrugs.length > 0) {
-                    e.preventDefault();
-                    const top = matchedPopularDrugs[0];
-                    updateFormInput((p) => ({
-                      ...p,
-                      Medical_Shock_Cost: top.estimatedPriceIdr,
-                      Medical_Visit_Count: top.typicalVisits,
-                      Health_Issue_Last3M: 1,
-                      BPJS_Status: top.bpjsEligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
-                    }));
+                aria-label="Frekuensi Akses SmartLock 30 Hari"
+                type="number"
+                min={0}
+                max={200}
+                step={1}
+                value={formInput.SmartLock_Access_Count ?? 45}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    SmartLock_Access_Count: Math.min(200, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Keluhan Aktif DB (x)</label>
+              <input
+                aria-label="Jumlah Keluhan Fasilitas Terbuka"
+                type="number"
+                min={0}
+                max={10}
+                step={1}
+                value={formInput.Open_Complaints_Count ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Open_Complaints_Count: Math.min(10, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Rating Fasilitas (1-5)</label>
+              <input
+                aria-label="Rating Fasilitas dan Kebersihan (1 sampai 5)"
+                type="number"
+                min={1}
+                max={5}
+                step={0.1}
+                value={facilityScoreDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setFacilityScoreDraft(raw);
+                  const n = Number(raw);
+                  if (raw !== '' && Number.isFinite(n) && n >= 1 && n <= 5) {
+                    updateFormInput((p) => ({ ...p, Facility_Review_Score: n }));
                   }
                 }}
-                placeholder="Cari obat populer (Paracetamol, Amoxicillin, Tifus)..."
-                className="w-full pl-7 pr-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-[11px] text-[#161615] focus:border-[#161615] outline-none"
+                onBlur={() => {
+                  const n = Number(facilityScoreDraft);
+                  const clamped =
+                    facilityScoreDraft.trim() !== '' && Number.isFinite(n)
+                      ? Math.min(5, Math.max(1, Number(n.toFixed(1))))
+                      : 4.5;
+                  setFacilityScoreDraft(String(clamped));
+                  updateFormInput((p) => ({ ...p, Facility_Review_Score: clamped }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
               />
             </div>
-            <div className="flex flex-wrap gap-1">
-              {matchedPopularDrugs.slice(0, 4).map((drug) => (
-                <button
-                  key={drug.id}
-                  type="button"
-                  onClick={() =>
-                    updateFormInput((p) => ({
-                      ...p,
-                      Medical_Shock_Cost: drug.estimatedPriceIdr,
-                      Medical_Visit_Count: drug.typicalVisits,
-                      Health_Issue_Last3M: 1,
-                      BPJS_Status: drug.bpjsEligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
-                    }))
-                  }
-                  className="px-2 py-0.5 rounded text-[10px] bg-white border border-[#E5E5E0] hover:border-[#161615] text-[#161615] cursor-pointer text-left"
-                >
-                  <span>{drug.drugName.split('(')[0].trim()} · </span>
-                  <span className="font-mono font-semibold">{formatIdr(drug.estimatedPriceIdr)}</span>
-                  <span className="text-[#787774]"> · {drug.dosageInfo}</span>
-                </button>
-              ))}
-              {matchedPopularDrugs.length === 0 && (
-                <span className="text-[10px] text-[#787774]">
-                  Tidak ada preset cocok — ketik nominal penuh secara manual di atas.
-                </span>
-              )}
-            </div>
-          </div>
-          {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {artifacts.medication_pricelist.map((item) => {
-                const active = formInput.Medical_Shock_Cost === item.default_price_idr;
-                const shortLabel =
-                  item.default_price_idr >= 1000000
-                    ? `Rp ${(item.default_price_idr / 1000000).toLocaleString('id-ID')}jt`
-                    : `Rp ${(item.default_price_idr / 1000).toLocaleString('id-ID')}rb`;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    title={`${item.name} (${formatIdr(item.min_price_idr)}–${formatIdr(item.max_price_idr)})`}
-                    onClick={() =>
-                      updateFormInput((p) => ({
-                        ...p,
-                        Medical_Shock_Cost: item.default_price_idr,
-                        Medical_Visit_Count: Math.max(p.Medical_Visit_Count ?? 0, item.typical_visits),
-                        Health_Issue_Last3M: 1,
-                        BPJS_Status: item.bpjs_eligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
-                      }))
-                    }
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#161615] text-white border-[#161615]'
-                        : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
-                    }`}
-                  >
-                    {shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Seksi Fasilitas Kamar, Air & Listrik (5 Fitur · Semua Pre-Filled / Opsional) */}
-      <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
-            Parameter Fasilitas, Sensor Air &amp; Medis Lanjutan (Terisi Otomatis · Opsional)
-          </div>
-          <span className="text-[10px] font-mono text-[#787774]">Boleh dibiarkan default jika tidak ada alat ukur</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Harga Pokok Hidup / Bln (KHL · {autoSyncLive ? 'Auto Live' : 'Manual'})
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Harga Pokok Hidup per Bulan (Rp)"
-              min={0}
-              value={
-                formInput.Basic_Living_Cost ??
-                livingBenchmark?.monthly_kost_living_idr ??
-                1045000
-              }
-              onValueChange={(_, cost) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Basic_Living_Cost: cost }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Rent-to-Income Ratio (Auto Sewa/Gaji · 0.00–1.00)
-            </label>
-            <input
-              aria-label="Rent-to-Income Ratio (0.00-1.00)"
-              type="number"
-              min={0.0}
-              max={1.0}
-              step={0.01}
-              value={formInput.Rent_to_Income_Ratio}
-              onChange={(e) => {
-                const r = Math.min(1.0, Math.max(0.0, Number(e.target.value) || 0));
-                if (r > 0 && formInput.Monthly_Rent > 0) {
-                  setCustomIncomeInput(String(Math.round(formInput.Monthly_Rent / r)));
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tamu Menginap (Malam)</label>
+              <input
+                aria-label="Jumlah Malam Tamu Menginap"
+                type="number"
+                min={0}
+                max={30}
+                step={1}
+                value={formInput.Overnight_Guest_Nights ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Overnight_Guest_Nights: Math.max(0, Math.min(30, Math.floor(Number(e.target.value) || 0))),
+                  }))
                 }
-                updateFormInput((p) => ({ ...p, Rent_to_Income_Ratio: r }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Riwayat Berobat 3 Bln (Auto dari Harga Obat)
-            </label>
-            <input
-              aria-label="Riwayat Berobat 3 Bulan Terakhir (kali)"
-              type="number"
-              min={0}
-              max={30}
-              step={1}
-              value={formInput.Medical_Visit_Count ?? (formInput.Health_Issue_Last3M ? 1 : 0)}
-              onChange={(e) => {
-                const visits = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                updateFormInput((p) => ({
-                  ...p,
-                  Medical_Visit_Count: visits,
-                  Health_Issue_Last3M: visits > 0 ? 1 : 0,
-                }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tipe Kamar (Opsional)</label>
-            <select
-              aria-label="Tipe Kamar"
-              value={formInput.Room_Type}
-              onChange={(e) => updateFormInput((p) => ({ ...p, Room_Type: e.target.value }))}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            >
-              <option value="Kamar AC">Kamar AC</option>
-              <option value="Non-AC">Non-AC (Netral)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Air (Auto-Set pH)</label>
-            <select
-              aria-label="Sumber Air"
-              value={formInput.Water_Source}
-              onChange={(e) => {
-                const ws = e.target.value;
-                const defaults =
-                  ws === 'PDAM'
-                    ? { Water_pH: 7.2, Water_Turbidity: 'Jernih' }
-                    : ws === 'Sumur Gali'
-                      ? { Water_pH: 5.5, Water_Turbidity: 'Berbau' }
-                      : { Water_pH: 5.95, Water_Turbidity: 'Keruh' };
-                updateFormInput((p) => ({ ...p, Water_Source: ws, ...defaults }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            >
-              <option value="Sumur Bor">Sumur Bor</option>
-              <option value="Sumur Gali">Sumur Gali</option>
-              <option value="PDAM">PDAM (Netral)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">pH Air (Auto / Opsional)</label>
-            <input
-              aria-label="pH Air"
-              type="number"
-              step={0.05}
-              min={3.5}
-              max={9.5}
-              value={formInput.Water_pH}
-              onChange={(e) =>
-                updateFormInput((p) => ({ ...p, Water_pH: Number(e.target.value) || 7.0 }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kekeruhan Air (Auto / Opsional)</label>
-            <select
-              aria-label="Kekeruhan Air"
-              value={formInput.Water_Turbidity}
-              onChange={(e) =>
-                updateFormInput((p) => ({ ...p, Water_Turbidity: e.target.value }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            >
-              <option value="Jernih">Jernih (Netral)</option>
-              <option value="Keruh">Keruh</option>
-              <option value="Berbau">Berbau</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Model Listrik (Auto / Opsional)</label>
-            <select
-              aria-label="Model Listrik"
-              value={formInput.Electricity_Model}
-              onChange={(e) =>
-                updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            >
-              <option value="Token Mandiri">Token Mandiri</option>
-              <option value="All-in Tagihan Pemilik">All-in Pemilik (Netral)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Keluhan Kesehatan 3 Bln (Auto 0/1)
-            </label>
-            <select
-              aria-label="Keluhan Kesehatan 3 Bulan"
-              value={formInput.Health_Issue_Last3M}
-              onChange={(e) =>
-                updateFormInput((p) => ({
-                  ...p,
-                  Health_Issue_Last3M: Number(e.target.value),
-                }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            >
-              <option value={0}>0 (Sehat / Tidak Ada)</option>
-              <option value={1}>1 (Ada Keluhan)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Beban Listrik Kamar (kWh/Bln · DB IoT)
-            </label>
-            <input
-              aria-label="Estimasi Pemakaian Listrik Kamar (kWh)"
-              type="number"
-              min={10}
-              max={900}
-              step={5}
-              value={formInput.Monthly_Kwh_Estimate ?? (formInput.Room_Type === 'Kamar AC' ? 210 : 65)}
-              onChange={(e) =>
-                updateFormInput((p) => ({
-                  ...p,
-                  Monthly_Kwh_Estimate: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-            <div className="mt-1 flex flex-wrap gap-1">
-              {[
-                { label: 'Lampu+Laptop (65kWh)', kwh: 65, room: 'Non-AC' },
-                { label: '+AC Standar (185kWh)', kwh: 185, room: 'Kamar AC' },
-                { label: 'AC+Kulkas+PC (260kWh)', kwh: 260, room: 'Kamar AC' },
-              ].map((eq) => (
-                <button
-                  key={eq.label}
-                  type="button"
-                  onClick={() =>
-                    updateFormInput((p) => ({
-                      ...p,
-                      Monthly_Kwh_Estimate: eq.kwh,
-                      Room_Type: eq.room,
-                    }))
-                  }
-                  className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-white border border-[#D8D7D2] hover:border-[#161615] text-[#5C5B57] cursor-pointer"
-                >
-                  {eq.label}
-                </button>
-              ))}
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Kanal Pembayaran</label>
+              <select
+                aria-label="Kanal Pembayaran"
+                value={formInput.Payment_Channel ?? 'QRIS'}
+                onChange={(e) =>
+                  updateFormInput((p) => ({ ...p, Payment_Channel: e.target.value }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="QRIS">QRIS Instant</option>
+                <option value="Transfer Bank / VA">Transfer Bank / VA</option>
+                <option value="Tunai / Kasir">Tunai / Kasir</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
+                Belanja Kantin &amp; Layanan (Rp/Bln)
+              </label>
+              <ThousandNumberInput
+                ariaLabel="Total Belanja Kantin dan Layanan (Rp)"
+                min={0}
+                max={10000000}
+                value={formInput.Kantin_Spend_IDR ?? 75000}
+                onValueChange={(_, v) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Kantin_Spend_IDR: v,
+                    Kantin_Tx_Count: Math.max(0, Math.round(v / 35000)),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
             </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Keluhan Fasilitas DB (Aktif)
-            </label>
-            <input
-              aria-label="Jumlah Keluhan Fasilitas Terbuka"
-              type="number"
-              min={0}
-              max={10}
-              step={1}
-              value={formInput.Open_Complaints_Count ?? 0}
-              onChange={(e) =>
-                updateFormInput((p) => ({
-                  ...p,
-                  Open_Complaints_Count: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Denda Keterlambatan Kontrak (Rp/Bln)
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Denda Keterlambatan Kontrak (Rp)"
-              min={0}
-              value={formInput.Facility_Late_Fee_IDR ?? 0}
-              onValueChange={(_, val) =>
-                updateFormInput((p) => ({ ...p, Facility_Late_Fee_IDR: val }))
-              }
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Suhu Semarang (°C · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
-            </label>
-            <input
-              aria-label="Suhu Semarang Celsius"
-              type="number"
-              step={0.1}
-              value={formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Local_Temp_C: Number(e.target.value) || 29.4 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Kelembaban (% · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
-            </label>
-            <input
-              aria-label="Kelembaban Semarang Persen"
-              type="number"
-              step={1}
-              value={formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Local_Humidity_Pct: Number(e.target.value) || 76 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Harga Beras Jateng (Rp/Kg · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Harga Beras Medium Jateng (Rp per Kg)"
-              min={0}
-              value={formInput.Rice_Price_IDR ?? liveRiceInit}
-              onValueChange={(_, val) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Rice_Price_IDR: val }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Harga Telur Jateng (Rp/Kg · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Harga Telur Ayam Ras Jateng (Rp per Kg)"
-              min={0}
-              value={formInput.Egg_Price_IDR ?? liveEggInit}
-              onValueChange={(_, val) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Egg_Price_IDR: val }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Inflasi CPI Indonesia (% · <span className="text-[#346538]">{autoSyncLive ? 'Auto Live' : 'Manual'}</span>)
-            </label>
-            <input
-              aria-label="Inflasi CPI Indonesia Persen"
-              type="number"
-              step={0.05}
-              value={formInput.Inflation_CPI_Pct ?? liveCpiInit}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, Inflation_CPI_Pct: Number(e.target.value) || 2.35 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              DXY Index <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-            </label>
-            <input
-              aria-label="DXY Index"
-              type="number"
-              step={0.05}
-              value={formInput.DXY_Index}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, DXY_Index: Number(e.target.value) || 0 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              Kurs USD/IDR (Rp) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Kurs USD/IDR (Rp)"
-              min={0}
-              value={formInput.USD_IDR_Rate}
-              onValueChange={(_, rate) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, USD_IDR_Rate: rate }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              JPY Volatility (%) <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-            </label>
-            <input
-              aria-label="JPY Volatility"
-              type="number"
-              step={0.05}
-              value={formInput.JPY_Vol_Idx}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, JPY_Vol_Idx: Number(e.target.value) || 0 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">
-              IHSG Composite <span className="text-[#346538]">({autoSyncLive ? 'Auto Live' : 'Manual'})</span>
-            </label>
-            <input
-              aria-label="IHSG Composite"
-              type="number"
-              step={1}
-              value={formInput.IHSG_Composite}
-              onChange={(e) => {
-                setAutoSyncLive(false);
-                autoSyncLiveRef.current = false;
-                updateFormInput((p) => ({ ...p, IHSG_Composite: Number(e.target.value) || 0 }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
-            />
-          </div>
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={() => {
-                setAutoSyncLive(true);
-                autoSyncLiveRef.current = true;
-                updateFormInput((p) => ({
-                  ...p,
-                  DXY_Index: macro.DXY_Index,
-                  USD_IDR_Rate: macro.USD_IDR_Rate,
-                  JPY_Vol_Idx: macro.JPY_Vol_Idx,
-                  IHSG_Composite: macro.IHSG_Composite,
-                  Basic_Living_Cost:
-                    livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
-                  Local_Temp_C: weather?.temperature_c ?? p.Local_Temp_C,
-                  Local_Humidity_Pct: weather?.humidity_pct ?? p.Local_Humidity_Pct,
-                  Rice_Price_IDR:
-                    livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ??
-                    p.Rice_Price_IDR,
-                  Egg_Price_IDR:
-                    livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ??
-                    p.Egg_Price_IDR,
-                  Inflation_CPI_Pct:
-                    livingBenchmark?.worldbank_cpi_pct ?? p.Inflation_CPI_Pct,
-                }));
-              }}
-              className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
-            >
-              Sinkronkan Semua Telemetri Live
-            </button>
-          </div>
-        </div>
+        )}
       </div>
 
       <button
@@ -2830,6 +2873,151 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           : 'Simpan & Catat Verifikasi Uji Privat'}
       </button>
     </form>
+  );
+
+  const regBenchmarks = useMemo(() => {
+    const rb = artifacts.regulatory_benchmarks;
+    return {
+      umk_semarang_2026_idr: rb?.umk_semarang_2026_idr ?? UMK_SEMARANG_2026_IDR,
+      ump_jateng_2026_idr: rb?.ump_jateng_2026_idr ?? UMP_JATENG_2026_IDR,
+      umk_legal_basis:
+        rb?.umk_legal_basis ??
+        'SK Gubernur Jawa Tengah No. 100.3.3.1/505 Tahun 2025 (Semarang) & No. 100.3.3.1/504 Tahun 2025 (UMP Jateng)',
+      pln_tariffs_idr_per_kwh: rb?.pln_tariffs_idr_per_kwh ?? PLN_TARIFFS_IDR_PER_KWH,
+      pln_legal_basis:
+        rb?.pln_legal_basis ??
+        'Permen ESDM No. 7 Tahun 2024 & Penetapan Tarif Tenaga Listrik PLN R-1/R-2',
+      dunning_grace_period_days: rb?.dunning_grace_period_days ?? KOSTKU_GRACE_PERIOD_DAYS,
+      dunning_daily_late_fee_idr: rb?.dunning_daily_late_fee_idr ?? KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR,
+      guest_night_fee_idr: rb?.guest_night_fee_idr ?? KOSTKU_GUEST_NIGHT_FEE_IDR,
+      kostku_policy_basis:
+        rb?.kostku_policy_basis ??
+        'Kebijakan Dunning & Operasional Aplikasi KostKu (dunningSettings.gracePeriodDays=2, dailyLateFee=Rp 5.000, guestLogs=Rp 25.000/mlm)',
+    };
+  }, [artifacts.regulatory_benchmarks]);
+
+  const plnTariffRows: Array<{ code: string; label: string; rate: number }> = [
+    { code: '900VA_Subsidi', label: 'R-1/TR 900 VA Subsidi', rate: regBenchmarks.pln_tariffs_idr_per_kwh['900VA_Subsidi'] ?? 605 },
+    { code: '900VA_RTM', label: 'R-1/TR 900 VA RTM (Non-Subsidi)', rate: regBenchmarks.pln_tariffs_idr_per_kwh['900VA_RTM'] ?? 1352 },
+    { code: '1300VA_R1', label: 'R-1/TR 1.300 VA', rate: regBenchmarks.pln_tariffs_idr_per_kwh['1300VA_R1'] ?? 1444.7 },
+    { code: '2200VA_R1', label: 'R-1/TR 2.200 VA', rate: regBenchmarks.pln_tariffs_idr_per_kwh['2200VA_R1'] ?? 1444.7 },
+    { code: '3500VA_R2', label: 'R-2/TR 3.500–5.500 VA', rate: regBenchmarks.pln_tariffs_idr_per_kwh['3500VA_R2'] ?? 1699.53 },
+  ];
+
+  const regulatoryBenchmarksPanel = (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#161615]">1. Upah Minimum Regional (UMK &amp; UMP)</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+              Resmi 2026
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums">
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">UMK Semarang {activeUmkInfo.active_year}</div>
+              <div className="font-semibold text-[#161615]">{formatIdr(activeUmkInfo.umk_semarang_idr)}</div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">UMP Jawa Tengah</div>
+              <div className="font-semibold text-[#161615]">{formatIdr(activeUmkInfo.ump_jateng_idr)}</div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">Setara USD (Live FX)</div>
+              <div className="font-semibold text-[#161615]">${activeUmkInfo.umk_usd_equivalent.toFixed(2)}</div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">Riil CPI ({activeUmkInfo.cpi_pct}%)</div>
+              <div className="font-semibold text-[#161615]">{formatIdr(activeUmkInfo.real_purchasing_power_idr)}</div>
+            </div>
+          </div>
+          <p className="text-[11px] text-[#5C5B57] leading-relaxed">
+            Dasar hukum: <strong className="text-[#161615]">{regBenchmarks.umk_legal_basis}</strong>. Menjadi acuan otomatis <code className="font-mono">Income_Est</code> ({activeUmkInfo.khl_coverage_ratio}x KHL Bapanas, +{activeUmkInfo.yoy_growth_pct}% YoY) bila penghasilan tidak diisi manual.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#161615]">2. Kebijakan Dunning, Deposit &amp; Tamu KostKu</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+              dunningSettings DB
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">Grace Period</div>
+              <div className="font-semibold text-[#161615]">{regBenchmarks.dunning_grace_period_days} Hari</div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">Denda Telat</div>
+              <div className="font-semibold text-[#161615]">{formatIdr(regBenchmarks.dunning_daily_late_fee_idr)}/hr</div>
+            </div>
+            <div className="p-2 rounded bg-white border border-[#E5E5E0]">
+              <div className="text-[10px] text-[#787774]">Tamu Menginap</div>
+              <div className="font-semibold text-[#161615]">{formatIdr(regBenchmarks.guest_night_fee_idr)}/mlm</div>
+            </div>
+          </div>
+          <p className="text-[11px] text-[#5C5B57] leading-relaxed">
+            Sumber: <strong className="text-[#161615]">{regBenchmarks.kostku_policy_basis}</strong>. Menghitung denda keterlambatan pasca masa tenggang &amp; rasio proteksi deposit kamar.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#161615]">3. Katalog Elektronik Tambahan &amp; IoT Kamar</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#E1F3FE] text-[#1F6C9F] border border-[#B7DEF9]">
+              applianceCatalog
+            </span>
+          </div>
+          <div className="p-2 rounded bg-white border border-[#E5E5E0] font-mono text-[11px] text-[#161615]">
+            Kulkas Mini (45rb) · Dispenser (45rb) · PC Gaming (95rb) · Air Fryer (40rb) · Setrika (20rb)
+          </div>
+          <p className="text-[11px] text-[#5C5B57] leading-relaxed">
+            Sumber nyata tabel <code className="font-mono">applianceCatalog</code>, <code className="font-mono">roomAppliances</code>, dan <code className="font-mono">iot_meters</code> KostKu (<code className="font-mono">db.json</code> / <code className="font-mono">demo_db.json</code>).
+          </p>
+        </div>
+
+        <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#161615]">4. Tarif Listrik Rumah Tangga PLN</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E]">
+              Permen ESDM 7/2024
+            </span>
+          </div>
+          <div className="overflow-x-auto bg-white rounded border border-[#E5E5E0]">
+            <table className="w-full text-left text-[11px] border-collapse">
+              <thead>
+                <tr className="border-b border-[#EAEAEA] text-[10px] font-mono text-[#787774] uppercase">
+                  <th className="py-1.5 px-2.5">Golongan</th>
+                  <th className="py-1.5 px-2.5 text-right">Tarif (Rp/kWh)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2F1EC] font-mono tabular-nums">
+                {plnTariffRows.map((row) => (
+                  <tr key={row.code}>
+                    <td className="py-1 px-2.5 font-sans text-[#161615]">{row.label}</td>
+                    <td className="py-1 px-2.5 text-right text-[#161615]">
+                      Rp {row.rate.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-[#5C5B57] leading-relaxed">
+            Dasar hukum: <strong className="text-[#161615]">{regBenchmarks.pln_legal_basis}</strong>. Menghitung <code className="font-mono">Electricity_Cost_IDR = kWh × Tarif</code> pada skema Token Mandiri.
+          </p>
+        </div>
+      </div>
+
+      <div className="px-3.5 py-2.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] text-[11px] text-[#346538] flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong>Data Eksternal Real:</strong> UCI Default Credit (30.000 debitur), Ledger KostKu DB (2.251 record), Yahoo Finance &amp; Open-Meteo (3.128 hari), Bapanas &amp; World Bank CPI.
+        </span>
+        <span className="font-mono font-semibold">36 Fitur Asli KostKu DB · 0 Parameter Fiktif</span>
+      </div>
+    </div>
   );
 
   return (
@@ -2880,6 +3068,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   if (!next && (activeTab === 'diagnostics' || activeTab === 'csv')) {
                     setActiveTab('overview');
                   }
+                  if (!next) {
+                    setRegulationModalOpen(false);
+                  }
                   return next;
                 });
               }}
@@ -2892,6 +3083,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             >
               <span>{advancedMode ? '✓ Mode Teknis' : 'Mode Teknis'}</span>
             </button>
+            {advancedMode && (
+              <button
+                type="button"
+                onClick={() => setRegulationModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-mono border bg-[#EEF5EE] text-[#346538] border-[#CFE3D0] hover:border-[#346538] cursor-pointer transition-colors"
+                title="Buka ringkasan regulasi resmi Indonesia untuk presentasi UTS/TA"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Regulasi Resmi</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -2905,12 +3107,21 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   Endpoint Python Flask (<code className="font-mono text-[#161615]">api_server.py</code>):
                 </span>
               </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <input
                   type="url"
+                  aria-label="URL Server Python Flask"
                   value={pythonApiUrl}
                   onChange={(e) => setPythonApiUrl(e.target.value)}
-                  className="flex-1 sm:w-80 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                  className="flex-1 sm:w-64 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                />
+                <input
+                  type="password"
+                  aria-label="X-Admin-Token (Opsional untuk Retrain)"
+                  placeholder="X-Admin-Token (opsional)"
+                  value={adminTokenInput}
+                  onChange={(e) => setAdminTokenInput(e.target.value)}
+                  className="flex-1 sm:w-44 px-2.5 py-1.5 rounded-md bg-white border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
                 />
                 <button
                   type="button"
@@ -2921,50 +3132,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </button>
               </div>
             </div>
-
-            {artifacts.normalization_stats && artifacts.normalization_stats.features.length > 0 && (
-              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-[#161615]">
-                      Normalisasi Fitur Pelatihan (StandardScaler Zero-Leakage)
-                    </h2>
-                    <p className="text-xs text-[#787774]">
-                      {artifacts.normalization_stats.method} — {artifacts.normalization_stats.fit_scope}
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF3EC] text-[#346538] border border-[#BFE0C2]">
-                    {artifacts.normalization_stats.feature_count} Fitur Ternormalisasi
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#E5E5E0] text-[11px] font-mono text-[#787774] uppercase">
-                        <th className="py-2 pr-4">Fitur</th>
-                        <th className="py-2 px-3 text-right">Mean <span className="normal-case">(μ)</span></th>
-                        <th className="py-2 px-3 text-right">Std Dev <span className="normal-case">(σ)</span></th>
-                        <th className="py-2 px-3 text-right">Median</th>
-                        <th className="py-2 px-3 text-right">Min</th>
-                        <th className="py-2 pl-3 text-right">Max</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
-                      {artifacts.normalization_stats.features.map((nf) => (
-                        <tr key={nf.key}>
-                          <td className="py-2.5 pr-4 font-sans text-[#161615]">{nf.label}</td>
-                          <td className="py-2.5 px-3 text-right">{nf.mean.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                          <td className="py-2.5 px-3 text-right text-[#5C5B57]">{nf.std.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                          <td className="py-2.5 px-3 text-right text-[#5C5B57]">{nf.median.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                          <td className="py-2.5 px-3 text-right text-[#787774]">{nf.min.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                          <td className="py-2.5 pl-3 text-right text-[#787774]">{nf.max.toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </header>
@@ -2978,6 +3145,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <span>Oscar Herdian Wijaya (A11.2025.16309)</span>
             <span>·</span>
             <span>Dosen: Junta Zeniarja, M.Kom</span>
+            <span className="px-2 py-0.5 rounded-full bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] font-semibold">
+              HIPOTESIS · BETA TESTER
+            </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
@@ -3008,6 +3178,35 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <span>Input Nilai Sendiri</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+            </div>
+          </div>
+
+          <div
+            role="note"
+            aria-label="Status Hipotesis dan Beta Tester"
+            className="rounded-lg bg-[#FBF3DB]/75 border border-[#EDD99E] px-4 py-3 text-xs text-[#4A3708] flex flex-col sm:flex-row sm:items-start gap-2.5"
+          >
+            <FlaskConical className="w-4 h-4 text-[#956400] shrink-0 mt-0.5" />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[#161615]">
+                  Status Riset: Tahap Hipotesis &amp; Beta Tester
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/80 text-[#956400] border border-[#EDD99E]">
+                  Belum Uji Real Empiris Lapangan
+                </span>
+              </div>
+              <p className="leading-relaxed text-[#5C4918]">
+                Model prediksi ini masih berada pada tahap{' '}
+                <strong className="font-semibold text-[#161615]">hipotesis dan uji coba beta tester</strong>,
+                sehingga{' '}
+                <strong className="font-semibold text-[#161615]">
+                  belum melalui pengujian real empiris lapangan
+                </strong>{' '}
+                secara prospektif. Namun, seluruh data untuk pengujian, backtest, dan testing sistem{' '}
+                <strong className="font-semibold text-[#161615]">sudah menggunakan data asli</strong>{' '}
+                (30.000 debitur UCI Default Credit, 2.251 record ledger &amp; tabel DB KostKu, serta feed waktu nyata FX/Makro, Bapanas, Cuaca, CPI, dan UMK Semarang 2026).
+              </p>
             </div>
           </div>
 
@@ -3161,13 +3360,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                      Arsitektur Input Nyata · 39 Fitur ML + 10 Turunan Otomatis
+                      Arsitektur Input Nyata · 36 Fitur Asli KostKu DB + 12 Turunan Otomatis
                     </div>
                     <h2 className="text-base font-semibold text-[#161615]">
-                      Daftar Seluruh 39 Input Data Real Model Machine Learning
+                      Daftar Seluruh 36 Input Data Real Model Machine Learning
                     </h2>
                     <p className="text-xs text-[#787774] mt-0.5">
-                      Halaman ini khusus menampilkan input nyata dari API eksternal otomatis (Yahoo Finance, Open-Meteo, Bapanas, World Bank) dan basis data operasional KostKu (<code className="font-mono text-[#161615]">db.json</code>). Untuk uji coba manual ke-39 input, buka tab <strong className="text-[#161615]">User Input &amp; Simulasi (Diblur)</strong>.
+                      Seluruh input dipetakan langsung dari tabel operasional KostKu (<code className="font-mono text-[#161615]">db.json</code> &amp; <code className="font-mono text-[#161615]">demo_db.json</code>: invoices, applications, contracts, dunningSettings, roomAppliances, iot_meters, smartLocks, guestLogs, complaints, reviews, transactions) + API eksternal live &amp; UMK/PLN resmi.
                     </p>
                   </div>
                   <button
@@ -3197,7 +3396,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
                   <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">2. Otomatis Database db.json &amp; IoT (9 Input)</span>
+                      <span className="font-semibold text-[#161615]">2. Kamar, IoT, Elektronik &amp; SmartLock DB (13 Input)</span>
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#346538] font-mono text-[9px] border border-[#CFE3D0]">
                         Auto-DB
                       </span>
@@ -3206,9 +3405,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       const realSample = realTenants[0]?.features;
                       return (
                         <ul className="space-y-1 text-[11px] text-[#5C5B57] font-mono">
-                          <li>• Air &amp; pH (3): <strong className="text-[#161615]">{realSample ? `${realSample.Water_Source} · pH ${realSample.Water_pH} (${realSample.Water_Turbidity})` : 'Sumur Bor · pH 5.95'}</strong></li>
-                          <li>• Kamar &amp; IoT kWh (3): <strong className="text-[#161615]">{realSample ? `${realSample.Room_Type} · ${realSample.Electricity_Model} · ${realSample.Monthly_Kwh_Estimate ?? 210} kWh` : 'Kamar AC · 210 kWh'}</strong></li>
-                          <li>• Tunggakan &amp; Denda (3): <strong className="text-[#161615]">{realSample ? `${realSample.Late_History_Count}x telat · ${realSample.Open_Complaints_Count ?? 0} keluhan · ${formatIdr(realSample.Facility_Late_Fee_IDR ?? 0)}` : '1x telat · Rp 35.000'}</strong></li>
+                          <li>• Kamar &amp; PLN ESDM 7/2024 (6): <strong className="text-[#161615]">{realSample ? `${realSample.Room_Type} (${realSample.Room_Size_Sqm ?? 14}m²) · ${realSample.Electricity_Model} · ${realSample.PLN_Tariff_Group ?? '1300VA_R1'} (${realSample.Monthly_Kwh_Estimate ?? 210} kWh)` : 'Kamar AC · 1300VA_R1 · 210 kWh'}</strong></li>
+                          <li>• Elektronik &amp; Inspeksi (3): <strong className="text-[#161615]">{realSample ? `${realSample.Declared_Appliances_Count ?? 0} unit (${formatIdr(realSample.Appliance_Extra_Fee_IDR ?? 0)}) · Damage ${formatIdr(realSample.Inspection_Damage_Est_IDR ?? 0)}` : '0 unit · Rp 0'}</strong></li>
+                          <li>• SmartLock, Keluhan, Review &amp; Tamu (4): <strong className="text-[#161615]">{realSample ? `${realSample.SmartLock_Access_Count ?? 1}x kunci · ${realSample.Open_Complaints_Count ?? 0} keluhan · ★${realSample.Facility_Review_Score ?? 4.5} · ${realSample.Overnight_Guest_Nights ?? 0} mlm` : '45x kunci · ★4.5'}</strong></li>
                         </ul>
                       );
                     })()}
@@ -3216,27 +3415,27 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">3. Keuangan, Cicilan &amp; Profil Penghuni (11 Input)</span>
+                      <span className="font-semibold text-[#161615]">3. Tagihan, Kontrak, Deposit &amp; Dunning DB (10 Input)</span>
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#161615] font-mono text-[9px] border border-[#E5E5E0]">
-                        Arus Kas Full
+                        invoices + dunning
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Arus Kas (7): <strong className="text-[#161615]">Sewa, Gaji Utama, Sampingan, Dana Darurat, Cicilan/PayLater, Internet, Rasio Sewa</strong></li>
-                      <li>• Profil Penghuni (4): <strong className="text-[#161615]">Pekerjaan, Lama Huni, Siklus Gajian, Kendaraan Harian</strong></li>
+                      <li>• Kontrak &amp; Jaminan (5): <strong className="text-[#161615]">Sewa Kamar, Deposit (applications), Durasi Kontrak, Status TTD, Gaji (UMK Semarang Rp 3.701.709)</strong></li>
+                      <li>• Pembayaran &amp; Dunning (5): <strong className="text-[#161615]">Invoice Lunas, Telat, Hari Overdue (dueDate), Denda Harian (Rp 5.000/hr), Lama Huni</strong></li>
                     </ul>
                   </div>
 
                   <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#161615]">4. Klinis BPJS &amp; Tanggungan Keluarga (9 Input)</span>
+                      <span className="font-semibold text-[#161615]">4. Pembayaran QRIS &amp; Kantin KostKu DB (3 Input)</span>
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#5C5B57] font-mono text-[9px] border border-[#E5E5E0]">
-                        JKN + Kuota
+                        transactions + pos
                       </span>
                     </div>
                     <ul className="space-y-1 text-[11px] text-[#5C5B57]">
-                      <li>• Medis &amp; JKN (5): <strong className="text-[#161615]">Keluhan, Visit, Pricelist 7 Tier, Status BPJS (Rp 0 Klaim), Biaya Non-Klaim</strong></li>
-                      <li>• Tanggungan (4): <strong className="text-[#161615]">Jumlah Tanggungan + 3 Relasi Keluarga (Smart Kuota)</strong></li>
+                      <li>• Kanal Pembayaran (1): <strong className="text-[#161615]">QRIS Instant / Transfer Bank VA / Tunai Kasir</strong></li>
+                      <li>• Kantin &amp; Layanan (2): <strong className="text-[#161615]">Frekuensi Order Kantin (`partner_orders`) &amp; Nominal Belanja Bulanan (Rp)</strong></li>
                     </ul>
                   </div>
                 </div>
@@ -3251,7 +3450,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         Telemetri Input Otomatis Real-Time
                       </h2>
                       <p className="text-xs text-[#787774]">
-                        {macro.source} &amp; {weather?.source || 'Open-Meteo Semarang'}
+                        {macro.source} &amp; {weather?.source || 'Open-Meteo Live'}
                       </p>
                     </div>
                     <span
@@ -3265,6 +3464,32 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </span>
                   </div>
 
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] text-[11px]">
+                    <label
+                      htmlFor="overview-region-select"
+                      className="inline-flex items-center gap-1.5 font-mono text-[#5C5B57] shrink-0"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#346538]" />
+                      <span>Wilayah Maps:</span>
+                    </label>
+                    <select
+                      id="overview-region-select"
+                      aria-label="Pilih Wilayah Google Maps"
+                      value={selectedLocation.key}
+                      onChange={(e) => {
+                        const found = INDONESIA_LOCATION_PRESETS.find((p) => p.key === e.target.value);
+                        if (found) void refreshLiveMacro(true, found);
+                      }}
+                      className="min-w-0 flex-1 bg-white border border-[#D8D7D2] rounded px-2 py-1 text-[11px] font-mono text-[#161615] focus:border-[#161615] outline-none"
+                    >
+                      {INDONESIA_LOCATION_PRESETS.map((loc) => (
+                        <option key={loc.key} value={loc.key}>
+                          {loc.label} · {loc.province}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div className="divide-y divide-[#EAEAEA] text-xs">
                     {[
                       {
@@ -3274,10 +3499,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         delta: macro.details?.dxy?.change_pct,
                       },
                       {
-                        label: 'Nilai Tukar USD / IDR',
-                        sub: 'USDIDR=X · Transmisi Inflasi Impor',
+                        label: 'Nilai Tukar USD / IDR & Cross FX',
+                        sub: `USDIDR=X · EUR Rp ${Math.round(macro.EUR_IDR_Rate ?? macro.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · SGD Rp ${Math.round(macro.SGD_IDR_Rate ?? macro.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}`,
                         val: `Rp ${Math.round(macro.USD_IDR_Rate).toLocaleString('id-ID')}`,
                         delta: macro.details?.usdidr?.change_pct,
+                      },
+                      {
+                        label: `UMK ${selectedLocation.label.replace(/^Kota\s+/i, '').split(' (')[0]} Real-Time (${activeUmkInfo.active_year})`,
+                        sub: `≈ $${activeUmkInfo.umk_usd_equivalent.toFixed(2)} USD · Riil CPI ${formatIdr(activeUmkInfo.real_purchasing_power_idr)} · ${activeUmkInfo.khl_coverage_ratio}x KHL`,
+                        val: formatIdr(activeUmkInfo.umk_semarang_idr),
+                        delta: activeUmkInfo.yoy_growth_pct,
                       },
                       {
                         label: 'Volatilitas JPY (20 Hari)',
@@ -3294,7 +3525,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         delta: macro.details?.ihsg?.change_pct,
                       },
                       {
-                        label: 'Pokok Hidup KHL (Bapanas Jateng)',
+                        label: `Pokok Hidup KHL (${livingBenchmark?.city_name || selectedLocation.province})`,
                         sub:
                           livingBenchmark?.commodities && livingBenchmark.commodities.length > 0
                             ? livingBenchmark.commodities
@@ -3306,8 +3537,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         delta: livingBenchmark?.worldbank_cpi_pct ?? undefined,
                       },
                       {
-                        label: 'Suhu & Kelembapan Semarang',
-                        sub: weather?.location || 'Kostku Residence Udinus',
+                        label: `Suhu & Kelembapan (${selectedLocation.label.replace(/^Kota\s+/i, '').split(' (')[0]})`,
+                        sub: weather?.location || selectedLocation.label,
                         val: `${weather?.temperature_c ?? 27.3}°C · RH ${weather?.humidity_pct ?? 85}%`,
                         delta: undefined,
                       },
@@ -3436,6 +3667,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       </div>
                     ))}
                   </div>
+                  <div className="mt-4 pt-3 border-t border-[#E5E5E0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[#5C5B57]">
+                      Seluruh parameter dikalibrasi ke standar resmi Indonesia (UMK 2026, Permen ESDM 7/2024) &amp; kebijakan asli KostKu DB (dunningSettings &amp; applianceCatalog).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRegulationModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EEF5EE] hover:bg-[#E1EFE2] text-[#346538] border border-[#CFE3D0] font-mono text-[11px] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Buka Modal Sumber Regulasi</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </section>
@@ -3508,7 +3752,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             {(prod?.total_records ?? 1013).toLocaleString('id-ID')} Record
                           </div>
                           <div className="text-[11px] text-[#5C5B57] font-mono">
-                            {prod?.transactions ?? 649} TX ({prod?.unique_rooms ?? 101} kamar) · {prod?.pos_orders ?? 349} POS ({prod?.pos_paid ?? 323} Lunas) · {formatIdr(prod?.volume_idr ?? 31022255)}
+                            {(prod?.transactions ?? 649).toLocaleString('id-ID')} TX ({(prod?.unique_rooms ?? 101).toLocaleString('id-ID')} kamar) · {(prod?.pos_orders ?? 349).toLocaleString('id-ID')} POS ({(prod?.pos_paid ?? 323).toLocaleString('id-ID')} Lunas) · {formatIdr(prod?.volume_idr ?? 31022255)}
                           </div>
                         </div>
 
@@ -3520,7 +3764,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             {(mitra?.total_records ?? 1238).toLocaleString('id-ID')} Record
                           </div>
                           <div className="text-[11px] text-[#5C5B57] font-mono">
-                            {mitra?.transactions ?? 1228} TX · {mitra?.kosts ?? 17} Properti · {mitra?.iot_meters ?? 3} IoT · {formatIdr(mitra?.volume_idr ?? 54299050)}
+                            {(mitra?.transactions ?? 1228).toLocaleString('id-ID')} TX · {mitra?.kosts ?? 17} Properti · {mitra?.iot_meters ?? 3} IoT · {formatIdr(mitra?.volume_idr ?? 54299050)}
                           </div>
                         </div>
 
@@ -3532,7 +3776,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                             {(hist?.combined_daily_points ?? 3128).toLocaleString('id-ID')} Hari
                           </div>
                           <div className="text-[11px] text-[#5C5B57] font-mono">
-                            {hist?.yahoo_trading_days ?? 1301} hari Yahoo Finance + {hist?.weather_archive_days ?? 1827} hari Open-Meteo Semarang
+                            {(hist?.yahoo_trading_days ?? 1301).toLocaleString('id-ID')} hari Yahoo Finance + {(hist?.weather_archive_days ?? 1827).toLocaleString('id-ID')} hari Open-Meteo Semarang
                           </div>
                         </div>
 
@@ -3610,6 +3854,100 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                           ))}
                         </tbody>
                       </table>
+                    </div>
+
+                    {artifacts.empirical_provenance.uci_vs_bootstrap_comparison && (
+                      <div className="pt-4 border-t border-[#E5E5E0] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#5C5B57] font-semibold">
+                            Laporan Stress Validation · 30.000 Manusia Asli (UCI) vs 1.000.000 Cohort Bootstrap
+                          </span>
+                          <span className="text-[11px] font-mono text-[#956400]">
+                            Gap ROC-AUC: {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.roc_auc_gap.toFixed(4)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div className="p-3.5 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1">
+                            <div className="text-[10px] font-mono uppercase text-[#346538]">
+                              Validasi Manusia Asli (UCI OpenML #42477 · Primary Human Report)
+                            </div>
+                            <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
+                              ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_roc_auc.toFixed(4)} · Top |r|{' '}
+                              {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_top_corr_r.toFixed(4)}
+                            </div>
+                            <div className="text-[11px] text-[#5C5B57]">
+                              Presisi Kalibrasi {(artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_precision_calibrated * 100).toFixed(2)}% ({artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_fp_out_of_holdout} FP dari {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_holdout_rows.toLocaleString('id-ID')} debitur uji)
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1">
+                            <div className="text-[10px] font-mono uppercase text-[#787774]">
+                              Cohort Bootstrap 1.000.000 Baris (Kalibrasi Domain KostKu)
+                            </div>
+                            <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
+                              ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_roc_auc.toFixed(4)} · Top r{' '}
+                              +{artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_top_corr_r.toFixed(4)}
+                            </div>
+                            <div className="text-[11px] text-[#5C5B57]">
+                              Korelasi lebih tinggi karena struktur dunning &amp; tagihan kost termodelkan eksplisit (36 fitur DB).
+                            </div>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-[#5C5B57]">
+                          {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.summary}
+                        </p>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {artifacts.cold_start_model && (
+                  <section
+                    data-fox-surface="true"
+                    className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
+                          Uji Skenario Tanpa Data KostKu (0 Riwayat DB) · Cold-Start Fallback
+                        </div>
+                        <h2 className="text-base font-semibold text-[#161615]">
+                          Performa Model Penuh (36 Fitur DB) vs Fallback Makro &amp; Affordability Only
+                        </h2>
+                        <p className="text-xs text-[#787774] mt-0.5">
+                          Menunjukkan secara empiris bagaimana sistem tetap berjalan saat belum ada histori DB KostKu (calon penghuni baru / properti non-aplikasi), sekaligus membuktikan kenaikan akurasi dari data operasional KostKu.
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
+                        Δ ROC-AUC {artifacts.cold_start_model.auc_delta_vs_full_db >= 0 ? '+' : ''}
+                        {artifacts.cold_start_model.auc_delta_vs_full_db.toFixed(4)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div className="p-4 rounded-md bg-[#FBF3DB]/40 border border-[#EDD99E] space-y-1.5">
+                        <div className="text-[10px] font-mono uppercase text-[#956400]">
+                          Stage 0 · Tanpa Data KostKu ({artifacts.cold_start_model.feature_count} Kolom Matriks)
+                        </div>
+                        <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
+                          ROC-AUC {artifacts.cold_start_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
+                          {artifacts.cold_start_model.metrics.pr_auc.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] text-[#5C5B57]">
+                          Hanya tarif sewa, deposit awal, KHL Bapanas, status kerja &amp; makro live (0 invoice, 0 SmartLock, 0 dunning).
+                        </div>
+                      </div>
+                      <div className="p-4 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1.5">
+                        <div className="text-[10px] font-mono uppercase text-[#346538]">
+                          Full 36 Fitur DB KostKu (Hierarchical XGBoost → RF)
+                        </div>
+                        <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
+                          ROC-AUC {artifacts.primary_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
+                          {artifacts.primary_model.metrics.pr_auc.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] text-[#5C5B57]">
+                          Kontribusi sinyal invoice, keterlambatan jatuh tempo dunning, deposit, elektronik kamar &amp; SmartLock meningkatkan separasi risiko secara signifikan.
+                        </div>
+                      </div>
                     </div>
                   </section>
                 )}
@@ -3778,6 +4116,259 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </section>
 
+            {/* Google Maps Location Picker & Multi-Region Real-Time Data */}
+            <section
+              data-fox-surface="true"
+              aria-label="Pemilih Lokasi Google Maps dan Data Wilayah Real-Time"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.05em] text-[#346538]">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Google Maps · Lokasi Kost Beda Tempat Beda Data</span>
+                  </div>
+                  <h3 className="text-base font-semibold text-[#161615]">
+                    Peta Lokasi &amp; Sinkronisasi Data Wilayah Real-Time ({selectedLocation.label})
+                  </h3>
+                  <p className="text-xs text-[#5C5B57]">
+                    Ganti kota atau tempel link Google Maps untuk otomatis mengambil{' '}
+                    <strong className="text-[#161615]">Cuaca Open-Meteo (lat/lng)</strong>,{' '}
+                    <strong className="text-[#161615]">Harga Pangan &amp; KHL Bapanas ({selectedLocation.province})</strong>, dan{' '}
+                    <strong className="text-[#161615]">UMK/UMP 2026 wilayah setempat</strong>.
+                  </p>
+                </div>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${selectedLocation.lat},${selectedLocation.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] shrink-0"
+                >
+                  <span>Buka Google Maps</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="lg:col-span-5 space-y-2">
+                  <div className="overflow-hidden rounded-md border border-[#E5E5E0] bg-[#F7F6F3]">
+                    <iframe
+                      title={`Peta Lokasi ${selectedLocation.label}`}
+                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${(selectedLocation.lng - 0.02).toFixed(4)},${(selectedLocation.lat - 0.015).toFixed(4)},${(selectedLocation.lng + 0.02).toFixed(4)},${(selectedLocation.lat + 0.015).toFixed(4)}&layer=mapnik&marker=${selectedLocation.lat},${selectedLocation.lng}`}
+                      referrerPolicy="no-referrer-when-downgrade"
+                      className="w-full h-52 sm:h-56 border-0"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#787774]">
+                    <span>
+                      Koordinat: {selectedLocation.lat.toFixed(4)}, {selectedLocation.lng.toFixed(4)}
+                    </span>
+                    <span>
+                      Prov. Bapanas #{selectedLocation.province_id} ({selectedLocation.province})
+                    </span>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="w-3.5 h-3.5 text-[#787774] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        aria-label="Cari alamat Indonesia atau tempel link Google Maps"
+                        value={gmapsSearchQuery}
+                        onChange={(e) => setGmapsSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleGmapsSearchOrLink();
+                          }
+                        }}
+                        placeholder="Cari kota/kampus (mis. UGM, UI Depok) atau tempel link Google Maps (@lat,lng)..."
+                        className="w-full pl-8 pr-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs text-[#161615] focus:border-[#161615] outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleGmapsSearchOrLink()}
+                      disabled={gmapsSearching || macroLoading}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{gmapsSearching ? 'Mencari...' : 'Terapkan Lokasi'}</span>
+                    </button>
+                  </div>
+
+                  {gmapsError && (
+                    <div className="text-[11px] text-[#9F2F2D] font-mono bg-[#FDECEA] border border-[#F3C5C3] rounded px-3 py-1.5">
+                      {gmapsError}
+                    </div>
+                  )}
+
+                  <RegionLocationSelector
+                    presets={INDONESIA_LOCATION_PRESETS}
+                    selectedKey={selectedLocation.key}
+                    onSelect={(loc) => void refreshLiveMacro(false, loc)}
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+                    <div className="p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774]">UMK/UMP 2026 Wilayah</div>
+                      <div className="font-semibold text-[#161615] tabular-nums">
+                        {formatIdr(activeUmkInfo.umk_semarang_idr)}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57] truncate">
+                        ≈ ${activeUmkInfo.umk_usd_equivalent.toFixed(0)} USD · +{activeUmkInfo.yoy_growth_pct}% YoY
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                      <div className="text-[10px] text-[#346538]">
+                        KHL Bapanas ({livingBenchmark?.city_name || selectedLocation.province})
+                      </div>
+                      <div className="font-semibold text-[#161615] tabular-nums">
+                        {formatIdr(livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57] truncate">
+                        Rasio Upah {activeUmkInfo.khl_coverage_ratio}x KHL
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774]">Cuaca Live Open-Meteo</div>
+                      <div className="font-semibold text-[#161615] tabular-nums">
+                        {weather ? `${weather.temperature_c}°C · RH ${weather.humidity_pct}%` : '29.0°C · RH 80%'}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57] truncate">
+                        {weather?.location || selectedLocation.label}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Real-Time City Food Prices + Actual DB KostKu Room Prices (Zero Estimation) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-[#EAEAEA]">
+                <div className="lg:col-span-6 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono font-semibold text-[#161615]">
+                      Harga Pangan Real-Time Bapanas ({livingBenchmark?.city_name || selectedLocation.province})
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-mono border ${
+                        livingBenchmark?.live && livingBenchmark?.commodities?.length
+                          ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
+                          : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
+                      }`}
+                    >
+                      {livingBenchmark?.live && livingBenchmark?.commodities?.length
+                        ? livingBenchmark?.city_id
+                          ? 'Bapanas Live Kota'
+                          : 'Bapanas Live Prov'
+                        : 'Fallback CPI'}
+                    </span>
+                  </div>
+                  {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono">
+                      {livingBenchmark.commodities.slice(0, 4).map((item) => (
+                        <div key={item.id} className="p-2 rounded bg-white border border-[#E5E5E0]">
+                          <div className="text-[#787774] truncate">{item.name}</div>
+                          <div className="font-semibold text-[#161615] tabular-nums">
+                            {formatIdr(item.price_today_idr)}
+                          </div>
+                          <div className="text-[9px] text-[#5C5B57]">
+                            {item.monthly_qty}x = {formatIdr(item.monthly_spend_idr)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#5C5B57] font-mono">
+                      {livingBenchmark?.source || 'Menunggu feed komoditas real-time Bapanas...'}
+                    </div>
+                  )}
+                  <div className="text-[10px] font-mono text-[#5C5B57] flex flex-wrap justify-between gap-2">
+                    <span>
+                      Keranjang Mentah: <strong className="text-[#161615]">{formatIdr(livingBenchmark?.raw_food_basket_idr ?? 522500)}</strong>
+                    </span>
+                    <span>
+                      Sumber: <strong className="text-[#161615]">{livingBenchmark?.price_date ? `Update ${livingBenchmark.price_date}` : livingBenchmark?.source}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono font-semibold text-[#161615]">
+                      Properti &amp; Tarif Kamar Real DB KostKu (Radius 35 km)
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-white text-[#5C5B57] border border-[#E5E5E0]">
+                      {nearbyProperties.length} Properti DB Nyata
+                    </span>
+                  </div>
+                  {nearbyProperties.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-0.5">
+                      {nearbyProperties.slice(0, 4).map((prop) => (
+                        <div
+                          key={prop.uid}
+                          className="p-2 rounded bg-white border border-[#E5E5E0] flex flex-col justify-between gap-1.5 text-[10px]"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-semibold text-[#161615] truncate">{prop.kost_name}</span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded font-mono text-[9px] shrink-0 ${
+                                  prop.is_production
+                                    ? 'bg-[#EEF5EE] text-[#346538]'
+                                    : 'bg-[#F7F6F3] text-[#5C5B57]'
+                                }`}
+                              >
+                                {prop.is_production ? 'DB Prod' : 'DB Mitra'}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[#787774] truncate">{prop.address}</div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F1EE] font-mono">
+                            <span className="text-[#161615] font-semibold tabular-nums">
+                              {prop.min_price_idr === prop.max_price_idr
+                                ? formatIdr(prop.min_price_idr)
+                                : `${formatIdr(prop.min_price_idr)}–${formatIdr(prop.max_price_idr)}`}
+                              {typeof prop.distance_km === 'number' ? ` · ${prop.distance_km}km` : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const appKwh = (artifacts.appliance_catalog ?? [])
+                                  .filter((a) => selectedApplianceIds.includes(a.id))
+                                  .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
+                                updateFormInput((p) => {
+                                  const baseKwh = p.Room_Type === 'Kamar AC' ? 185 : 65;
+                                  return {
+                                    ...p,
+                                    Monthly_Rent: prop.min_price_idr,
+                                    Monthly_Kwh_Estimate:
+                                      p.Monthly_Kwh_Estimate && p.Monthly_Kwh_Estimate > 0
+                                        ? p.Monthly_Kwh_Estimate
+                                        : Math.round((baseKwh + appKwh) * 10) / 10,
+                                  };
+                                });
+                                setSelectedTenantLabel(`${prop.kost_name} (${prop.city}) · Tarif Real DB`);
+                              }}
+                              className="px-2 py-0.5 rounded bg-[#161615] text-white hover:bg-[#2F3437] text-[9px] cursor-pointer shrink-0"
+                            >
+                              Pakai Tarif Real
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-2.5 rounded bg-white border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57]">
+                      Belum ada unit properti DB KostKu (db.json / demo_db.json) dalam radius 35 km dari pin ini. Masukkan tarif sewa kamar real Anda secara manual (tanpa estimasi fiktif).
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-7">{simulatorFormPanel}</div>
               <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
@@ -3803,29 +4394,28 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                    Simulasi Head-to-Head · Harga Obat Full {formatIdr(mandiriVsBpjsComparison.rawCost)}
+                    Simulasi Head-to-Head · Jaminan Deposit {formatIdr(depositComparison.rawDeposit)}
                   </div>
                   <h3 className="text-base font-semibold text-[#161615]">
-                    Perbandingan Risiko Mandiri vs Ditanggung BPJS (Rp 0 Klaim · Perpres 82/2018 &amp; 59/2024)
+                    Perbandingan Risiko Tanpa Deposit vs Proteksi Deposit + Kontrak Digital KostKu
                   </h3>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { label: 'Rawat Inap Rp 6,5jt', cost: 6500000, visits: 4 },
-                    { label: 'Spesialis Rp 25jt', cost: 25000000, visits: 5 },
-                    { label: 'ICU Rp 150jt', cost: 150000000, visits: 6 },
+                    { label: 'Deposit Standar Rp 500rb', dep: 500000 },
+                    { label: 'Deposit 1 Bln Sewa (Rp 1,5jt)', dep: 1500000 },
+                    { label: 'Deposit Full 2 Bln (Rp 3jt)', dep: 3000000 },
                   ].map((preset) => {
-                    const active = formInput.Medical_Shock_Cost === preset.cost;
+                    const active = (formInput.Deposit_IDR ?? 500000) === preset.dep;
                     return (
                       <button
-                        key={preset.cost}
+                        key={preset.dep}
                         type="button"
                         onClick={() =>
                           updateFormInput((p) => ({
                             ...p,
-                            Medical_Shock_Cost: preset.cost,
-                            Medical_Visit_Count: preset.visits,
-                            Health_Issue_Last3M: 1,
+                            Deposit_IDR: preset.dep,
+                            Contract_Signed: 1,
                           }))
                         }
                         className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
@@ -3844,14 +4434,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
                   {
-                    title: 'Mandiri / Non-BPJS (Bayar Full 100%)',
-                    res: mandiriVsBpjsComparison.mandiri,
-                    badgeNote: 'Tanggung Sendiri 100%',
+                    title: 'Tanpa Deposit (Rp 0) + Kontrak Belum TTD',
+                    res: depositComparison.unprotected,
+                    badgeNote: '0x Proteksi Tunggakan',
                   },
                   {
-                    title: 'Ditanggung BPJS (Klaim Rp 0 + Non-Klaim Terpisah)',
-                    res: mandiriVsBpjsComparison.bpjs,
-                    badgeNote: `Ditanggung ${formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}`,
+                    title: `Deposit ${formatIdr(depositComparison.rawDeposit)} + Kontrak Digital Signed`,
+                    res: depositComparison.protectedCase,
+                    badgeNote: `Proteksi ${(depositComparison.protectedCase.audit_metrics.deposit_coverage_ratio ?? 0).toFixed(2)}x Sewa`,
                   },
                 ].map((side) => (
                   <div
@@ -3874,9 +4464,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </div>
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
                       <div>
-                        Beban Obat OOP:{' '}
+                        Net Deposit:{' '}
                         <strong className="text-[#161615]">
-                          {formatIdr(side.res.audit_metrics.effective_medical_oop_idr ?? 0)}
+                          {formatIdr(side.res.audit_metrics.net_deposit_idr ?? 0)}
                         </strong>
                       </div>
                       <div>
@@ -3897,17 +4487,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
               <div className="px-3 py-2 rounded bg-[#F7F6F3] border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Efek Proteksi BPJS pada nominal {formatIdr(mandiriVsBpjsComparison.rawCost)}:
+                  Efek Proteksi Deposit {formatIdr(depositComparison.rawDeposit)} &amp; Kontrak Signed:
                 </span>
                 <strong className="text-[#346538]">
-                  Reduksi Risiko {mandiriVsBpjsComparison.deltaRiskPct >= 0 ? '-' : '+'}
-                  {Math.abs(mandiriVsBpjsComparison.deltaRiskPct).toFixed(2)}% poin · Hemat OOP{' '}
-                  {formatIdr(mandiriVsBpjsComparison.bpjs.audit_metrics.bpjs_savings_idr ?? 0)}
+                  Reduksi Risiko {depositComparison.deltaRiskPct >= 0 ? '-' : '+'}
+                  {Math.abs(depositComparison.deltaRiskPct).toFixed(2)}% poin
                 </strong>
               </div>
             </section>
 
-            {artifacts.medication_pricelist && artifacts.medication_pricelist.length > 0 && (
+            {artifacts.appliance_catalog && artifacts.appliance_catalog.length > 0 && (
               <section
                 data-fox-surface="true"
                 className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
@@ -3915,70 +4504,57 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                      Pricelist Obat di Data Training · {artifacts.dataset_stats.total_rows.toLocaleString('id-ID')} Baris
+                      Referensi Tabel Nyata KostKu · applianceCatalog (db.json)
                     </div>
                     <h3 className="text-base font-semibold text-[#161615]">
-                      Referensi Pricelist Obat &amp; Penanganan Medis Full (Klik Baris untuk Uji AI)
+                      Katalog Elektronik Tambahan Kamar &amp; Estimasi Beban kWh (Klik Baris untuk Toggle)
                     </h3>
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
-                    7 Tier Aktif · Rp 8.000 – Rp 150.000.000
+                    {artifacts.appliance_catalog.length} Perangkat Aktif DB KostKu
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
-                        <th className="py-2 pr-3">Kategori &amp; Contoh Obat</th>
-                        <th className="py-2 px-3 text-right">Rentang Harga Full</th>
-                        <th className="py-2 px-3 text-right">Patokan Isi Cepat</th>
-                        <th className="py-2 px-3 text-right">Sampel Training</th>
-                        <th className="py-2 pl-3 text-right">Status BPJS</th>
+                        <th className="py-2 pr-3">Perangkat Elektronik</th>
+                        <th className="py-2 px-3 text-right">Daya (Watt)</th>
+                        <th className="py-2 px-3 text-right">Est. Beban Listrik</th>
+                        <th className="py-2 px-3 text-right">Biaya Bulanan KostKu</th>
+                        <th className="py-2 pl-3 text-right">Status di Simulasi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EAEAEA]">
-                      {artifacts.medication_pricelist.map((item) => {
-                        const isSelected = formInput.Medical_Shock_Cost === item.default_price_idr;
+                      {artifacts.appliance_catalog.map((item) => {
+                        const isSelected = selectedApplianceIds.includes(item.id);
                         return (
                           <tr
                             key={item.id}
-                            onClick={() =>
-                              updateFormInput((p) => ({
-                                ...p,
-                                Medical_Shock_Cost: item.default_price_idr,
-                                Medical_Visit_Count: item.typical_visits,
-                                Health_Issue_Last3M: 1,
-                                BPJS_Status: item.bpjs_eligible ? p.BPJS_Status : 'Mandiri / Non-BPJS',
-                              }))
-                            }
+                            onClick={() => toggleApplianceItem(item.id)}
                             className={`cursor-pointer transition-colors ${
                               isSelected ? 'bg-[#F7F6F3]' : 'hover:bg-[#FBFBFA]'
                             }`}
                           >
-                            <td className="py-2.5 pr-3">
-                              <div className="font-medium text-[#161615]">{item.name}</div>
-                              <div className="text-[11px] text-[#787774]">
-                                {item.category} · ~{item.typical_visits}x berobat
-                              </div>
+                            <td className="py-2.5 pr-3 font-medium text-[#161615]">{item.name}</td>
+                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
+                              {item.watt} W ({item.hours_per_day}j/hr)
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums whitespace-nowrap">
-                              {formatIdr(item.min_price_idr)} – {formatIdr(item.max_price_idr)}
+                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
+                              +{item.est_kwh_per_month} kWh/bln
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums whitespace-nowrap">
-                              {formatIdr(item.default_price_idr)}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums whitespace-nowrap">
-                              {item.train_count.toLocaleString('id-ID')} ({item.train_share_sick_pct}%)
+                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums">
+                              {formatIdr(item.default_fee_monthly)}
                             </td>
                             <td className="py-2.5 pl-3 text-right whitespace-nowrap">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                                  item.bpjs_eligible
+                                  isSelected
                                     ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
                                     : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
                                 }`}
                               >
-                                {item.bpjs_eligible ? 'Bisa BPJS (Rp 0)' : 'OTC Non-BPJS'}
+                                {isSelected ? '✓ Terpasang di Kamar' : '+ Tambah'}
                               </span>
                             </td>
                           </tr>
@@ -3990,76 +4566,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </section>
             )}
 
-            {testerLogs.length > 0 && (
-              <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-semibold text-[#161615]">
-                      Catatan Uji Sesi Browser Anda (Privat Lokal · Identitas Diblur · {testerLogs.length} Tes)
-                    </h3>
-                    <p className="text-xs text-[#787774]">
-                      Hanya terlihat di sesi browser Anda sendiri; tidak dipublikasikan ke pengguna lain.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTesterLogs([])}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-[#D8D7D2] hover:border-[#9F2F2D] text-xs font-mono text-[#5C5B57] hover:text-[#9F2F2D] cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Bersihkan Catatan</span>
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-[#E5E5E0] text-[11px] font-mono uppercase tracking-[0.04em] text-[#787774]">
-                        <th className="py-2 pr-3">Waktu</th>
-                        <th className="py-2 px-3">Penguji (Diblur)</th>
-                        <th className="py-2 px-3">Skenario (Diblur)</th>
-                        <th className="py-2 px-3 text-right">Sewa / Tanggungan / Obat Full</th>
-                        <th className="py-2 px-3 text-right">Skor Risiko</th>
-                        <th className="py-2 px-3">Kategori Obat &amp; Sinkron</th>
-                        <th className="py-2 pl-3">Hasil Tier SLA</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EAEAEA]">
-                      {testerLogs.map((log) => (
-                        <tr key={log.id} className="hover:bg-[#FBFBFA]">
-                          <td className="py-3 pr-3 font-mono text-[#787774] whitespace-nowrap">{log.timestamp}</td>
-                          <td className="py-3 px-3">
-                            <span className="font-mono font-semibold text-[#161615] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
-                              {log.testerNameMasked}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3">
-                            <span className="font-mono text-[#5C5B57] blur-[7px] select-none pointer-events-none inline-block bg-[#EAEAEA] px-1.5 py-0.5 rounded">
-                              {log.subjectLabelMasked}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#5C5B57] whitespace-nowrap">
-                            {formatIdr(log.monthlyRent)} · {log.dependentsCount} org · {formatIdr(log.medicalShockCost)}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-[#161615]">
-                            {log.probDefaultPct.toFixed(2)}%
-                          </td>
-                          <td className="py-3 px-3 text-[11px] font-mono text-[#5C5B57]">
-                            <div>{log.pricelistCategory || 'Custom Nominal'}</div>
-                            <div className="text-[10px] text-[#787774]">{log.syncStatus || 'Privat Lokal'}</div>
-                          </td>
-                          <td className="py-3 pl-3">
-                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-mono border whitespace-nowrap ${PASTEL_BADGE[log.tierBadge]}`}>
-                              {log.tierTitle.split('(')[0].trim()}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+            <VerificationLogPanel
+              logs={testerLogs}
+              pastelBadge={PASTEL_BADGE}
+              onClear={() => setTesterLogs([])}
+              onRecordOutcome={handleRecordOutcome}
+            />
 
             {advancedMode && filteredTesterTenants.length > 0 && (
               <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
@@ -4124,7 +4636,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                                 setSelectedTenantLabel(`Verifikasi ML #${String(i + 1).padStart(2, '0')}`);
                                 setFormInput(updated);
                                 setCustomIncomeInput(
-                                  String(Math.round(updated.Monthly_Rent / (updated.Rent_to_Income_Ratio || 0.4)))
+                                  String(Math.round(updated.Income_Est ?? UMK_SEMARANG_2026_IDR))
                                 );
                                 void runPrediction(updated, {
                                   recordLog: true,
@@ -4476,6 +4988,224 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             )}
 
+            {artifacts.kostku_db_backtest && (
+              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
+                      Transparansi Ilmiah · Porsi Data Dummy/Bootstrap vs Backtest Empiris
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Backtest Khusus DB Nyata KostKu (db.json + demo_db.json) &amp; Rasio Komposisi Data
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      {artifacts.kostku_db_backtest.caveat}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
+                    {artifacts.kostku_db_backtest.out_of_sample ? 'Out-of-Sample DB Backtest' : 'In-Sample Realtime Mix'}
+                  </span>
+                </div>
+
+                {artifacts.correlation_audit?.data_provenance_ratio && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774] uppercase">Bootstrap Sintetis (Latih+Uji)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.synthetic_bootstrap_rows.toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                      <div className="text-[10px] text-[#346538] uppercase">Backtest Manusia Asli (UCI)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.uci_real_human_rows.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">
+                        Holdout {artifacts.correlation_audit.data_provenance_ratio.uci_holdout_rows.toLocaleString('id-ID')} baris
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                      <div className="text-[10px] text-[#346538] uppercase">Ledger DB KostKu (TX+POS+Inv)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.kostku_ledger_records.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">
+                        {artifacts.correlation_audit.data_provenance_ratio.kostku_labeled_tenants} berlabel · {artifacts.correlation_audit.data_provenance_ratio.kostku_real_verified_tenants} prod
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774] uppercase">Seri Historis 5 Tahun</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.historical_daily_series.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">Hari Yahoo + Open-Meteo</div>
+                    </div>
+                  </div>
+                )}
+
+                {artifacts.kostku_db_backtest.records_masked.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono text-[#787774] uppercase">
+                          <th className="py-2 pr-3">ID DB (Disensor)</th>
+                          <th className="py-2 px-3">Sumber Tabel</th>
+                          <th className="py-2 px-3 text-right">Due Date / Telat</th>
+                          <th className="py-2 px-3 text-right">Label Asli DB</th>
+                          <th className="py-2 px-3 text-right">Skor Full 36 Fitur</th>
+                          <th className="py-2 pl-3 text-right">Skor Cold-Start (0 DB)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                        {artifacts.kostku_db_backtest.records_masked.map((rec) => (
+                          <tr key={rec.tenant_ref} className={rec.is_real_verified ? 'bg-[#EEF5EE]/50' : ''}>
+                            <td className="py-2.5 pr-3 font-semibold text-[#161615]">{rec.tenant_ref}</td>
+                            <td className="py-2.5 px-3 font-sans text-[#5C5B57]">{rec.db_source}</td>
+                            <td className="py-2.5 px-3 text-right">
+                              {rec.days_past_due}hr · {rec.late_history_count}x
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] ${
+                                  rec.observed_label === 1
+                                    ? 'bg-[#FDEBEC] text-[#9F2F2D]'
+                                    : 'bg-[#EDF3EC] text-[#346538]'
+                                }`}
+                              >
+                                {rec.observed_label === 1 ? 'Nunggak (1)' : 'Lunas (0)'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-[#161615]">
+                              {rec.full_prob_pct.toFixed(2)}%
+                            </td>
+                            <td className="py-2.5 pl-3 text-right text-[#787774]">
+                              {rec.cold_prob_pct.toFixed(2)}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {artifacts.correlation_audit && (
+              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
+                      Analisis Statistik Korelasi &amp; Seleksi Anti-Multikolinearitas
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Korelasi Fitur (Pearson r &amp; Spearman ρ) + Pasangan Kolinear Dipangkas di Surrogate
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      {artifacts.correlation_audit.fit_scope} · {artifacts.correlation_audit.pruned_collinear_twins.length} kolom kembar (|r| &gt; 0.91) dipangkas dari Linear Edge Surrogate agar tanda bobot β konsisten.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-6 space-y-2.5">
+                    <div className="text-[11px] font-mono uppercase text-[#5C5B57]">
+                      Korelasi Fitur Teratas terhadap Status Gagal Bayar
+                    </div>
+                    <div className="space-y-2">
+                      {artifacts.correlation_audit.target_correlations.slice(0, 12).map((tc) => {
+                        const isPos = tc.pearson_r >= 0;
+                        const barW = Math.min(100, Math.abs(tc.pearson_r) * 140);
+                        return (
+                          <div key={tc.key} className="space-y-1 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#161615] truncate">
+                                {tc.label}
+                                {tc.pruned_from_surrogate && (
+                                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#F7F6F3] border border-[#E5E5E0] text-[9px] font-mono text-[#787774]">
+                                    pruned β
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`font-mono font-semibold tabular-nums shrink-0 ${
+                                  isPos ? 'text-[#9F2F2D]' : 'text-[#346538]'
+                                }`}
+                              >
+                                r={tc.pearson_r >= 0 ? `+${tc.pearson_r.toFixed(4)}` : tc.pearson_r.toFixed(4)} · ρ={tc.spearman_rho >= 0 ? `+${tc.spearman_rho.toFixed(4)}` : tc.spearman_rho.toFixed(4)}
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-sm bg-[#F2F1EC] overflow-hidden">
+                              <div
+                                className={`h-full ${isPos ? 'bg-[#9F2F2D]' : 'bg-[#346538]'}`}
+                                style={{ width: `${Math.max(2, barW)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-6 space-y-4">
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-mono uppercase text-[#5C5B57]">
+                        Pasangan Multikolinearitas Tertinggi (|r| ≥ 0.70)
+                      </div>
+                      <div className="overflow-x-auto border border-[#E5E5E0] rounded-md">
+                        <table className="w-full text-left text-[11px] border-collapse">
+                          <thead>
+                            <tr className="bg-[#F7F6F3] border-b border-[#E5E5E0] font-mono text-[#787774] uppercase text-[10px]">
+                              <th className="py-1.5 px-2.5">Pasangan Fitur</th>
+                              <th className="py-1.5 px-2.5 text-right">r</th>
+                              <th className="py-1.5 px-2.5 text-right">Status Surrogate</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#EAEAEA] font-mono">
+                            {artifacts.correlation_audit.multicollinearity_pairs.slice(0, 8).map((mp) => (
+                              <tr key={`${mp.feature_a}-${mp.feature_b}`}>
+                                <td className="py-1.5 px-2.5 text-[#161615] truncate max-w-[230px]">
+                                  {mp.feature_a} ↔ {mp.feature_b}
+                                </td>
+                                <td className="py-1.5 px-2.5 text-right font-semibold tabular-nums">
+                                  {mp.pearson_r >= 0 ? `+${mp.pearson_r.toFixed(3)}` : mp.pearson_r.toFixed(3)}
+                                </td>
+                                <td className="py-1.5 px-2.5 text-right">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] ${
+                                      mp.pruned_from_surrogate
+                                        ? 'bg-[#EDF3EC] text-[#346538]'
+                                        : 'bg-[#FBF3DB] text-[#956400]'
+                                    }`}
+                                  >
+                                    {mp.pruned_from_surrogate ? 'Kembar Dipangkas' : 'L2 Guarded'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {artifacts.correlation_audit.categorical_default_rates?.Payment_Channel && (
+                      <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5 text-[11px] font-mono">
+                        <div className="text-[10px] uppercase text-[#787774]">
+                          Laju Gagal Bayar per Kanal &amp; Pekerjaan
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {artifacts.correlation_audit.categorical_default_rates.Payment_Channel.map((c) => (
+                            <span key={c.category} className="px-2 py-0.5 rounded bg-white border border-[#E5E5E0] text-[#161615]">
+                              {c.category}: <strong>{c.default_rate_pct}%</strong>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {verificationStats && (
               <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4502,8 +5232,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <button
                       type="button"
                       onClick={() => {
+                        const headers: Record<string, string> = {};
+                        if (adminTokenInput.trim()) headers['X-Admin-Token'] = adminTokenInput.trim();
                         void fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/verification-log/flush-firebase`, {
                           method: 'POST',
+                          headers,
                         })
                           .then((r) => (r.ok ? r.json() : null))
                           .then((res) => {
@@ -4543,40 +5276,42 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     </div>
                   </div>
                   <div className="p-3 rounded bg-[#F7F6F3] border border-[#E5E5E0]">
-                    <div className="text-[10px] font-mono text-[#787774] uppercase">Mandiri vs BPJS</div>
+                    <div className="text-[10px] font-mono text-[#787774] uppercase">QRIS vs VA vs Tunai</div>
                     <div className="text-sm font-mono font-semibold text-[#161615] mt-1">
-                      {verificationStats.bpjs_distribution['Mandiri / Non-BPJS'] ?? 0} vs{' '}
-                      {verificationStats.bpjs_distribution['Ditanggung BPJS'] ?? 0}
+                      {verificationStats.payment_channel_distribution?.['QRIS'] ?? 0} /{' '}
+                      {verificationStats.payment_channel_distribution?.['Transfer Bank / VA'] ?? 0} /{' '}
+                      {verificationStats.payment_channel_distribution?.['Tunai / Kasir'] ?? 0}
                     </div>
                   </div>
                 </div>
-
-                {verificationStats.by_pricelist_category.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono text-[#787774] uppercase">
-                          <th className="py-2 pr-3">Kategori Pricelist Obat</th>
-                          <th className="py-2 px-3 text-right">Jumlah Uji</th>
-                          <th className="py-2 px-3 text-right">Rata-Rata Obat Full</th>
-                          <th className="py-2 pl-3 text-right">Rata-Rata Risiko</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
-                        {verificationStats.by_pricelist_category.map((row) => (
-                          <tr key={row.category}>
-                            <td className="py-2 pr-3 font-sans text-[#161615]">{row.category}</td>
-                            <td className="py-2 px-3 text-right">{row.count}</td>
-                            <td className="py-2 px-3 text-right">{formatIdr(row.avg_cost_idr)}</td>
-                            <td className="py-2 pl-3 text-right">{row.avg_prob_default_pct.toFixed(2)}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
               </div>
             )}
+
+            {/* Empirical Macro, FX, IDX Stocks, Kemnaker PHK & Zero-GPS Governance Audit */}
+            <MacroPhkAuditPanel pythonApiUrl={pythonApiUrl} pythonOnline={pythonOnline} />
+
+            {/* Official Indonesian Regulatory Citations Panel inside Diagnostik */}
+            <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                    Landasan Regulasi Resmi Indonesia &amp; Kebijakan KostKu · Presentasi UTS / TA
+                  </div>
+                  <h2 className="text-base font-semibold text-[#161615]">
+                    Sumber Parameter UMK 2026, Tarif PLN, Katalog Elektronik &amp; Dunning KostKu
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRegulationModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-[11px] font-mono cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Tampilkan Mode Modal</span>
+                </button>
+              </div>
+              {regulatoryBenchmarksPanel}
+            </div>
           </div>
         )}
 
@@ -4590,7 +5325,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     Pelatihan Ulang Real-Time &amp; Unggah Dataset Mitra Kost
                   </h2>
                   <p className="text-xs text-[#787774] mt-1 max-w-[65ch]">
-                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (39 fitur standar ternormalisasi termasuk arus kas, cicilan, dana darurat, pekerjaan, IoT kWh, pangan, cuaca, <code className="font-mono text-[#161615]">BPJS_Status</code> + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>; CSV lama 14/21 kolom juga tetap didukung).
+                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (36 fitur standar dari schema <code className="font-mono text-[#161615]">db.json</code>/<code className="font-mono text-[#161615]">demo_db.json</code> KostKu termasuk deposit, kontrak, overdue dueDate, elektronik kamar, SmartLock, QRIS/kantin + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>).
                   </p>
                 </div>
 
@@ -4671,6 +5406,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   </span>
                 </div>
 
+                {typeof csvEval.skippedRows === 'number' && csvEval.skippedRows > 0 && (
+                  <div className="p-2.5 rounded-md bg-[#FBF3DB] border border-[#EDD99E] text-xs font-mono text-[#956400]">
+                    Peringatan CSV: {csvEval.skippedRows} baris dilewati karena jumlah kolom tidak lengkap sesuai header.
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-md bg-[#FDEBEC] border border-[#F5C2C4] p-3">
                     <div className="text-[10px] font-mono uppercase text-[#9F2F2D]">Tier 3 Kritis</div>
@@ -4710,7 +5451,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                         <th className="py-2 px-3">Kamar</th>
                         <th className="py-2 px-3">Sewa</th>
                         <th className="py-2 px-3">Telat</th>
-                        <th className="py-2 px-3">pH Air</th>
+                        <th className="py-2 px-3">Lewat Due</th>
                         <th className="py-2 px-3 text-right">Probabilitas</th>
                         <th className="py-2 pl-3">Tier</th>
                       </tr>
@@ -4722,7 +5463,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                           <td className="py-2 px-3">{r.roomType}</td>
                           <td className="py-2 px-3 font-mono">{formatIdr(r.monthlyRent)}</td>
                           <td className="py-2 px-3 font-mono">{r.lateHistory}x</td>
-                          <td className="py-2 px-3 font-mono">{r.waterPh}</td>
+                          <td className="py-2 px-3 font-mono">{r.daysPastDue} hr</td>
                           <td className="py-2 px-3 text-right font-mono font-semibold">
                             {r.probDefaultPct}%
                           </td>
@@ -4740,6 +5481,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </div>
               </div>
             )}
+
           </div>
         )}
       </main>
@@ -4774,6 +5516,38 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
             {simulatorOutputPanel}
             {simulatorFormPanel}
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODE TEKNIS: MODAL SUMBER REGULASI RESMI INDONESIA ================= */}
+      {regulationModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sumber Regulasi Resmi Indonesia Mode Teknis"
+        >
+          <div className="w-full max-w-4xl max-h-[90dvh] overflow-y-auto bg-[#FBFBFA] border border-[#E5E5E0] rounded-lg p-6 sm:p-7 space-y-5 shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E5E5E0] pb-4">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
+                  Mode Teknis · Audit Standar &amp; Regulasi Resmi Indonesia
+                </div>
+                <h2 className="font-serif text-xl sm:text-2xl font-medium text-[#161615] mt-0.5">
+                  Landasan Parameter Data &amp; Fitur Asli KostKu (36 Fitur DB)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegulationModalOpen(false)}
+                className="p-2 rounded-md bg-white border border-[#E5E5E0] hover:border-[#161615] text-[#5C5B57] hover:text-[#161615] cursor-pointer shrink-0"
+                aria-label="Tutup modal regulasi resmi"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {regulatoryBenchmarksPanel}
           </div>
         </div>
       )}

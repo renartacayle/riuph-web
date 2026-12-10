@@ -2348,14 +2348,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       {/* Split 2 Kolom: Kiri = Auto Fill (API Read-Only), Kanan = Fill Manual (Utama + Opsional + Calculate) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* KIRI: Auto Fill (Telemetri Live API · Read-Only) */}
-        <div className="lg:col-span-5 p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DCEAD9]">
-            <div className="flex items-center gap-1.5">
+        <div className="lg:col-span-5 p-4 rounded-lg bg-[#EEF5EE] border border-[#CFE3D0] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#DCEAD9]">
+            <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
-              <span className="px-1.5 py-0.5 rounded bg-[#346538] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
+              <span className="px-2 py-0.5 rounded bg-[#346538] text-white text-[10px] font-mono font-semibold uppercase tracking-[0.06em]">
                 AUTO FILL · API
               </span>
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
+              <span className="text-xs font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
                 Otomatis (Read-Only)
               </span>
             </div>
@@ -2385,67 +2385,67 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 }));
                 void refreshLiveMacro(true);
               }}
-              className="px-2 py-0.5 rounded text-[10px] font-mono bg-white text-[#346538] border border-[#BFE0C2] hover:border-[#346538] cursor-pointer"
+              className="px-2.5 py-1 rounded text-xs font-mono bg-white text-[#346538] border border-[#BFE0C2] hover:border-[#346538] cursor-pointer"
             >
               Sync Live
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 text-[11px] font-mono">
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">KHL Bapanas</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-mono">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">KHL Bapanas</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">Beras &amp; Telur</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">Beras &amp; Telur</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {formatIdr(formInput.Rice_Price_IDR ?? liveRiceInit)} · {formatIdr(formInput.Egg_Price_IDR ?? liveEggInit)}
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">CPI &amp; DXY</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">CPI &amp; DXY</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 CPI {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}% · {formInput.DXY_Index.toFixed(2)}
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">FX · USD · EUR · SGD</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">FX · USD · EUR · SGD</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">UMK Real-Time · {activeUmkInfo.active_year}</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">UMK Real-Time · {activeUmkInfo.active_year}</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {formatIdr(activeUmkInfo.umk_semarang_idr)} · ${activeUmkInfo.umk_usd_equivalent.toFixed(0)}
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
-              <div className="text-[10px] text-[#787774]">IHSG &amp; JPY Vol</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">IHSG &amp; JPY Vol</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')} · {formInput.JPY_Vol_Idx.toFixed(2)}%
               </div>
             </div>
-            <div className="p-2.5 rounded bg-white border border-[#DCEAD9] sm:col-span-2 lg:col-span-1 xl:col-span-2">
-              <div className="text-[10px] text-[#787774]">Cuaca Lokal ({selectedLocation.province})</div>
-              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9] sm:col-span-2">
+              <div className="text-[11px] text-[#787774]">Cuaca Lokal ({selectedLocation.province})</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · Kelembapan RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
               </div>
             </div>
           </div>
 
           {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 && (
-            <details className="pt-2 border-t border-[#DCEAD9] text-[10px] font-mono">
+            <details className="pt-2.5 border-t border-[#DCEAD9] text-xs font-mono">
               <summary className="cursor-pointer text-[#346538] font-semibold select-none hover:underline">
                 Rincian Keranjang KHL Bapanas ({livingBenchmark.commodities.length} Komoditas)
               </summary>
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {livingBenchmark.commodities.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
                   >
                     <span>{c.name}</span>
                     <span className="font-semibold">{formatIdr(c.price_today_idr)}</span>
@@ -2457,18 +2457,18 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
 
         {/* KANAN: Fill Manual (Utama Wajib + Opsional + Calculate) */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="p-3.5 rounded-md bg-white border border-[#161615]/20 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EAEAEA]">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="p-4 rounded-lg bg-white border border-[#161615]/20 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EAEAEA]">
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded bg-[#161615] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
+                <span className="px-2 py-0.5 rounded bg-[#161615] text-white text-[10px] font-mono font-semibold uppercase tracking-[0.06em]">
                   FILL MANUAL · UTAMA
                 </span>
-                <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
+                <span className="text-xs font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
                   Input Utama Pengguna
                 </span>
               </div>
-              <span className="text-[10px] font-mono text-[#787774]">
+              <span className="text-xs font-mono text-[#787774]">
                 {formInput.Monthly_Rent <= 0
                   ? 'Mode Non-Kost'
                   : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
@@ -2477,7 +2477,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col">
                 <label className="block text-xs font-medium text-[#161615] mb-1">
                   Tarif Sewa Kamar / Bulan (Rp)
@@ -4629,9 +4629,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-7">{simulatorFormPanel}</div>
-              <div className="lg:col-span-5 lg:sticky lg:top-20">{simulatorOutputPanel}</div>
+            <div className="space-y-6">
+              <div>{simulatorFormPanel}</div>
+              <div>{simulatorOutputPanel}</div>
             </div>
 
             {lastSyncNotice && (

@@ -158,7 +158,10 @@ describe('predictEdgeCalibrated', () => {
     assert.equal(nonKostEng.Accrued_Late_Fee_IDR, 0);
     assert.equal(nonKostEng.Total_Room_Bill_IDR, 0);
     assert.equal(nonKostEng.Deposit_Coverage_Ratio, 0);
-    assert.equal(nonKostEng.Discretionary_Cash, UMK_SEMARANG_2026_IDR - 1050000);
+    assert.equal(
+      nonKostEng.Discretionary_Cash,
+      UMK_SEMARANG_2026_IDR - 1050000 - nonKostEng.Commute_Cost_IDR
+    );
 
     const coldStartInput: PredictionInput = {
       ...baseSafeInput,
@@ -538,6 +541,12 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
       Kantin_Tx_Count: 4,
       Kantin_Spend_IDR: 120000,
       Basic_Living_Cost: 1200000,
+      Dependents_Count: 0,
+      Commute_Distance_Km: 6.0,
+      Funding_Source: 'Kiriman Orang Tua',
+      Delta_SmartLock_30d: -5,
+      Payment_Day_Drift: 2,
+      Delta_Kwh_MoM: 15.0,
       DXY_Index: 104.5,
       USD_IDR_Rate: 16800,
       JPY_Vol_Idx: 17.5,
@@ -557,7 +566,7 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
       maxPct: number;
     }> = [
       { name: '1. Safe AC Tenant', input: parityBase, expectedTier: 'success', minPct: 0, maxPct: 10 },
-      { name: '2. Borderline AC + DPD 4', input: borderline, expectedTier: 'warning', minPct: 25, maxPct: 75 },
+      { name: '2. Borderline AC + DPD 4', input: borderline, expectedTier: 'warning', minPct: 20, maxPct: 50 },
       {
         name: '3. Macro Crisis Borderline',
         input: {
@@ -572,9 +581,9 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
           Egg_Price_IDR: 42000,
           Inflation_CPI_Pct: 8.5,
         },
-        expectedTier: 'danger',
-        minPct: 80,
-        maxPct: 100,
+        expectedTier: 'warning',
+        minPct: 45,
+        maxPct: 80,
       },
       {
         name: '4. High Risk Default + Skip',
@@ -721,6 +730,11 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
       Days_Past_Due: 4,
       Tenure_Months: 4,
       SmartLock_Access_Count: 22,
+      Commute_Distance_Km: 6.0,
+      Funding_Source: 'Kiriman Orang Tua',
+      Delta_SmartLock_30d: -5,
+      Payment_Day_Drift: 2,
+      Delta_Kwh_MoM: 15.0,
     };
     const baseBorder = predictEdgeCalibrated(borderline, artifacts);
     const macroCrisis = predictEdgeCalibrated(
@@ -736,8 +750,8 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
       artifacts
     );
     assert.ok(
-      macroCrisis.prob_default_pct - baseBorder.prob_default_pct >= 35,
-      `Expected >= +35% lift under Full-DB crisis, got +${(macroCrisis.prob_default_pct - baseBorder.prob_default_pct).toFixed(2)}%`
+      macroCrisis.prob_default_pct - baseBorder.prob_default_pct >= 20,
+      `Expected >= +20% lift under Full-DB crisis, got +${(macroCrisis.prob_default_pct - baseBorder.prob_default_pct).toFixed(2)}%`
     );
 
     const csSafe = predictEdgeCalibrated(

@@ -375,6 +375,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       Rice_Price_IDR: liveRiceInit,
       Egg_Price_IDR: liveEggInit,
       Inflation_CPI_Pct: liveCpiInit,
+      Dependents_Count: 0,
+      Commute_Distance_Km: 4,
+      Funding_Source: 'Gaji Sendiri',
+      Delta_SmartLock_30d: 0,
+      Payment_Day_Drift: 0,
+      Delta_Kwh_MoM: 0,
       scoring_mode: 'auto',
     };
 
@@ -2926,6 +2932,112 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     ...p,
                     Kantin_Spend_IDR: v,
                     Kantin_Tx_Count: Math.max(0, Math.round(v / 35000)),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tanggungan Keluarga (Org)</label>
+              <input
+                aria-label="Jumlah Tanggungan Keluarga"
+                type="number"
+                min={0}
+                max={8}
+                step={1}
+                value={formInput.Dependents_Count ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Dependents_Count: Math.max(0, Math.min(8, Math.floor(Number(e.target.value) || 0))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Jarak Komuter Kerja/Kampus (Km)</label>
+              <input
+                aria-label="Jarak Komuter ke Tempat Kerja atau Kampus (Km)"
+                type="number"
+                min={0}
+                max={60}
+                step={0.5}
+                value={formInput.Commute_Distance_Km ?? 4}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Commute_Distance_Km: Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Sumber Dana Utama</label>
+              <select
+                aria-label="Sumber Dana Utama"
+                value={formInput.Funding_Source ?? 'Gaji Sendiri'}
+                onChange={(e) =>
+                  updateFormInput((p) => ({ ...p, Funding_Source: e.target.value }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              >
+                <option value="Gaji Sendiri">Gaji Sendiri</option>
+                <option value="Kiriman Orang Tua">Kiriman Orang Tua</option>
+                <option value="Beasiswa">Beasiswa</option>
+                <option value="Campuran">Campuran</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Tren SmartLock vs Bln Lalu (x)</label>
+              <input
+                aria-label="Perubahan Akses SmartLock 30 Hari"
+                type="number"
+                min={-80}
+                max={80}
+                step={1}
+                value={formInput.Delta_SmartLock_30d ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Delta_SmartLock_30d: Math.max(-80, Math.min(80, Math.round(Number(e.target.value) || 0))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Geser Tgl Bayar vs Jatuh Tempo (Hr)</label>
+              <input
+                aria-label="Pergeseran Hari Pembayaran"
+                type="number"
+                min={-15}
+                max={30}
+                step={1}
+                value={formInput.Payment_Day_Drift ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Payment_Day_Drift: Math.max(-15, Math.min(30, Math.round(Number(e.target.value) || 0))),
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-[#5C5B57] mb-1">Lonjakan kWh Listrik vs Bln Lalu</label>
+              <input
+                aria-label="Delta Konsumsi kWh Bulan ke Bulan"
+                type="number"
+                min={-150}
+                max={250}
+                step={5}
+                value={formInput.Delta_Kwh_MoM ?? 0}
+                onChange={(e) =>
+                  updateFormInput((p) => ({
+                    ...p,
+                    Delta_Kwh_MoM: Math.max(-150, Math.min(250, Number(e.target.value) || 0)),
                   }))
                 }
                 className="w-full px-2.5 py-1.5 rounded bg-white border border-[#D8D7D2] text-xs font-mono"

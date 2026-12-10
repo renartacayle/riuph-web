@@ -468,6 +468,12 @@ export interface PredictionInput {
   Rice_Price_IDR?: number;
   Egg_Price_IDR?: number;
   Inflation_CPI_Pct?: number;
+  Dependents_Count?: number;
+  Commute_Distance_Km?: number;
+  Funding_Source?: string;
+  Delta_SmartLock_30d?: number;
+  Payment_Day_Drift?: number;
+  Delta_Kwh_MoM?: number;
   scoring_mode?: 'auto' | 'full_db' | 'cold_start';
 }
 
@@ -995,9 +1001,18 @@ export function computeEngineeredFeatures(
     ? 0
     : Math.min(Math.max(Total_Room_Bill_IDR / Math.max(Income_Est, 1), 0.0), 3.0);
   const Living_Cost_Ratio = Math.max(0, Basic_Living_Cost / Math.max(Income_Est, 1));
+  const Dependents_Count = Math.max(0, Math.min(8, Math.floor(Number(input.Dependents_Count ?? 0) || 0)));
+  const Commute_Distance_Km = Math.max(0, Math.min(60, Number(input.Commute_Distance_Km ?? 4.0) || 0));
+  const Commute_Cost_IDR = Math.round((Commute_Distance_Km * 2.0 * 22.0 * 1600.0) / 10000) * 10000;
+  const Funding_Source = String(input.Funding_Source || 'Gaji Sendiri');
+  const Delta_SmartLock_30d = Math.max(-80, Math.min(80, Math.round(Number(input.Delta_SmartLock_30d ?? 0) || 0)));
+  const Payment_Day_Drift = Math.max(-15, Math.min(30, Math.round(Number(input.Payment_Day_Drift ?? 0) || 0)));
+  const Delta_Kwh_MoM = Math.max(-150, Math.min(250, Number(input.Delta_Kwh_MoM ?? 0) || 0));
   const effKantinSpend = isKost ? Kantin_Spend_IDR : 0;
-  const Discretionary_Cash = Income_Est - Total_Room_Bill_IDR - Basic_Living_Cost - effKantinSpend;
-  const Cold_Start_Cash_Buffer = Income_Est - rent - Basic_Living_Cost;
+  const Discretionary_Cash =
+    Income_Est - Total_Room_Bill_IDR - Basic_Living_Cost - effKantinSpend - Commute_Cost_IDR - Dependents_Count * 350000;
+  const Cold_Start_Cash_Buffer =
+    Income_Est - rent - Basic_Living_Cost - Commute_Cost_IDR - Dependents_Count * 350000;
   const Late_Rent_Interact = (Late_History_Count + Days_Past_Due / 7.0) * Bill_to_Income_Ratio;
   const AC_Token_Flag = Room_Type === 'Kamar AC' && Electricity_Model === 'Token Mandiri' ? 1 : 0;
   const Thermal_AC_Load =
@@ -1055,6 +1070,13 @@ export function computeEngineeredFeatures(
     Living_Cost_Ratio,
     Discretionary_Cash,
     Cold_Start_Cash_Buffer,
+    Dependents_Count,
+    Commute_Distance_Km,
+    Commute_Cost_IDR,
+    Funding_Source,
+    Delta_SmartLock_30d,
+    Payment_Day_Drift,
+    Delta_Kwh_MoM,
     Late_Rent_Interact,
     AC_Token_Flag,
     Thermal_AC_Load,

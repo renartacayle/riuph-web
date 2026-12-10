@@ -237,7 +237,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [customAppWatt, setCustomAppWatt] = useState<string>('120');
   const [customAppHours, setCustomAppHours] = useState<string>('6');
   const [customAppFee, setCustomAppFee] = useState<string>('30000');
-  const [showDemoProperties, setShowDemoProperties] = useState<boolean>(false);
   const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
   const [verificationStats, setVerificationStats] = useState<{
     total_runs: number;
@@ -2520,24 +2519,58 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </div>
           </div>
 
-          {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 && (
-            <details className="pt-2.5 border-t border-[#DCEAD9] text-xs font-mono">
-              <summary className="cursor-pointer text-[#346538] font-semibold select-none hover:underline">
-                Rincian Keranjang KHL Bapanas ({livingBenchmark.commodities.length} Komoditas)
-              </summary>
-              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {livingBenchmark.commodities.map((c) => (
+          <div className="pt-3 border-t border-[#DCEAD9] space-y-2 text-xs font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[#161615]">
+                Harga Pangan Real-Time Bapanas ({livingBenchmark?.city_name || selectedLocation.province})
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] border ${
+                  livingBenchmark?.live && livingBenchmark?.commodities?.length
+                    ? 'bg-white text-[#346538] border-[#BFE0C2]'
+                    : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
+                }`}
+              >
+                {livingBenchmark?.live && livingBenchmark?.commodities?.length
+                  ? livingBenchmark?.city_id
+                    ? 'Bapanas Live Kota'
+                    : 'Bapanas Live Prov'
+                  : 'Fallback CPI'}
+              </span>
+            </div>
+            {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {livingBenchmark.commodities.map((item) => (
                   <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
+                    key={item.id}
+                    className="p-2.5 rounded-md bg-white border border-[#DCEAD9] flex items-center justify-between gap-2"
                   >
-                    <span>{c.name}</span>
-                    <span className="font-semibold">{formatIdr(c.price_today_idr)}</span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-[#161615]">{item.name}</div>
+                      <div className="text-[10px] text-[#787774]">
+                        {item.monthly_qty}x = {formatIdr(item.monthly_spend_idr)}
+                      </div>
+                    </div>
+                    <div className="font-semibold text-[#161615] tabular-nums shrink-0">
+                      {formatIdr(item.price_today_idr)}
+                    </div>
                   </div>
                 ))}
               </div>
-            </details>
-          )}
+            ) : (
+              <div className="text-[11px] text-[#5C5B57]">
+                {livingBenchmark?.source || 'Menunggu feed komoditas real-time Bapanas...'}
+              </div>
+            )}
+            <div className="text-[10px] text-[#5C5B57] flex flex-wrap justify-between gap-2 pt-1">
+              <span>
+                Keranjang Mentah: <strong className="text-[#161615]">{formatIdr(livingBenchmark?.raw_food_basket_idr ?? 522500)}</strong>
+              </span>
+              <span>
+                Sumber: <strong className="text-[#161615]">{livingBenchmark?.price_date ? `Update ${livingBenchmark.price_date}` : livingBenchmark?.source}</strong>
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* KANAN: Fill Manual (Utama Wajib + Opsional + Calculate) */}
@@ -4779,144 +4812,80 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Real-Time City Food Prices + Actual DB KostKu Room Prices (Zero Estimation) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-3 border-t border-[#EAEAEA]">
-                <div className="lg:col-span-6 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono font-semibold text-[#161615]">
-                      Harga Pangan Real-Time Bapanas ({livingBenchmark?.city_name || selectedLocation.province})
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-mono border ${
-                        livingBenchmark?.live && livingBenchmark?.commodities?.length
-                          ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
-                          : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E]'
-                      }`}
-                    >
-                      {livingBenchmark?.live && livingBenchmark?.commodities?.length
-                        ? livingBenchmark?.city_id
-                          ? 'Bapanas Live Kota'
-                          : 'Bapanas Live Prov'
-                        : 'Fallback CPI'}
-                    </span>
-                  </div>
-                  {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px] font-mono">
-                      {livingBenchmark.commodities.map((item) => (
-                        <div key={item.id} className="p-2 rounded bg-white border border-[#E5E5E0]">
-                          <div className="text-[#787774] truncate">{item.name}</div>
-                          <div className="font-semibold text-[#161615] tabular-nums">
-                            {formatIdr(item.price_today_idr)}
-                          </div>
-                          <div className="text-[9px] text-[#5C5B57]">
-                            {item.monthly_qty}x = {formatIdr(item.monthly_spend_idr)}
-                          </div>
-                        </div>
-                      ))}
+                  {/* Properti & Tarif Kamar DB KostKu (Radius 35 km) — Khusus db.json (Tanpa demo_db) */}
+                  <div className="pt-3 border-t border-[#EAEAEA] space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono font-semibold text-[#161615]">
+                        Properti &amp; Tarif Kamar DB KostKu (Radius 35 km)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+                        {nearbyProperties.filter((p) => p.is_production).length} Properti DB (db.json)
+                      </span>
                     </div>
-                  ) : (
-                    <div className="text-[11px] text-[#5C5B57] font-mono">
-                      {livingBenchmark?.source || 'Menunggu feed komoditas real-time Bapanas...'}
-                    </div>
-                  )}
-                  <div className="text-[10px] font-mono text-[#5C5B57] flex flex-wrap justify-between gap-2">
-                    <span>
-                      Keranjang Mentah: <strong className="text-[#161615]">{formatIdr(livingBenchmark?.raw_food_basket_idr ?? 522500)}</strong>
-                    </span>
-                    <span>
-                      Sumber: <strong className="text-[#161615]">{livingBenchmark?.price_date ? `Update ${livingBenchmark.price_date}` : livingBenchmark?.source}</strong>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-6 p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono font-semibold text-[#161615]">
-                      Properti &amp; Tarif Kamar DB KostKu (Radius 35 km)
-                    </span>
-                    <label className="inline-flex items-center gap-1.5 text-[10px] font-mono text-[#5C5B57] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={showDemoProperties}
-                        onChange={(e) => setShowDemoProperties(e.target.checked)}
-                        className="accent-[#161615] cursor-pointer"
-                      />
-                      <span>Sertakan Seed/Demo (demo_db)</span>
-                    </label>
-                  </div>
-                  {(() => {
-                    const visibleProps = showDemoProperties
-                      ? nearbyProperties
-                      : nearbyProperties.filter((p) => p.is_production);
-                    return visibleProps.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
-                      {visibleProps.map((prop) => (
-                        <div
-                          key={prop.uid}
-                          className="p-2 rounded bg-white border border-[#E5E5E0] flex flex-col justify-between gap-1.5 text-[10px]"
-                        >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="font-semibold text-[#161615] truncate">{prop.kost_name}</span>
-                              <span
-                                className={`px-1.5 py-0.2 rounded font-mono text-[9px] shrink-0 ${
-                                  prop.is_production
-                                    ? 'bg-[#EEF5EE] text-[#346538]'
-                                    : 'bg-[#FBF3DB] text-[#956400]'
-                                }`}
-                              >
-                                {prop.is_production ? 'Prod (db.json)' : 'Seed (demo_db)'}
-                              </span>
-                            </div>
-                            <div className="font-mono text-[#787774] truncate">{prop.address}</div>
-                          </div>
-                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F1EE] font-mono">
-                            <span className="text-[#161615] font-semibold tabular-nums">
-                              {prop.min_price_idr === prop.max_price_idr
-                                ? formatIdr(prop.min_price_idr)
-                                : `${formatIdr(prop.min_price_idr)}–${formatIdr(prop.max_price_idr)}`}
-                              {typeof prop.distance_km === 'number' ? ` · ${prop.distance_km}km` : ''}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const combinedCatalog = [
-                                  ...(artifacts.appliance_catalog ?? []),
-                                  ...customAppliances,
-                                ];
-                                const appKwh = combinedCatalog
-                                  .filter((a) => selectedApplianceIds.includes(a.id))
-                                  .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
-                                updateFormInput((p) => {
-                                  const baseKwh = p.Room_Type === 'Kamar AC' ? 185 : 65;
-                                  return {
-                                    ...p,
-                                    Monthly_Rent: prop.min_price_idr,
-                                    Monthly_Kwh_Estimate:
-                                      p.Monthly_Kwh_Estimate && p.Monthly_Kwh_Estimate > 0
-                                        ? p.Monthly_Kwh_Estimate
-                                        : Math.round((baseKwh + appKwh) * 10) / 10,
-                                  };
-                                });
-                                setSelectedTenantLabel(`${prop.kost_name} (${prop.city}) · Tarif Real DB`);
-                              }}
-                              className="px-2 py-0.5 rounded bg-[#161615] text-white hover:bg-[#2F3437] text-[9px] cursor-pointer shrink-0"
+                    {(() => {
+                      const prodProps = nearbyProperties.filter((p) => p.is_production);
+                      return prodProps.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-0.5">
+                          {prodProps.map((prop) => (
+                            <div
+                              key={prop.uid}
+                              className="p-2.5 rounded bg-[#FBFBFA] border border-[#E5E5E0] flex flex-col justify-between gap-1.5 text-[10px]"
                             >
-                              Pakai Tarif Real
-                            </button>
-                          </div>
+                              <div className="space-y-0.5">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-semibold text-[#161615] truncate">{prop.kost_name}</span>
+                                  <span className="px-1.5 py-0.2 rounded font-mono text-[9px] shrink-0 bg-[#EEF5EE] text-[#346538]">
+                                    db.json
+                                  </span>
+                                </div>
+                                <div className="font-mono text-[#787774] truncate">{prop.address}</div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#EAEAEA] font-mono">
+                                <span className="text-[#161615] font-semibold tabular-nums">
+                                  {prop.min_price_idr === prop.max_price_idr
+                                    ? formatIdr(prop.min_price_idr)
+                                    : `${formatIdr(prop.min_price_idr)}–${formatIdr(prop.max_price_idr)}`}
+                                  {typeof prop.distance_km === 'number' ? ` · ${prop.distance_km}km` : ''}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const combinedCatalog = [
+                                      ...(artifacts.appliance_catalog ?? []),
+                                      ...customAppliances,
+                                    ];
+                                    const appKwh = combinedCatalog
+                                      .filter((a) => selectedApplianceIds.includes(a.id))
+                                      .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
+                                    updateFormInput((p) => {
+                                      const baseKwh = p.Room_Type === 'Kamar AC' ? 185 : 65;
+                                      return {
+                                        ...p,
+                                        Monthly_Rent: prop.min_price_idr,
+                                        Monthly_Kwh_Estimate:
+                                          p.Monthly_Kwh_Estimate && p.Monthly_Kwh_Estimate > 0
+                                            ? p.Monthly_Kwh_Estimate
+                                            : Math.round((baseKwh + appKwh) * 10) / 10,
+                                      };
+                                    });
+                                    setSelectedTenantLabel(`${prop.kost_name} (${prop.city}) · DB KostKu`);
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-[#161615] text-white hover:bg-[#2F3437] text-[9px] cursor-pointer shrink-0"
+                                >
+                                  Pakai Tarif
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-2.5 rounded bg-white border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57]">
-                      Tidak ada properti produksi (db.json) dalam radius 35 km dari pin ini. Centang &quot;Sertakan Seed/Demo&quot; untuk melihat data demo_db atau isi tarif sewa manual.
-                    </div>
-                  );
-                  })()}
+                      ) : (
+                        <div className="p-2.5 rounded bg-[#FBFBFA] border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57]">
+                          Belum ada properti KostKu (db.json) dalam radius 35 km dari pin ini. Masukkan tarif sewa kamar secara manual.
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
               </div>
             </section>

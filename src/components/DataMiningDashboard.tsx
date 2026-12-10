@@ -408,6 +408,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     'Menyiapkan 36 input & telemetri live...'
   );
   const [loadingProgressPct, setLoadingProgressPct] = useState<number>(0);
+  const [loadingNetworkHint, setLoadingNetworkHint] = useState<string>('');
 
   const updateFormInput = (updater: (prev: PredictionInput) => PredictionInput) => {
     setSelectedTenantLabel('Input Custom Pengguna');
@@ -948,6 +949,56 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     [pythonApiUrl, selectedTenantLabel, testerNameInput]
   );
 
+  const computeAdaptiveNetworkDelayMs = (apiElapsedMs?: number): { delayMs: number; label: string } => {
+    const nav = navigator as Navigator & {
+      connection?: {
+        effectiveType?: string;
+        downlink?: number;
+        rtt?: number;
+        saveData?: boolean;
+      };
+    };
+    const conn = nav.connection;
+    if (conn) {
+      const eff = (conn.effectiveType || '4g').toLowerCase();
+      const dl = typeof conn.downlink === 'number' && conn.downlink > 0 ? conn.downlink : null;
+      const rtt = typeof conn.rtt === 'number' && conn.rtt > 0 ? conn.rtt : null;
+      const netTag = dl ? `${eff.toUpperCase()} · ~${dl.toFixed(1)} Mbps` : eff.toUpperCase();
+
+      if (eff === 'slow-2g' || eff === '2g' || (rtt !== null && rtt > 450)) {
+        return {
+          delayMs: 12000 + Math.floor(Math.random() * 6000),
+          label: `Jaringan Lambat (${netTag})`,
+        };
+      }
+      if (eff === '3g' || conn.saveData || (dl !== null && dl < 5) || (rtt !== null && rtt > 160)) {
+        return {
+          delayMs: 9500 + Math.floor(Math.random() * 6000),
+          label: `WiFi / Seluler Sedang (${netTag})`,
+        };
+      }
+      if ((dl !== null && dl >= 15) || (rtt !== null && rtt <= 60)) {
+        return {
+          delayMs: 5500 + Math.floor(Math.random() * 4500),
+          label: `WiFi Cepat (${netTag})`,
+        };
+      }
+      return {
+        delayMs: 7500 + Math.floor(Math.random() * 5000),
+        label: `WiFi / 4G Standar (${netTag})`,
+      };
+    }
+
+    const rttFallback = apiElapsedMs ?? 250;
+    if (rttFallback > 900) {
+      return { delayMs: 10000 + Math.floor(Math.random() * 6000), label: `Koneksi RTT ${rttFallback}ms (Lambat)` };
+    }
+    if (rttFallback > 380) {
+      return { delayMs: 7500 + Math.floor(Math.random() * 5000), label: `Koneksi RTT ${rttFallback}ms (Standar)` };
+    }
+    return { delayMs: 5800 + Math.floor(Math.random() * 4500), label: `WiFi / Broadband (RTT ${rttFallback}ms)` };
+  };
+
   const runPrediction = async (
     inputOverride?: PredictionInput,
     options?: { recordLog?: boolean; subjectLabel?: string; skipDelay?: boolean }
@@ -956,27 +1007,29 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     const shouldRecord = options?.recordLog ?? true;
     const skipDelay = options?.skipDelay ?? false;
     const startedAt = Date.now();
-    const targetDelayMs = skipDelay ? 0 : 5000 + Math.floor(Math.random() * 3500);
+    const initialNet = computeAdaptiveNetworkDelayMs();
+    const initialDelayMs = skipDelay ? 0 : initialNet.delayMs;
 
     setPredicting(true);
-    setLoadingProgressPct(skipDelay ? 100 : 12);
+    setLoadingProgressPct(skipDelay ? 100 : 10);
+    setLoadingNetworkHint(skipDelay ? '' : initialNet.label);
     setLoadingStageText('Normalisasi 36 input & sinkronisasi telemetri live...');
 
     const stageTimers: number[] = [];
     if (!skipDelay) {
       stageTimers.push(
         window.setTimeout(() => {
-          setLoadingProgressPct(38);
+          setLoadingProgressPct(35);
           setLoadingStageText('Menjalankan Level-1 XGBoost Env & Fin Experts...');
-        }, Math.round(targetDelayMs * 0.25)),
+        }, Math.round(initialDelayMs * 0.25)),
         window.setTimeout(() => {
-          setLoadingProgressPct(68);
+          setLoadingProgressPct(65);
           setLoadingStageText('Agregasi Soft-Voting & Level-3 Meta-RF Calibration...');
-        }, Math.round(targetDelayMs * 0.55)),
+        }, Math.round(initialDelayMs * 0.55)),
         window.setTimeout(() => {
-          setLoadingProgressPct(92);
+          setLoadingProgressPct(90);
           setLoadingStageText('Menyusun Explainability & Rekomendasi 3-Tier SLA...');
-        }, Math.round(targetDelayMs * 0.82))
+        }, Math.round(initialDelayMs * 0.82))
       );
     }
 
@@ -1008,6 +1061,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
     try {
       const result = await computeResult();
+      const apiElapsed = Date.now() - startedAt;
+      const finalNet = computeAdaptiveNetworkDelayMs(apiElapsed);
+      const targetDelayMs = skipDelay ? 0 : Math.max(initialDelayMs, Math.min(18000, finalNet.delayMs));
+      if (!skipDelay) {
+        setLoadingNetworkHint(finalNet.label);
+      }
       const elapsed = Date.now() - startedAt;
       if (!skipDelay && elapsed < targetDelayMs) {
         await new Promise((resolve) => window.setTimeout(resolve, targetDelayMs - elapsed));
@@ -1720,8 +1779,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               style={{ width: `${loadingProgressPct}%` }}
             />
           </div>
-          <div className="text-[11px] font-mono text-[#475569]">
-            {loadingStageText}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#475569]">
+            <span>{loadingStageText}</span>
+            {loadingNetworkHint && (
+              <span className="text-[10px] px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#334155]">
+                {loadingNetworkHint}
+              </span>
+            )}
           </div>
         </div>
       ) : (

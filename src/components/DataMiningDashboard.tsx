@@ -2136,16 +2136,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[#161615]">
-                  Input Pengguna Ringkas ({visibleUserInputsCount} Input Aktif · Variabel Auto Read-Only)
+                  42 Input Model (Kiri: Auto Fill API · Kanan: Fill Manual)
                 </span>
                 <p className="text-[11px] text-[#787774]">
-                  Hanya isi data calon/penghuni seperlunya; 10 telemetri API live &amp; parameter DB KostKu otomatis masuk ke model tanpa perlu diketik manual.
+                  Kolom kiri terisi otomatis dari API resmi (read-only); kolom kanan berisi input utama wajib &amp; opsi lanjutan.
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] tabular-nums">
                 {isColdStartActive
                   ? 'Mode Cold-Start · 0 Riwayat DB'
-                  : `Full 36 Fitur Model · ${visibleUserInputsCount} Input User`}
+                  : `Full 42 Fitur Model · ${visibleUserInputsCount} Input Utama`}
               </span>
             </div>
             <div className="h-1.5 rounded-sm bg-[#EEF5EE] overflow-hidden">
@@ -2208,7 +2208,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               ? 'Non-Kost (Tagihan Kamar Rp 0)'
               : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
               ? 'Cold-Start (Tanpa Histori DB)'
-              : 'Penghuni Aktif (Full 36 Fitur DB)'}
+              : 'Penghuni Aktif (Full 42 Fitur)'}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -2345,356 +2345,361 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
 
-      {/* Bagian 1: Input Utama Pengguna (Wajib / Inti Prediksi) */}
-      <div className="p-3.5 rounded-md bg-white border border-[#161615]/20 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EAEAEA]">
-          <div className="flex items-center gap-2">
-            <span className="px-1.5 py-0.5 rounded bg-[#161615] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
-              UTAMA · WAJIB
-            </span>
-            <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
-              Input Utama Pengguna
-            </span>
+      {/* Split 2 Kolom: Kiri = Auto Fill (API Read-Only), Kanan = Fill Manual (Utama + Opsional + Calculate) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* KIRI: Auto Fill (Telemetri Live API · Read-Only) */}
+        <div className="lg:col-span-5 p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DCEAD9]">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
+              <span className="px-1.5 py-0.5 rounded bg-[#346538] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
+                AUTO FILL · API
+              </span>
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
+                Otomatis (Read-Only)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAutoSyncLive(true);
+                autoSyncLiveRef.current = true;
+                updateFormInput((p) => ({
+                  ...p,
+                  DXY_Index: macro.DXY_Index,
+                  USD_IDR_Rate: macro.USD_IDR_Rate,
+                  JPY_Vol_Idx: macro.JPY_Vol_Idx,
+                  IHSG_Composite: macro.IHSG_Composite,
+                  Basic_Living_Cost:
+                    livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
+                  Local_Temp_C: weather?.temperature_c ?? p.Local_Temp_C,
+                  Local_Humidity_Pct: weather?.humidity_pct ?? p.Local_Humidity_Pct,
+                  Rice_Price_IDR:
+                    livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ??
+                    p.Rice_Price_IDR,
+                  Egg_Price_IDR:
+                    livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ??
+                    p.Egg_Price_IDR,
+                  Inflation_CPI_Pct:
+                    livingBenchmark?.worldbank_cpi_pct ?? p.Inflation_CPI_Pct,
+                }));
+                void refreshLiveMacro(true);
+              }}
+              className="px-2 py-0.5 rounded text-[10px] font-mono bg-white text-[#346538] border border-[#BFE0C2] hover:border-[#346538] cursor-pointer"
+            >
+              Sync Live
+            </button>
           </div>
-          <span className="text-[10px] font-mono text-[#787774]">
-            {formInput.Monthly_Rent <= 0
-              ? 'Mode Non-Kost: hanya profil kemampuan finansial dasar'
-              : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
-              ? 'Mode Calon Baru: tanpa riwayat invoice / dunning DB'
-              : 'Parameter inti penentu skor risiko & kapasitas bayar'}
-          </span>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 text-[11px] font-mono">
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">KHL Bapanas</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">Beras &amp; Telur</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {formatIdr(formInput.Rice_Price_IDR ?? liveRiceInit)} · {formatIdr(formInput.Egg_Price_IDR ?? liveEggInit)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">CPI &amp; DXY</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                CPI {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}% · {formInput.DXY_Index.toFixed(2)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">FX · USD · EUR · SGD</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">UMK Real-Time · {activeUmkInfo.active_year}</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {formatIdr(activeUmkInfo.umk_semarang_idr)} · ${activeUmkInfo.umk_usd_equivalent.toFixed(0)}
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9]">
+              <div className="text-[10px] text-[#787774]">IHSG &amp; JPY Vol</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')} · {formInput.JPY_Vol_Idx.toFixed(2)}%
+              </div>
+            </div>
+            <div className="p-2.5 rounded bg-white border border-[#DCEAD9] sm:col-span-2 lg:col-span-1 xl:col-span-2">
+              <div className="text-[10px] text-[#787774]">Cuaca Lokal ({selectedLocation.province})</div>
+              <div className="font-semibold text-[#161615] tabular-nums mt-0.5">
+                {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · Kelembapan RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
+              </div>
+            </div>
+          </div>
+
+          {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 && (
+            <details className="pt-2 border-t border-[#DCEAD9] text-[10px] font-mono">
+              <summary className="cursor-pointer text-[#346538] font-semibold select-none hover:underline">
+                Rincian Keranjang KHL Bapanas ({livingBenchmark.commodities.length} Komoditas)
+              </summary>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                {livingBenchmark.commodities.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
+                  >
+                    <span>{c.name}</span>
+                    <span className="font-semibold">{formatIdr(c.price_today_idr)}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-              <span>Tarif Sewa Kamar / Bulan (Rp)</span>
-              <span className="text-[10px] font-mono text-[#787774]">0 = Non-Kost</span>
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Tarif Sewa per Bulan (Rp)"
-              min={0}
-              max={25000000}
-              value={formInput.Monthly_Rent}
-              onValueChange={(_, rent) => {
-                const inc = Number(customIncomeInput);
-                updateFormInput((p) => ({
-                  ...p,
-                  Monthly_Rent: rent,
-                  Income_Est: inc > 0 ? inc : p.Income_Est ?? activeUmkInfo.umk_semarang_idr,
-                }));
-              }}
-              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-              <span>Pendapatan / Uang Saku / Bln (Rp)</span>
+        {/* KANAN: Fill Manual (Utama Wajib + Opsional + Calculate) */}
+        <div className="lg:col-span-7 space-y-3">
+          <div className="p-3.5 rounded-md bg-white border border-[#161615]/20 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#EAEAEA]">
+              <div className="flex items-center gap-2">
+                <span className="px-1.5 py-0.5 rounded bg-[#161615] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
+                  FILL MANUAL · UTAMA
+                </span>
+                <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#161615] font-semibold">
+                  Input Utama Pengguna
+                </span>
+              </div>
               <span className="text-[10px] font-mono text-[#787774]">
-                Kosong = UMK {activeUmkInfo.active_year} ({formatIdr(activeUmkInfo.umk_semarang_idr)})
+                {formInput.Monthly_Rent <= 0
+                  ? 'Mode Non-Kost'
+                  : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
+                  ? 'Mode Calon Baru'
+                  : 'Wajib diisi'}
               </span>
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
-              min={0}
-              max={100000000}
-              allowEmpty
-              placeholder={`Kosong = Auto UMK ${formatIdr(activeUmkInfo.umk_semarang_idr)}`}
-              value={customIncomeInput}
-              onValueChange={(rawDigits, inc) => {
-                setCustomIncomeInput(rawDigits);
-                const effectiveInc =
-                  Number.isFinite(inc) && inc > 0 ? inc : activeUmkInfo.umk_semarang_idr;
-                updateFormInput((p) => ({
-                  ...p,
-                  Income_Est: effectiveInc,
-                }));
-              }}
-              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-            />
-          </div>
+            </div>
 
-          <div>
-            <label className="flex items-center justify-between gap-2 text-xs text-[#5C5B57] mb-1">
-              <span>Uang Jaminan / Deposit Kamar (Rp)</span>
-              <span className="text-[10px] font-mono text-[#787774]">applications.deposit</span>
-            </label>
-            <ThousandNumberInput
-              ariaLabel="Uang Jaminan atau Deposit Kamar (Rp)"
-              min={0}
-              max={50000000}
-              value={formInput.Deposit_IDR ?? 500000}
-              onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Deposit_IDR: v }))}
-              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-[#5C5B57] mb-1">Status Pekerjaan</label>
-            <select
-              aria-label="Status Pekerjaan Penghuni"
-              value={formInput.Occupation_Status ?? 'Pekerja Tetap'}
-              onChange={(e) =>
-                updateFormInput((p) => ({ ...p, Occupation_Status: e.target.value }))
-              }
-              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615]"
-            >
-              <option value="Pekerja Tetap">Pekerja Tetap</option>
-              <option value="Mahasiswa">Mahasiswa / Kuliah</option>
-              <option value="Freelance / Gig">Freelance / Gig</option>
-              <option value="Wirausaha">Wirausaha / UMKM</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[#5C5B57] mb-1">Sumber Dana Utama</label>
-            <select
-              aria-label="Sumber Dana Utama"
-              value={formInput.Funding_Source ?? 'Gaji Sendiri'}
-              onChange={(e) =>
-                updateFormInput((p) => ({ ...p, Funding_Source: e.target.value }))
-              }
-              className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615]"
-            >
-              <option value="Gaji Sendiri">Gaji Sendiri</option>
-              <option value="Kiriman Orang Tua">Kiriman Orang Tua</option>
-              <option value="Beasiswa">Beasiswa</option>
-              <option value="Campuran">Campuran</option>
-            </select>
-          </div>
-
-          {formInput.Monthly_Rent > 0 && (
-            <>
-              <div>
-                <label className="block text-xs text-[#5C5B57] mb-1">Tipe Kamar &amp; Kontrak</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    aria-label="Tipe Kamar"
-                    value={formInput.Room_Type}
-                    onChange={(e) => {
-                      const nextType = e.target.value;
-                      const appKwh = (artifacts.appliance_catalog ?? [])
-                        .filter((a) => selectedApplianceIds.includes(a.id))
-                        .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
-                      const baseKwh = nextType === 'Kamar AC' ? 185 : 65;
-                      updateFormInput((p) => ({
-                        ...p,
-                        Room_Type: nextType,
-                        Room_Size_Sqm: nextType === 'Kamar AC' ? 14 : 10.5,
-                        Monthly_Kwh_Estimate:
-                          p.Monthly_Rent > 0 ? Math.round((baseKwh + appKwh) * 10) / 10 : 0,
-                      }));
-                    }}
-                    className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
-                  >
-                    <option value="Kamar AC">Kamar AC</option>
-                    <option value="Non-AC">Non-AC</option>
-                  </select>
-                  <select
-                    aria-label="Status Tanda Tangan Kontrak"
-                    value={formInput.Contract_Signed ?? 1}
-                    onChange={(e) =>
-                      updateFormInput((p) => ({ ...p, Contract_Signed: Number(e.target.value) }))
-                    }
-                    className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
-                  >
-                    <option value={1}>TTD Kontrak Digital</option>
-                    <option value={0}>Belum TTD Kontrak</option>
-                  </select>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">
+                  Tarif Sewa Kamar / Bulan (Rp)
+                </label>
+                <ThousandNumberInput
+                  ariaLabel="Tarif Sewa per Bulan (Rp)"
+                  min={0}
+                  max={25000000}
+                  value={formInput.Monthly_Rent}
+                  onValueChange={(_, rent) => {
+                    const inc = Number(customIncomeInput);
+                    updateFormInput((p) => ({
+                      ...p,
+                      Monthly_Rent: rent,
+                      Income_Est: inc > 0 ? inc : p.Income_Est ?? activeUmkInfo.umk_semarang_idr,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                />
+                <span className="text-[10px] font-mono text-[#787774] mt-1">Isi 0 = Mode Non-Kost</span>
               </div>
 
-              {formInput.scoring_mode !== 'cold_start' &&
-                prediction.scoring_mode_used !== 'cold_start' && (
-                  <div>
-                    <label className="block text-xs text-[#5C5B57] mb-1">Model &amp; Golongan Listrik PLN</label>
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">
+                  Pendapatan / Uang Saku / Bln (Rp)
+                </label>
+                <ThousandNumberInput
+                  ariaLabel="Pendapatan atau Uang Saku per Bulan (Rp)"
+                  min={0}
+                  max={100000000}
+                  allowEmpty
+                  placeholder={`Kosong = Auto UMK ${formatIdr(activeUmkInfo.umk_semarang_idr)}`}
+                  value={customIncomeInput}
+                  onValueChange={(rawDigits, inc) => {
+                    setCustomIncomeInput(rawDigits);
+                    const effectiveInc =
+                      Number.isFinite(inc) && inc > 0 ? inc : activeUmkInfo.umk_semarang_idr;
+                    updateFormInput((p) => ({
+                      ...p,
+                      Income_Est: effectiveInc,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                />
+                <span className="text-[10px] font-mono text-[#787774] mt-1">
+                  Kosong = UMK {activeUmkInfo.active_year} ({formatIdr(activeUmkInfo.umk_semarang_idr)})
+                </span>
+              </div>
+
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">
+                  Uang Jaminan / Deposit Kamar (Rp)
+                </label>
+                <ThousandNumberInput
+                  ariaLabel="Uang Jaminan atau Deposit Kamar (Rp)"
+                  min={0}
+                  max={50000000}
+                  value={formInput.Deposit_IDR ?? 500000}
+                  onValueChange={(_, v) => updateFormInput((p) => ({ ...p, Deposit_IDR: v }))}
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">Status Pekerjaan</label>
+                <select
+                  aria-label="Status Pekerjaan Penghuni"
+                  value={formInput.Occupation_Status ?? 'Pekerja Tetap'}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({ ...p, Occupation_Status: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615]"
+                >
+                  <option value="Pekerja Tetap">Pekerja Tetap</option>
+                  <option value="Mahasiswa">Mahasiswa / Kuliah</option>
+                  <option value="Freelance / Gig">Freelance / Gig</option>
+                  <option value="Wirausaha">Wirausaha / UMKM</option>
+                </select>
+              </div>
+
+              <div className="flex flex-col">
+                <label className="block text-xs font-medium text-[#161615] mb-1">Sumber Dana Utama</label>
+                <select
+                  aria-label="Sumber Dana Utama"
+                  value={formInput.Funding_Source ?? 'Gaji Sendiri'}
+                  onChange={(e) =>
+                    updateFormInput((p) => ({ ...p, Funding_Source: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615]"
+                >
+                  <option value="Gaji Sendiri">Gaji Sendiri</option>
+                  <option value="Kiriman Orang Tua">Kiriman Orang Tua</option>
+                  <option value="Beasiswa">Beasiswa</option>
+                  <option value="Campuran">Campuran</option>
+                </select>
+              </div>
+
+              {formInput.Monthly_Rent > 0 && (
+                <>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">Tipe Kamar &amp; Kontrak</label>
                     <div className="grid grid-cols-2 gap-2">
                       <select
-                        aria-label="Model Listrik"
-                        value={formInput.Electricity_Model}
-                        onChange={(e) =>
-                          updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
-                        }
-                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                        aria-label="Tipe Kamar"
+                        value={formInput.Room_Type}
+                        onChange={(e) => {
+                          const nextType = e.target.value;
+                          const appKwh = (artifacts.appliance_catalog ?? [])
+                            .filter((a) => selectedApplianceIds.includes(a.id))
+                            .reduce((acc, a) => acc + a.est_kwh_per_month, 0);
+                          const baseKwh = nextType === 'Kamar AC' ? 185 : 65;
+                          updateFormInput((p) => ({
+                            ...p,
+                            Room_Type: nextType,
+                            Room_Size_Sqm: nextType === 'Kamar AC' ? 14 : 10.5,
+                            Monthly_Kwh_Estimate:
+                              p.Monthly_Rent > 0 ? Math.round((baseKwh + appKwh) * 10) / 10 : 0,
+                          }));
+                        }}
+                        className="w-full px-2 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
                       >
-                        <option value="Token Mandiri">Token Mandiri</option>
-                        <option value="All-in Tagihan Pemilik">All-in Pemilik</option>
+                        <option value="Kamar AC">Kamar AC</option>
+                        <option value="Non-AC">Non-AC</option>
                       </select>
                       <select
-                        aria-label="Golongan Tarif Listrik PLN"
-                        value={formInput.PLN_Tariff_Group ?? '1300VA_R1'}
+                        aria-label="Status Tanda Tangan Kontrak"
+                        value={formInput.Contract_Signed ?? 1}
                         onChange={(e) =>
-                          updateFormInput((p) => ({ ...p, PLN_Tariff_Group: e.target.value }))
+                          updateFormInput((p) => ({ ...p, Contract_Signed: Number(e.target.value) }))
                         }
-                        className="w-full px-2.5 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                        className="w-full px-2 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
                       >
-                        <option value="900VA_Subsidi">900VA Subsidi</option>
-                        <option value="900VA_RTM">900VA RTM</option>
-                        <option value="1300VA_R1">1.300VA R-1</option>
-                        <option value="2200VA_R1">2.200VA R-1</option>
-                        <option value="3500VA_R2">3.500VA+ R-2</option>
+                        <option value={1}>Sudah TTD</option>
+                        <option value={0}>Belum TTD</option>
                       </select>
                     </div>
                   </div>
-                )}
-            </>
-          )}
 
-          {formInput.Monthly_Rent > 0 &&
-            formInput.scoring_mode !== 'cold_start' &&
-            prediction.scoring_mode_used !== 'cold_start' && (
-            <>
-              <div>
-                <label className="block text-xs text-[#5C5B57] mb-1">Tagihan Belum Lunas / Telat (x)</label>
-                <input
-                  aria-label="Riwayat Telat Bayar (kali)"
-                  type="number"
-                  min={0}
-                  max={24}
-                  step={1}
-                  value={formInput.Late_History_Count}
-                  onChange={(e) =>
-                    updateFormInput((p) => ({
-                      ...p,
-                      Late_History_Count: Math.min(24, Math.max(0, Math.floor(Number(e.target.value) || 0))),
-                    }))
-                  }
-                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-[#5C5B57] mb-1">
-                  Lewat Jatuh Tempo (Hari · DueDate)
-                </label>
-                <input
-                  aria-label="Keterlambatan Melewati Jatuh Tempo (Hari)"
-                  type="number"
-                  min={0}
-                  max={60}
-                  step={1}
-                  value={formInput.Days_Past_Due ?? 0}
-                  onChange={(e) =>
-                    updateFormInput((p) => ({
-                      ...p,
-                      Days_Past_Due: Math.max(0, Math.min(60, Math.floor(Number(e.target.value) || 0))),
-                    }))
-                  }
-                  className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
-                />
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+                  {formInput.scoring_mode !== 'cold_start' &&
+                    prediction.scoring_mode_used !== 'cold_start' && (
+                      <div className="flex flex-col">
+                        <label className="block text-xs font-medium text-[#161615] mb-1">Model &amp; Golongan PLN</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            aria-label="Model Listrik"
+                            value={formInput.Electricity_Model}
+                            onChange={(e) =>
+                              updateFormInput((p) => ({ ...p, Electricity_Model: e.target.value }))
+                            }
+                            className="w-full px-2 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                          >
+                            <option value="Token Mandiri">Token</option>
+                            <option value="All-in Tagihan Pemilik">All-in</option>
+                          </select>
+                          <select
+                            aria-label="Golongan Tarif Listrik PLN"
+                            value={formInput.PLN_Tariff_Group ?? '1300VA_R1'}
+                            onChange={(e) =>
+                              updateFormInput((p) => ({ ...p, PLN_Tariff_Group: e.target.value }))
+                            }
+                            className="w-full px-2 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                          >
+                            <option value="900VA_Subsidi">900VA Sub</option>
+                            <option value="900VA_RTM">900VA RTM</option>
+                            <option value="1300VA_R1">1.300VA</option>
+                            <option value="2200VA_R1">2.200VA</option>
+                            <option value="3500VA_R2">3.500VA+</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                </>
+              )}
 
-      {/* Telemetri Live API: Terkunci Read-Only (Tidak Dapat Diubah Manual) */}
-      <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
-            <span className="px-1.5 py-0.5 rounded bg-[#346538] text-white text-[9px] font-mono font-semibold uppercase tracking-[0.06em]">
-              AUTO API
-            </span>
-            <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
-              Telemetri Live API (Read-Only · Terkunci)
-            </span>
+              {formInput.Monthly_Rent > 0 &&
+                formInput.scoring_mode !== 'cold_start' &&
+                prediction.scoring_mode_used !== 'cold_start' && (
+                <>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">Tagihan Belum Lunas / Telat (x)</label>
+                    <input
+                      aria-label="Riwayat Telat Bayar (kali)"
+                      type="number"
+                      min={0}
+                      max={24}
+                      step={1}
+                      value={formInput.Late_History_Count}
+                      onChange={(e) =>
+                        updateFormInput((p) => ({
+                          ...p,
+                          Late_History_Count: Math.min(24, Math.max(0, Math.floor(Number(e.target.value) || 0))),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                    />
+                  </div>
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-medium text-[#161615] mb-1">
+                      Lewat Jatuh Tempo (Hari)
+                    </label>
+                    <input
+                      aria-label="Keterlambatan Melewati Jatuh Tempo (Hari)"
+                      type="number"
+                      min={0}
+                      max={60}
+                      step={1}
+                      value={formInput.Days_Past_Due ?? 0}
+                      onChange={(e) =>
+                        updateFormInput((p) => ({
+                          ...p,
+                          Days_Past_Due: Math.max(0, Math.min(60, Math.floor(Number(e.target.value) || 0))),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setAutoSyncLive(true);
-              autoSyncLiveRef.current = true;
-              updateFormInput((p) => ({
-                ...p,
-                DXY_Index: macro.DXY_Index,
-                USD_IDR_Rate: macro.USD_IDR_Rate,
-                JPY_Vol_Idx: macro.JPY_Vol_Idx,
-                IHSG_Composite: macro.IHSG_Composite,
-                Basic_Living_Cost:
-                  livingBenchmark?.monthly_kost_living_idr ?? p.Basic_Living_Cost,
-                Local_Temp_C: weather?.temperature_c ?? p.Local_Temp_C,
-                Local_Humidity_Pct: weather?.humidity_pct ?? p.Local_Humidity_Pct,
-                Rice_Price_IDR:
-                  livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ??
-                  p.Rice_Price_IDR,
-                Egg_Price_IDR:
-                  livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ??
-                  p.Egg_Price_IDR,
-                Inflation_CPI_Pct:
-                  livingBenchmark?.worldbank_cpi_pct ?? p.Inflation_CPI_Pct,
-              }));
-              void refreshLiveMacro(true);
-            }}
-            className="px-2.5 py-0.5 rounded text-[10px] font-mono bg-white text-[#346538] border border-[#BFE0C2] hover:border-[#346538] cursor-pointer"
-          >
-            Sinkronkan Ulang Telemetri Live
-          </button>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-mono">
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto API · KHL Bapanas</div>
-            <div className="font-semibold text-[#161615] tabular-nums">
-              {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto API · Beras &amp; Telur</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {formatIdr(formInput.Rice_Price_IDR ?? liveRiceInit)} · {formatIdr(formInput.Egg_Price_IDR ?? liveEggInit)}
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto API · CPI &amp; DXY</div>
-            <div className="font-semibold text-[#161615] tabular-nums">
-              CPI {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}% · {formInput.DXY_Index.toFixed(2)}
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto FX · USD · EUR · SGD</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto UMK Real-Time · {activeUmkInfo.active_year}</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {formatIdr(activeUmkInfo.umk_semarang_idr)} · ${activeUmkInfo.umk_usd_equivalent.toFixed(0)}
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto API · IHSG &amp; JPY Vol</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              IHSG {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')} · {formInput.JPY_Vol_Idx.toFixed(2)}%
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto API · Cuaca {selectedLocation.province}</div>
-            <div className="font-semibold text-[#161615] tabular-nums">
-              {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
-            </div>
-          </div>
-        </div>
-
-        {livingBenchmark?.commodities && livingBenchmark.commodities.length > 0 && (
-          <div className="pt-2 border-t border-[#DCEAD9] flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
-            <span className="text-[#346538] font-semibold">
-              Keranjang KHL Bapanas ({livingBenchmark.commodities.length} Komoditas):
-            </span>
-            {livingBenchmark.commodities.map((c) => (
-              <span
-                key={c.id}
-                className="px-1.5 py-0.5 rounded bg-white border border-[#DCEAD9] text-[#161615] tabular-nums"
-              >
-                {c.name}: {formatIdr(c.price_today_idr)}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Bagian 2: Input Opsional & Parameter Lanjutan (Default Terisi Aman) */}
+          {/* Bagian 2 (Kanan): Input Opsional & Parameter Lanjutan (Default Terisi Aman) */}
       <div className="rounded-md border border-[#E5E5E0] bg-[#FBFBFA]">
         <button
           type="button"
@@ -3125,6 +3130,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <span>Calculate</span>
         )}
       </button>
+        </div>
+      </div>
     </form>
   );
 

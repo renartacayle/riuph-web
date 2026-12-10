@@ -1834,8 +1834,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         </div>
       </div>
       )}
+    </div>
+  );
 
-      {/* Bobot AI, Dekomposisi Hierarkis & Ringkasan Keuangan */}
+  const aiDecompositionPanel = (
       <div
         data-fox-surface="true"
         className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-4"
@@ -2103,7 +2105,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           )}
         />
       </div>
-    </div>
   );
 
   const simulatorFormPanel = (
@@ -3570,6 +3571,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           className="flex items-center gap-5 sm:gap-6 border-b border-[#E5E5E0] overflow-x-auto whitespace-nowrap"
         >
           {[
+            { id: 'simulator' as const, label: 'Kalkulasi', icon: Sliders },
             {
               id: 'overview' as const,
               label: `Data & Input Real (${(
@@ -3578,8 +3580,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               ).toLocaleString('id-ID')})`,
               icon: Database,
             },
-            { id: 'simulator' as const, label: 'User Input & Simulasi (Diblur)', icon: Sliders },
-            { id: 'dummy' as const, label: `Data Dummy (${dummyTierCounts.total})`, icon: Layers },
+            { id: 'dummy' as const, label: `Data Backtest (${dummyTierCounts.total})`, icon: Layers },
             ...(advancedMode
               ? [
                   { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
@@ -4224,7 +4225,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       onClick={() => setActiveTab('dummy')}
                       className="underline text-[#161615] hover:text-[#346538] cursor-pointer font-medium"
                     >
-                      Data Dummy ({dummyTierCounts.total})
+                      Data Backtest ({dummyTierCounts.total})
                     </button>
                     .
                   </>
@@ -4236,6 +4237,117 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 emptyMessage: 'Tidak ada data penghuni real yang sesuai filter pencarian.',
               })
             )}
+
+            {aiDecompositionPanel}
+
+            <section
+              data-fox-surface="true"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                    Simulasi Head-to-Head · Jaminan Deposit {formatIdr(depositComparison.rawDeposit)}
+                  </div>
+                  <h3 className="text-base font-semibold text-[#161615]">
+                    Perbandingan Risiko Tanpa Deposit vs Proteksi Deposit + Kontrak Digital KostKu
+                  </h3>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Deposit Standar Rp 500rb', dep: 500000 },
+                    { label: 'Deposit 1 Bln Sewa (Rp 1,5jt)', dep: 1500000 },
+                    { label: 'Deposit Full 2 Bln (Rp 3jt)', dep: 3000000 },
+                  ].map((preset) => {
+                    const active = (formInput.Deposit_IDR ?? 500000) === preset.dep;
+                    return (
+                      <button
+                        key={preset.dep}
+                        type="button"
+                        onClick={() =>
+                          updateFormInput((p) => ({
+                            ...p,
+                            Deposit_IDR: preset.dep,
+                            Contract_Signed: 1,
+                          }))
+                        }
+                        className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#161615] text-white border-[#161615]'
+                            : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  {
+                    title: 'Tanpa Deposit (Rp 0) + Kontrak Belum TTD',
+                    res: depositComparison.unprotected,
+                    badgeNote: '0x Proteksi Tunggakan',
+                  },
+                  {
+                    title: `Deposit ${formatIdr(depositComparison.rawDeposit)} + Kontrak Digital Signed`,
+                    res: depositComparison.protectedCase,
+                    badgeNote: `Proteksi ${(depositComparison.protectedCase.audit_metrics.deposit_coverage_ratio ?? 0).toFixed(2)}x Sewa`,
+                  },
+                ].map((side) => (
+                  <div
+                    key={side.title}
+                    className="p-4 rounded-lg bg-[#FBFBFA] border border-[#E5E5E0] space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#161615]">{side.title}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[side.res.tier_badge]}`}
+                      >
+                        {side.res.tier_title.split('(')[0].trim()}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-2xl font-semibold text-[#161615] tabular-nums">
+                        {side.res.prob_default_pct.toFixed(2)}%
+                      </span>
+                      <span className="text-[11px] font-mono text-[#5C5B57]">{side.badgeNote}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
+                      <div>
+                        Net Deposit:{' '}
+                        <strong className="text-[#161615]">
+                          {formatIdr(side.res.audit_metrics.net_deposit_idr ?? 0)}
+                        </strong>
+                      </div>
+                      <div>
+                        Kas Bebas Riil:{' '}
+                        <strong
+                          className={
+                            side.res.audit_metrics.discretionary_cash_idr < 0
+                              ? 'text-[#9F2F2D]'
+                              : 'text-[#346538]'
+                          }
+                        >
+                          {formatIdr(side.res.audit_metrics.discretionary_cash_idr)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="px-3 py-2 rounded bg-[#F7F6F3] border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Efek Proteksi Deposit {formatIdr(depositComparison.rawDeposit)} &amp; Kontrak Signed:
+                </span>
+                <strong className="text-[#346538]">
+                  Reduksi Risiko {depositComparison.deltaRiskPct >= 0 ? '-' : '+'}
+                  {Math.abs(depositComparison.deltaRiskPct).toFixed(2)}% poin
+                </strong>
+              </div>
+            </section>
           </div>
         )}
 
@@ -4646,115 +4758,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </button>
               </div>
             )}
-
-            <section
-              data-fox-surface="true"
-              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                    Simulasi Head-to-Head · Jaminan Deposit {formatIdr(depositComparison.rawDeposit)}
-                  </div>
-                  <h3 className="text-base font-semibold text-[#161615]">
-                    Perbandingan Risiko Tanpa Deposit vs Proteksi Deposit + Kontrak Digital KostKu
-                  </h3>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { label: 'Deposit Standar Rp 500rb', dep: 500000 },
-                    { label: 'Deposit 1 Bln Sewa (Rp 1,5jt)', dep: 1500000 },
-                    { label: 'Deposit Full 2 Bln (Rp 3jt)', dep: 3000000 },
-                  ].map((preset) => {
-                    const active = (formInput.Deposit_IDR ?? 500000) === preset.dep;
-                    return (
-                      <button
-                        key={preset.dep}
-                        type="button"
-                        onClick={() =>
-                          updateFormInput((p) => ({
-                            ...p,
-                            Deposit_IDR: preset.dep,
-                            Contract_Signed: 1,
-                          }))
-                        }
-                        className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[#161615] text-white border-[#161615]'
-                            : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  {
-                    title: 'Tanpa Deposit (Rp 0) + Kontrak Belum TTD',
-                    res: depositComparison.unprotected,
-                    badgeNote: '0x Proteksi Tunggakan',
-                  },
-                  {
-                    title: `Deposit ${formatIdr(depositComparison.rawDeposit)} + Kontrak Digital Signed`,
-                    res: depositComparison.protectedCase,
-                    badgeNote: `Proteksi ${(depositComparison.protectedCase.audit_metrics.deposit_coverage_ratio ?? 0).toFixed(2)}x Sewa`,
-                  },
-                ].map((side) => (
-                  <div
-                    key={side.title}
-                    className="p-4 rounded-lg bg-[#FBFBFA] border border-[#E5E5E0] space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#161615]">{side.title}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[side.res.tier_badge]}`}
-                      >
-                        {side.res.tier_title.split('(')[0].trim()}
-                      </span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-2xl font-semibold text-[#161615] tabular-nums">
-                        {side.res.prob_default_pct.toFixed(2)}%
-                      </span>
-                      <span className="text-[11px] font-mono text-[#5C5B57]">{side.badgeNote}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAEAEA] text-[11px] font-mono text-[#5C5B57]">
-                      <div>
-                        Net Deposit:{' '}
-                        <strong className="text-[#161615]">
-                          {formatIdr(side.res.audit_metrics.net_deposit_idr ?? 0)}
-                        </strong>
-                      </div>
-                      <div>
-                        Kas Bebas Riil:{' '}
-                        <strong
-                          className={
-                            side.res.audit_metrics.discretionary_cash_idr < 0
-                              ? 'text-[#9F2F2D]'
-                              : 'text-[#346538]'
-                          }
-                        >
-                          {formatIdr(side.res.audit_metrics.discretionary_cash_idr)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="px-3 py-2 rounded bg-[#F7F6F3] border border-[#E5E5E0] text-[11px] font-mono text-[#5C5B57] flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  Efek Proteksi Deposit {formatIdr(depositComparison.rawDeposit)} &amp; Kontrak Signed:
-                </span>
-                <strong className="text-[#346538]">
-                  Reduksi Risiko {depositComparison.deltaRiskPct >= 0 ? '-' : '+'}
-                  {Math.abs(depositComparison.deltaRiskPct).toFixed(2)}% poin
-                </strong>
-              </div>
-            </section>
 
             {artifacts.appliance_catalog && artifacts.appliance_catalog.length > 0 && (
               <section

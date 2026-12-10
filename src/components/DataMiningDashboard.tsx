@@ -2318,31 +2318,28 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E5E0]">
-          <span className="text-[10px] font-mono text-[#787774] mr-1">Mode Model:</span>
-          {(
-            [
-              { id: 'auto', label: 'Auto (Deteksi 0 Riwayat)' },
-              { id: 'full_db', label: 'Full 36 Fitur DB KostKu' },
-              { id: 'cold_start', label: 'Fallback Tanpa Data KostKu (Makro + Affordability)' },
-            ] as const
-          ).map((m) => {
-            const active = (formInput.scoring_mode ?? 'auto') === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => updateFormInput((p) => ({ ...p, scoring_mode: m.id }))}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[#346538] text-white border-[#346538]'
-                    : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
-                }`}
-              >
-                {m.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E5E0]">
+          <label className="inline-flex items-center gap-2 text-[11px] font-mono text-[#5C5B57] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={formInput.scoring_mode === 'cold_start'}
+              onChange={(e) =>
+                updateFormInput((p) => ({
+                  ...p,
+                  scoring_mode: e.target.checked ? 'cold_start' : 'auto',
+                }))
+              }
+              className="accent-[#161615] cursor-pointer"
+            />
+            <span>
+              <strong className="text-[#161615]">Opsional:</strong> Paksa Mode Calon Baru (Tanpa Data KostKu)
+            </span>
+          </label>
+          <span className="text-[10px] font-mono text-[#787774]">
+            {formInput.scoring_mode === 'cold_start'
+              ? 'Aktif: Mode Calon Baru'
+              : 'Default: Auto (Sesuai input)'}
+          </span>
         </div>
       </div>
 
@@ -2719,7 +2716,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             </span>
           </span>
           <span className="text-[10px] text-[#5C5B57] font-semibold">
-            {showAdvancedDbInputs ? '− Tutup Opsional' : '+ Buka 17 Field Opsional & Elektronik'}
+            {showAdvancedDbInputs ? '− Tutup Opsional' : '+ Buka 17 Field Opsional'}
           </span>
         </button>
 
@@ -2768,51 +2765,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   />
                 </div>
               </div>
-
-              {formInput.Monthly_Rent > 0 &&
-                formInput.scoring_mode !== 'cold_start' &&
-                prediction.scoring_mode_used !== 'cold_start' &&
-                artifacts.appliance_catalog &&
-                artifacts.appliance_catalog.length > 0 && (
-                  <div className="pt-2 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[#5C5B57]">
-                        Elektronik Tambahan Bawaan User (Opsional · applianceCatalog)
-                      </span>
-                      <span className="text-[10px] font-mono text-[#161615] tabular-nums">
-                        {formInput.Declared_Appliances_Count ?? 0} Unit · +{formatIdr(formInput.Appliance_Extra_Fee_IDR ?? 0)}/bln
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {artifacts.appliance_catalog.map((app) => {
-                        const checked = selectedApplianceIds.includes(app.id);
-                        return (
-                          <label
-                            key={app.id}
-                            className={`flex items-start gap-2 p-2 rounded-md border text-xs cursor-pointer transition-colors ${
-                              checked
-                                ? 'bg-[#F7F6F3] border-[#161615]'
-                                : 'bg-white border-[#D8D7D2] hover:border-[#161615]'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleApplianceItem(app.id)}
-                              className="mt-0.5 accent-[#161615] cursor-pointer"
-                            />
-                            <span className="leading-tight">
-                              <span className="block font-medium text-[#161615]">{app.name}</span>
-                              <span className="block text-[10px] font-mono text-[#5C5B57] mt-0.5">
-                                +{app.est_kwh_per_month} kWh · {formatIdr(app.default_fee_monthly)}/bln
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
             </div>
 
             {/* Sub-grup B: Riwayat Kontrak, Pembayaran & Operasional KostKu */}
@@ -3133,6 +3085,77 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       </button>
         </div>
       </div>
+
+      {formInput.Monthly_Rent > 0 &&
+        formInput.scoring_mode !== 'cold_start' &&
+        prediction.scoring_mode_used !== 'cold_start' &&
+        artifacts.appliance_catalog &&
+        artifacts.appliance_catalog.length > 0 && (
+          <div className="pt-4 border-t border-[#E5E5E0] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                  Opsional · applianceCatalog (db.json)
+                </div>
+                <h3 className="text-sm font-semibold text-[#161615]">
+                  Katalog Elektronik Tambahan Kamar &amp; Estimasi Beban kWh (Klik Baris untuk Toggle)
+                </h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#161615] border border-[#E5E5E0] tabular-nums">
+                {formInput.Declared_Appliances_Count ?? 0} Unit Terpasang · +{formatIdr(formInput.Appliance_Extra_Fee_IDR ?? 0)}/bln
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
+                    <th className="py-2 pr-3">Perangkat Elektronik</th>
+                    <th className="py-2 px-3 text-right">Daya (Watt)</th>
+                    <th className="py-2 px-3 text-right">Est. Beban Listrik</th>
+                    <th className="py-2 px-3 text-right">Biaya Bulanan KostKu</th>
+                    <th className="py-2 pl-3 text-right">Status di Simulasi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EAEAEA]">
+                  {artifacts.appliance_catalog.map((item) => {
+                    const isSelected = selectedApplianceIds.includes(item.id);
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => toggleApplianceItem(item.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? 'bg-[#F7F6F3]' : 'hover:bg-[#FBFBFA]'
+                        }`}
+                      >
+                        <td className="py-2.5 pr-3 font-medium text-[#161615]">{item.name}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
+                          {item.watt} W ({item.hours_per_day}j/hr)
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
+                          +{item.est_kwh_per_month} kWh/bln
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums">
+                          {formatIdr(item.default_fee_monthly)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                              isSelected
+                                ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
+                                : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
+                            }`}
+                          >
+                            {isSelected ? '✓ Terpasang di Kamar' : '+ Tambah'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
     </form>
   );
 
@@ -4757,76 +4780,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   Tutup
                 </button>
               </div>
-            )}
-
-            {artifacts.appliance_catalog && artifacts.appliance_catalog.length > 0 && (
-              <section
-                data-fox-surface="true"
-                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                      Referensi Tabel Nyata KostKu · applianceCatalog (db.json)
-                    </div>
-                    <h3 className="text-base font-semibold text-[#161615]">
-                      Katalog Elektronik Tambahan Kamar &amp; Estimasi Beban kWh (Klik Baris untuk Toggle)
-                    </h3>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
-                    {artifacts.appliance_catalog.length} Perangkat Aktif DB KostKu
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
-                        <th className="py-2 pr-3">Perangkat Elektronik</th>
-                        <th className="py-2 px-3 text-right">Daya (Watt)</th>
-                        <th className="py-2 px-3 text-right">Est. Beban Listrik</th>
-                        <th className="py-2 px-3 text-right">Biaya Bulanan KostKu</th>
-                        <th className="py-2 pl-3 text-right">Status di Simulasi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EAEAEA]">
-                      {artifacts.appliance_catalog.map((item) => {
-                        const isSelected = selectedApplianceIds.includes(item.id);
-                        return (
-                          <tr
-                            key={item.id}
-                            onClick={() => toggleApplianceItem(item.id)}
-                            className={`cursor-pointer transition-colors ${
-                              isSelected ? 'bg-[#F7F6F3]' : 'hover:bg-[#FBFBFA]'
-                            }`}
-                          >
-                            <td className="py-2.5 pr-3 font-medium text-[#161615]">{item.name}</td>
-                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
-                              {item.watt} W ({item.hours_per_day}j/hr)
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-[#5C5B57] tabular-nums">
-                              +{item.est_kwh_per_month} kWh/bln
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#161615] tabular-nums">
-                              {formatIdr(item.default_fee_monthly)}
-                            </td>
-                            <td className="py-2.5 pl-3 text-right whitespace-nowrap">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                                  isSelected
-                                    ? 'bg-[#EEF5EE] text-[#346538] border-[#CFE3D0]'
-                                    : 'bg-[#F7F6F3] text-[#787774] border-[#E5E5E0]'
-                                }`}
-                              >
-                                {isSelected ? '✓ Terpasang di Kamar' : '+ Tambah'}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
             )}
 
             <VerificationLogPanel

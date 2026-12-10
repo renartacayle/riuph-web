@@ -444,11 +444,18 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   }, []);
 
   const probePythonBackend = useCallback(async (baseUrl: string) => {
-    const candidates = Array.from(new Set([baseUrl, DEFAULT_PYTHON_API, LOCAL_PYTHON_API]));
+    const isLocalHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const candidates = Array.from(
+      new Set(
+        [baseUrl, DEFAULT_PYTHON_API, isLocalHost ? LOCAL_PYTHON_API : ''].filter(Boolean)
+      )
+    );
     for (const candidate of candidates) {
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 3200);
+        const timer = setTimeout(() => ctrl.abort(), 8000);
         const resp = await fetch(`${candidate.replace(/\/$/, '')}/api/diagnostics`, {
           signal: ctrl.signal,
         });

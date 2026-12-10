@@ -221,7 +221,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [showApiConfig, setShowApiConfig] = useState<boolean>(false);
   const [adminTokenInput, setAdminTokenInput] = useState<string>('');
   const [showAllAiWeights, setShowAllAiWeights] = useState<boolean>(false);
-  const [showAdvancedDbInputs, setShowAdvancedDbInputs] = useState<boolean>(false);
+  const [showAdvancedDbInputs, setShowAdvancedDbInputs] = useState<boolean>(true);
   const [selectedApplianceIds, setSelectedApplianceIds] = useState<string[]>([]);
   const [lastSyncNotice, setLastSyncNotice] = useState<string | null>(null);
   const [verificationStats, setVerificationStats] = useState<{
@@ -2506,13 +2506,13 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           )}
       </div>
 
-      {/* Nilai Otomatis Sistem: Ditampilkan Nilainya Saja (READ-ONLY · Tanpa Kotak Input User) */}
+      {/* Telemetri Live API: Terkunci Read-Only (Tidak Dapat Diubah Manual) */}
       <div className="p-3.5 rounded-md bg-[#EEF5EE] border border-[#CFE3D0] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#346538] animate-pulse" />
             <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.04em] text-[#346538]">
-              Nilai Otomatis Sistem (Read-Only · API Live &amp; DB KostKu)
+              Telemetri Live API (Read-Only · Terkunci dari Sumber Resmi)
             </span>
           </div>
           <button
@@ -2590,28 +2590,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
             </div>
           </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto DB · Kontrak &amp; Lunas</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {formInput.Contract_Duration_Months ?? 6} bln · Huni {formInput.Tenure_Months ?? 6} bln · {formInput.Paid_Invoices_Count ?? 0}x Lunas
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto DB · IoT, Kunci &amp; Review</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {formInput.Monthly_Kwh_Estimate ?? 0} kWh · {formInput.SmartLock_Access_Count ?? 0}x · ★{(formInput.Facility_Review_Score ?? 4.5).toFixed(1)}
-            </div>
-          </div>
-          <div className="p-2 rounded bg-white border border-[#DCEAD9]">
-            <div className="text-[#787774]">Auto DB · Kantin, Tamu &amp; Denda</div>
-            <div className="font-semibold text-[#161615] tabular-nums truncate">
-              {formInput.Payment_Channel ?? 'QRIS'} · {formatIdr(formInput.Daily_Late_Fee_IDR ?? KOSTKU_DEFAULT_DAILY_LATE_FEE_IDR)}/hr · {formInput.Overnight_Guest_Nights ?? 0} mlm
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* Collapsible Optional Override untuk Parameter DB Lanjutan */}
+      {/* Input Manual Parameter Operasional KostKu (Terbuka Default) */}
       <div className="rounded-md border border-[#E5E5E0] bg-[#FBFBFA]">
         <button
           type="button"
@@ -2620,11 +2602,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         >
           <span>
             {showAdvancedDbInputs
-              ? '− Tutup Override Manual Parameter DB Lanjutan'
-              : '+ Buka Override Manual Parameter DB Lanjutan (Opsional · Sudah Auto-Isi DB)'}
+              ? '− Tutup Input Manual Parameter Operasional KostKu (12 Field)'
+              : '+ Buka Input Manual Parameter Operasional KostKu (12 Field)'}
           </span>
           <span className="text-[10px] text-[#787774]">
-            {showAdvancedDbInputs ? 'Tampilkan ringkas' : '12 field DB KostKu'}
+            {showAdvancedDbInputs ? 'Sembunyikan' : 'Tampilkan 12 field manual'}
           </span>
         </button>
 

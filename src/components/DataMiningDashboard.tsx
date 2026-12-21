@@ -983,6 +983,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           tier_title: res.tier_title,
           tier_badge: res.tier_badge,
           engine: res.engine,
+          input_payload: payload,
         }),
       })
         .then(async (resp) => {

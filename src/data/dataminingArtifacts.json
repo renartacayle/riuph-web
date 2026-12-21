@@ -37585,5 +37585,1536 @@
       "combined_volume_idr": 9008200937960046
     },
     "caveat": "Backtest label pembayaran per penghuni pada DB KostKu memiliki N=5 record berlabel tegas (1 produksi terverifikasi); oleh karena itu validasi statistik besar manusia asli tetap bertumpu pada UCI 30,000 debitur."
+  },
+  "kmeans_clusters": {
+    "algorithm": "K-Means (k=4, n_init=10) + PCA 2D Projection",
+    "sample_size": 3000,
+    "features_used": [
+      "Bill_to_Income_Ratio",
+      "Discretionary_Cash",
+      "Late_History_Count",
+      "Days_Past_Due",
+      "Deposit_Coverage_Ratio",
+      "SmartLock_Access_Count",
+      "Monthly_Kwh_Estimate",
+      "Macro_Stress_Idx"
+    ],
+    "silhouette_score": 0.1778,
+    "pca_explained_variance_pct": [
+      27.31,
+      22.64
+    ],
+    "clusters": [
+      {
+        "cluster_id": 0,
+        "label": "C0 · Likuiditas Kuat & Disiplin",
+        "count": 523,
+        "share_pct": 17.43,
+        "default_rate_pct": 7.65,
+        "avg_income_idr": 6334369,
+        "avg_rent_idr": 999331,
+        "avg_bill_to_income": 0.166,
+        "avg_discretionary_cash_idr": 3222957,
+        "avg_dpd": 4.18,
+        "avg_late_history": 0.86,
+        "centroid_pca": [
+          -0.392,
+          2.063
+        ]
+      },
+      {
+        "cluster_id": 1,
+        "label": "C1 · Moderat / Pengguna AC Stabil",
+        "count": 1055,
+        "share_pct": 35.17,
+        "default_rate_pct": 26.54,
+        "avg_income_idr": 2580481,
+        "avg_rent_idr": 1043934,
+        "avg_bill_to_income": 0.491,
+        "avg_discretionary_cash_idr": -185654,
+        "avg_dpd": 2.75,
+        "avg_late_history": 0.51,
+        "centroid_pca": [
+          -0.851,
+          -0.379
+        ]
+      },
+      {
+        "cluster_id": 2,
+        "label": "C2 · Tekanan Kas & Margin Tipis",
+        "count": 771,
+        "share_pct": 25.7,
+        "default_rate_pct": 51.1,
+        "avg_income_idr": 3155509,
+        "avg_rent_idr": 1585603,
+        "avg_bill_to_income": 0.684,
+        "avg_discretionary_cash_idr": -516330,
+        "avg_dpd": 3.67,
+        "avg_late_history": 0.69,
+        "centroid_pca": [
+          -0.456,
+          -0.791
+        ]
+      },
+      {
+        "cluster_id": 3,
+        "label": "C3 · Risiko Tinggi (Defisit / Telat)",
+        "count": 651,
+        "share_pct": 21.7,
+        "default_rate_pct": 79.26,
+        "avg_income_idr": 3183336,
+        "avg_rent_idr": 1245929,
+        "avg_bill_to_income": 0.513,
+        "avg_discretionary_cash_idr": 16296,
+        "avg_dpd": 11.76,
+        "avg_late_history": 3.21,
+        "centroid_pca": [
+          2.234,
+          -0.105
+        ]
+      }
+    ],
+    "points": [
+      {
+        "x": -1.083,
+        "y": -2.091,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.473,
+        "y": -2.81,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.543,
+        "y": -0.875,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.382,
+        "y": -0.518,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.341,
+        "y": -0.105,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.775,
+        "y": 0.169,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.805,
+        "y": 2.637,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.257,
+        "y": -0.926,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 2.36,
+        "y": 0.026,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 2.442,
+        "y": 0.28,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.075,
+        "y": 0.766,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.009,
+        "y": -0.793,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.307,
+        "y": -0.329,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 1.058,
+        "y": 0.897,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 1.052,
+        "y": 0.601,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": -1.888,
+        "y": 1.014,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.321,
+        "y": 1.699,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 0.841,
+        "y": 0.309,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.448,
+        "y": 0.5,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.272,
+        "y": 6.252,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.193,
+        "y": -0.83,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.299,
+        "y": 0.781,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.025,
+        "y": 0.364,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.954,
+        "y": -0.201,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.793,
+        "y": 0.148,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.937,
+        "y": -0.301,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 1.416,
+        "y": -1.213,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.736,
+        "y": 0.78,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.948,
+        "y": 1.145,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.02,
+        "y": 0.028,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.645,
+        "y": 0.657,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.585,
+        "y": -1.357,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -0.771,
+        "y": -0.191,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 0.808,
+        "y": -0.577,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.48,
+        "y": -5.415,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.765,
+        "y": 0.871,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.946,
+        "y": 1.607,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 0.956,
+        "y": 0.457,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": -0.718,
+        "y": -0.925,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.535,
+        "y": -1.084,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.616,
+        "y": 0.44,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.207,
+        "y": -0.381,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.792,
+        "y": -0.605,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.404,
+        "y": 0.552,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": -1.636,
+        "y": -0.992,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.758,
+        "y": 0.532,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.075,
+        "y": 0.022,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 0.269,
+        "y": -1.648,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.834,
+        "y": -5.264,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.095,
+        "y": -0.107,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.278,
+        "y": 0.403,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.87,
+        "y": -0.144,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 0.207,
+        "y": -0.497,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 4.246,
+        "y": 0.902,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.288,
+        "y": -2.007,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.374,
+        "y": -1.676,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -2.362,
+        "y": 3.46,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 0.016,
+        "y": -1.552,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.694,
+        "y": -1.126,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.242,
+        "y": 1.712,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.951,
+        "y": 0.135,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.904,
+        "y": -2.296,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.402,
+        "y": -0.313,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.244,
+        "y": -1.833,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.403,
+        "y": -1.357,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.01,
+        "y": -1.181,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.027,
+        "y": -0.264,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.524,
+        "y": 1.644,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.567,
+        "y": -0.217,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.571,
+        "y": 1.587,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 0.151,
+        "y": -0.504,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 2.288,
+        "y": 3.463,
+        "cluster": 0,
+        "payment_status": 1
+      },
+      {
+        "x": 0.979,
+        "y": -1.128,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.387,
+        "y": -0.388,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 0.583,
+        "y": 1.178,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.112,
+        "y": -0.324,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.725,
+        "y": 0.275,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 2.811,
+        "y": -1.436,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.452,
+        "y": -0.967,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 1.371,
+        "y": -0.225,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.192,
+        "y": 0.022,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.354,
+        "y": -0.748,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.615,
+        "y": 2.395,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.824,
+        "y": 2.159,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.56,
+        "y": -0.763,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 2.01,
+        "y": -0.101,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.497,
+        "y": -0.407,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -2.142,
+        "y": 0.179,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -2.163,
+        "y": 0.43,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 3.594,
+        "y": 1.8,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.344,
+        "y": 0.311,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.25,
+        "y": 2.55,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.016,
+        "y": 0.045,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.067,
+        "y": -0.795,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.601,
+        "y": -1.307,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 0.036,
+        "y": -0.132,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.017,
+        "y": 0.663,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.84,
+        "y": 0.81,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.195,
+        "y": -0.345,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.896,
+        "y": -0.072,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.228,
+        "y": -0.673,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.653,
+        "y": 2.359,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.852,
+        "y": -1.406,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -0.339,
+        "y": 0.168,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -0.437,
+        "y": -0.797,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.326,
+        "y": -0.758,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.148,
+        "y": -0.158,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 2.813,
+        "y": -1.059,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 3.983,
+        "y": 0.694,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.747,
+        "y": -0.723,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.304,
+        "y": -0.47,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.735,
+        "y": 2.55,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.039,
+        "y": 0.681,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.041,
+        "y": -1.074,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 0.663,
+        "y": -0.058,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 1.627,
+        "y": -0.266,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.297,
+        "y": 3.065,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 3.833,
+        "y": 0.194,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.277,
+        "y": 0.425,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.008,
+        "y": -0.853,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.385,
+        "y": 0.583,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.772,
+        "y": -2.76,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.781,
+        "y": 0.557,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 0.121,
+        "y": -0.862,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -0.349,
+        "y": -0.206,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.261,
+        "y": -0.227,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.597,
+        "y": -1.936,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 3.013,
+        "y": 2.371,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.823,
+        "y": -1.12,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 3.045,
+        "y": 0.052,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 3.251,
+        "y": -2.238,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.365,
+        "y": -0.88,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.303,
+        "y": -0.921,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.952,
+        "y": 0.355,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 3.561,
+        "y": -0.712,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.386,
+        "y": -0.702,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 1.073,
+        "y": -1.087,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 3.485,
+        "y": -0.125,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.825,
+        "y": -4.024,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.996,
+        "y": 0.073,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 2.615,
+        "y": -0.844,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.572,
+        "y": -0.749,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.043,
+        "y": -0.499,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 2.248,
+        "y": -1.182,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.116,
+        "y": 0.356,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.552,
+        "y": 2.762,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 0.371,
+        "y": 0.987,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.054,
+        "y": -0.699,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.795,
+        "y": 0.39,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 0.727,
+        "y": 3.238,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.958,
+        "y": -3.085,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 0.408,
+        "y": 1.273,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.758,
+        "y": -0.512,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 0.412,
+        "y": 0.005,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.691,
+        "y": 1.465,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -2.101,
+        "y": 0.993,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -2.046,
+        "y": -0.098,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.89,
+        "y": 0.576,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.626,
+        "y": -0.434,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.002,
+        "y": 0.088,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.534,
+        "y": 0.437,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 3.438,
+        "y": -0.761,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.5,
+        "y": 0.713,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.564,
+        "y": 0.76,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 3.081,
+        "y": -0.076,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 2.697,
+        "y": -1.778,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.853,
+        "y": 0.442,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.246,
+        "y": -1.54,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.267,
+        "y": -0.957,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.308,
+        "y": 3.738,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.154,
+        "y": 1.612,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -1.662,
+        "y": 0.152,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.721,
+        "y": -1.008,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": 0.411,
+        "y": -1.383,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.541,
+        "y": 0.386,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.926,
+        "y": -0.706,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.301,
+        "y": 0.873,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.24,
+        "y": 0.477,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.984,
+        "y": 0.675,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.783,
+        "y": 0.832,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.778,
+        "y": 0.01,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.468,
+        "y": 0.102,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.517,
+        "y": -0.929,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.43,
+        "y": -0.752,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 3.193,
+        "y": -1.095,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.227,
+        "y": 1.233,
+        "cluster": 0,
+        "payment_status": 1
+      },
+      {
+        "x": -0.93,
+        "y": 0.878,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.614,
+        "y": -0.613,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.695,
+        "y": -3.018,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.329,
+        "y": -0.857,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.931,
+        "y": 1.831,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 1.125,
+        "y": -0.164,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.575,
+        "y": -0.779,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.193,
+        "y": -0.718,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.911,
+        "y": 0.242,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.684,
+        "y": -1.513,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 2.437,
+        "y": 1.301,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.076,
+        "y": -0.236,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.168,
+        "y": 0.11,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": -0.445,
+        "y": 0.618,
+        "cluster": 0,
+        "payment_status": 1
+      },
+      {
+        "x": 2.244,
+        "y": -1.08,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.045,
+        "y": -0.644,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.901,
+        "y": -3.371,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.729,
+        "y": -1.325,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.77,
+        "y": 0.837,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -1.692,
+        "y": -0.74,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 0.726,
+        "y": 0.658,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 0.353,
+        "y": -0.732,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": -0.919,
+        "y": 0.102,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.249,
+        "y": -1.032,
+        "cluster": 1,
+        "payment_status": 1
+      },
+      {
+        "x": -1.158,
+        "y": -0.237,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.377,
+        "y": -2.015,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -1.255,
+        "y": -0.99,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 3.575,
+        "y": 0.196,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.842,
+        "y": -0.215,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": 4.173,
+        "y": 0.199,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.612,
+        "y": -0.294,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 0.185,
+        "y": 0.605,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 2.384,
+        "y": -0.744,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -1.251,
+        "y": -0.246,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 1.831,
+        "y": -3.459,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -2.145,
+        "y": -0.699,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 2.114,
+        "y": 1.852,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": -0.126,
+        "y": 0.412,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": 2.39,
+        "y": 0.587,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.158,
+        "y": -1.779,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": -0.84,
+        "y": -0.077,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.019,
+        "y": -0.711,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 0.292,
+        "y": -0.443,
+        "cluster": 2,
+        "payment_status": 0
+      },
+      {
+        "x": 1.464,
+        "y": -0.46,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.959,
+        "y": 0.624,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 2.13,
+        "y": 0.359,
+        "cluster": 3,
+        "payment_status": 1
+      },
+      {
+        "x": 1.623,
+        "y": 1.09,
+        "cluster": 3,
+        "payment_status": 0
+      },
+      {
+        "x": 0.392,
+        "y": -0.942,
+        "cluster": 2,
+        "payment_status": 1
+      },
+      {
+        "x": -0.442,
+        "y": -0.752,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -1.161,
+        "y": 1.212,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": -0.674,
+        "y": 0.755,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.815,
+        "y": 0.25,
+        "cluster": 1,
+        "payment_status": 0
+      },
+      {
+        "x": -0.42,
+        "y": 1.182,
+        "cluster": 0,
+        "payment_status": 0
+      },
+      {
+        "x": 3.533,
+        "y": 0.667,
+        "cluster": 3,
+        "payment_status": 1
+      }
+    ]
   }
 }

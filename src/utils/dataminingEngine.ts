@@ -758,6 +758,33 @@ export interface DataminingArtifacts {
     };
     caveat: string;
   };
+  kmeans_clusters?: {
+    algorithm: string;
+    sample_size: number;
+    features_used: string[];
+    silhouette_score: number;
+    pca_explained_variance_pct: number[];
+    clusters: Array<{
+      cluster_id: number;
+      label: string;
+      count: number;
+      share_pct: number;
+      default_rate_pct: number;
+      avg_income_idr: number;
+      avg_rent_idr: number;
+      avg_bill_to_income: number;
+      avg_discretionary_cash_idr: number;
+      avg_dpd: number;
+      avg_late_history: number;
+      centroid_pca: [number, number];
+    }>;
+    points: Array<{
+      x: number;
+      y: number;
+      cluster: number;
+      payment_status: number;
+    }>;
+  };
 }
 
 export interface PredictionResult {

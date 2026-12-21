@@ -249,6 +249,18 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [pythonOnline, setPythonOnline] = useState<boolean>(false);
   const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
+  const [kmeansLabeledView, setKmeansLabeledView] = useState<boolean>(false);
+  const [chatInput, setChatInput] = useState<string>('');
+  const [chatLoading, setChatLoading] = useState<boolean>(false);
+  const [chatMessages, setChatMessages] = useState<
+    Array<{ role: 'user' | 'assistant'; text: string; engine?: string }>
+  >([
+    {
+      role: 'assistant',
+      text: 'Halo! Saya Asisten AI Proyek KostKu (Gemma / Grounded Project RAG). Tanyakan apa saja tentang arsitektur Hierarchy ML, K-Means cluster, sumber data real-time, sitasi makalah, atau hasil simulasi aktif.',
+      engine: 'KostKu Grounded Project Assistant',
+    },
+  ]);
 
   // Live Macro & Weather state
   const [macro, setMacro] = useState<MacroSnapshot>(
@@ -4586,6 +4598,178 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </strong>
               </div>
             </section>
+
+            {/* Visualisasi K-Means Clustering: Tanpa Label vs Berlabel */}
+            {artifacts.kmeans_clusters && artifacts.kmeans_clusters.clusters?.length > 0 && (
+              <section
+                data-fox-surface="true"
+                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                      Data Understanding · {artifacts.kmeans_clusters.algorithm} · Silhouette{' '}
+                      {artifacts.kmeans_clusters.silhouette_score.toFixed(4)}
+                    </div>
+                    <h3 className="text-base font-semibold text-[#161615]">
+                      Visualisasi Klaster K-Means: Tanpa Label (Unsupervised) vs Berlabel (Payment_Status)
+                    </h3>
+                  </div>
+                  <div className="inline-flex rounded-md border border-[#E5E5E0] bg-[#F7F6F3] p-0.5 text-[11px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => setKmeansLabeledView(false)}
+                      className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                        !kmeansLabeledView
+                          ? 'bg-[#161615] text-white'
+                          : 'text-[#5C5B57] hover:text-[#161615]'
+                      }`}
+                    >
+                      Tanpa Label (K-Means)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKmeansLabeledView(true)}
+                      className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                        kmeansLabeledView
+                          ? 'bg-[#161615] text-white'
+                          : 'text-[#5C5B57] hover:text-[#161615]'
+                      }`}
+                    >
+                      Berlabel (Lunas vs Nunggak)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                  <div className="lg:col-span-6 p-3 rounded-md bg-[#FBFBFA] border border-[#E5E5E0]">
+                    {(() => {
+                      const pts = artifacts.kmeans_clusters?.points ?? [];
+                      const xs = pts.map((p) => p.x);
+                      const ys = pts.map((p) => p.y);
+                      const minX = Math.min(...xs, -3);
+                      const maxX = Math.max(...xs, 4);
+                      const minY = Math.min(...ys, -3);
+                      const maxY = Math.max(...ys, 4);
+                      const spanX = Math.max(maxX - minX, 1);
+                      const spanY = Math.max(maxY - minY, 1);
+                      const cColors = ['#10B981', '#2563EB', '#F59E0B', '#DC2626'];
+                      const toSvgX = (v: number) => 36 + ((v - minX) / spanX) * 340;
+                      const toSvgY = (v: number) => 205 - ((v - minY) / spanY) * 175;
+                      return (
+                        <svg viewBox="0 0 400 235" className="w-full h-auto">
+                          <rect x="36" y="30" width="340" height="175" fill="#FFFFFF" stroke="#E5E5E0" />
+                          <line x1="36" y1="118" x2="376" y2="118" stroke="#F1F1EE" strokeDasharray="3 3" />
+                          <line x1="206" y1="30" x2="206" y2="205" stroke="#F1F1EE" strokeDasharray="3 3" />
+                          {pts.map((pt, idx) => {
+                            const fill = kmeansLabeledView
+                              ? pt.payment_status === 1
+                                ? '#DC2626'
+                                : '#10B981'
+                              : cColors[pt.cluster] ?? '#5C5B57';
+                            return (
+                              <circle
+                                key={idx}
+                                cx={toSvgX(pt.x)}
+                                cy={toSvgY(pt.y)}
+                                r={3.2}
+                                fill={fill}
+                                fillOpacity={0.78}
+                              />
+                            );
+                          })}
+                          {!kmeansLabeledView &&
+                            (artifacts.kmeans_clusters?.clusters ?? []).map((c) => (
+                              <g key={c.cluster_id}>
+                                <circle
+                                  cx={toSvgX(c.centroid_pca[0])}
+                                  cy={toSvgY(c.centroid_pca[1])}
+                                  r={6}
+                                  fill="#161615"
+                                  stroke="#FFFFFF"
+                                  strokeWidth={1.5}
+                                />
+                                <text
+                                  x={toSvgX(c.centroid_pca[0]) + 8}
+                                  y={toSvgY(c.centroid_pca[1]) + 3}
+                                  fontSize="9"
+                                  fontFamily="monospace"
+                                  fill="#161615"
+                                  fontWeight="bold"
+                                >
+                                  C{c.cluster_id}
+                                </text>
+                              </g>
+                            ))}
+                          <text x="206" y="224" textAnchor="middle" fontSize="9" fontFamily="monospace" fill="#787774">
+                            PCA-1 ({artifacts.kmeans_clusters?.pca_explained_variance_pct?.[0] ?? 27.3}% var)
+                          </text>
+                          <text x="14" y="118" textAnchor="middle" fontSize="9" fontFamily="monospace" fill="#787774" transform="rotate(-90 14 118)">
+                            PCA-2 ({artifacts.kmeans_clusters?.pca_explained_variance_pct?.[1] ?? 22.6}% var)
+                          </text>
+                        </svg>
+                      );
+                    })()}
+                    <div className="mt-2 flex flex-wrap gap-3 text-[10px] font-mono text-[#5C5B57]">
+                      {kmeansLabeledView ? (
+                        <>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> Label 0 · Lunas
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> Label 1 · Nunggak
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> C0 Aman
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> C1 Moderat
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" /> C2 Tekanan Kas
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> C3 Kritis
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-6 overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
+                          <th className="py-2 pr-2">Klaster (Tanpa Label)</th>
+                          <th className="py-2 px-2 text-right">Porsi</th>
+                          <th className="py-2 px-2 text-right">Nunggak Riil</th>
+                          <th className="py-2 px-2 text-right">Bill/Inc</th>
+                          <th className="py-2 pl-2 text-right">Kas Bebas</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAEAEA] font-mono text-[11px]">
+                        {artifacts.kmeans_clusters.clusters.map((c) => (
+                          <tr key={c.cluster_id}>
+                            <td className="py-2 pr-2 font-sans font-medium text-[#161615]">{c.label}</td>
+                            <td className="py-2 px-2 text-right tabular-nums">{c.share_pct}%</td>
+                            <td className="py-2 px-2 text-right font-semibold tabular-nums">
+                              {c.default_rate_pct}%
+                            </td>
+                            <td className="py-2 px-2 text-right tabular-nums">{c.avg_bill_to_income}x</td>
+                            <td className="py-2 pl-2 text-right tabular-nums">
+                              {formatIdr(c.avg_discretionary_cash_idr)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -5836,6 +6020,258 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
           </div>
         )}
+
+        {/* ================= ASISTEN LLM PROYEK (GEMMA / GROUNDED AI) ================= */}
+        <section
+          data-fox-surface="true"
+          className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
+                Asisten LLM Seputar Proyek · Gemma / Grounded KostKu RAG
+              </div>
+              <h3 className="text-base font-semibold text-[#161615]">
+                Tanya Jawab Interaktif Arsitektur AI, Data, K-Means &amp; Hasil Simulasi
+              </h3>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+              {pythonOnline ? 'API /api/chat Live' : 'Local Grounded Fallback'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              'Kenapa pakai Hierarchy ML?',
+              'Jelaskan K-Means berlabel vs tanpa label',
+              'Dari mana sumber data & sitasi ilmiahnya?',
+              'Jelaskan hasil simulasi aktif saat ini',
+            ].map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => {
+                  const cleanQ = q;
+                  setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
+                  setChatLoading(true);
+                  const baseApi = pythonApiUrl.replace(/\/$/, '');
+                  const ctx = {
+                    prob_default_pct: prediction.prob_default_pct,
+                    tier_title: prediction.tier_title,
+                    discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
+                  };
+                  fetch(`${baseApi}/api/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: cleanQ, context: ctx }),
+                  })
+                    .then(async (r) => {
+                      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                      return (await r.json()) as { answer: string; engine?: string };
+                    })
+                    .then((data) => {
+                      setChatMessages((prev) => [
+                        ...prev,
+                        { role: 'assistant', text: data.answer, engine: data.engine },
+                      ]);
+                    })
+                    .catch(() => {
+                      const lower = cleanQ.toLowerCase();
+                      let fallbackAns = `KostKu Risk Intelligence memakai Hierarchical Level Voting (ROC-AUC ${artifacts.primary_model.metrics.roc_auc.toFixed(4)}, Precision ${(artifacts.primary_model.metrics.precision * 100).toFixed(2)}%, Cold-Start AUC ${(artifacts.cold_start_model?.metrics.roc_auc ?? 0.8269).toFixed(4)}).`;
+                      if (lower.includes('k-means')) {
+                        fallbackAns = `K-Means (k=4, Silhouette ${artifacts.kmeans_clusters?.silhouette_score ?? 0.1778}) memisahkan klaster tanpa label dari C0 (7.65% default) hingga C3 (79.26% default).`;
+                      } else if (lower.includes('hasil') || lower.includes('simulasi')) {
+                        fallbackAns = `Simulasi aktif saat ini: probabilitas gagal bayar ${prediction.prob_default_pct.toFixed(2)}% (${prediction.tier_title}), kas bebas riil ${formatIdr(prediction.audit_metrics.discretionary_cash_idr)}.`;
+                      } else if (lower.includes('sumber') || lower.includes('sitasi')) {
+                        fallbackAns =
+                          'Sumber data menggabungkan 30.000 UCI Credit (Yeh & Lien 2009), 2.251 ledger KostKu, serta API live Bapanas RI, Yahoo Finance, ECB, World Bank CPI, Open-Meteo, Kepgub UMK 2026, dan Permen ESDM 7/2024.';
+                      }
+                      setChatMessages((prev) => [
+                        ...prev,
+                        { role: 'assistant', text: fallbackAns, engine: 'Browser Grounded Fallback' },
+                      ]);
+                    })
+                    .finally(() => setChatLoading(false));
+                }}
+                className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-56 overflow-y-auto space-y-2 p-3 rounded-md bg-[#FBFBFA] border border-[#E5E5E0]">
+            {chatMessages.map((m, idx) => (
+              <div
+                key={idx}
+                className={`p-2.5 rounded-md text-xs leading-relaxed ${
+                  m.role === 'user'
+                    ? 'bg-[#161615] text-white ml-8'
+                    : 'bg-white border border-[#E5E5E0] text-[#161615] mr-8'
+                }`}
+              >
+                <div className="whitespace-pre-line">{m.text}</div>
+                {m.engine && (
+                  <div className="text-[9px] font-mono text-[#787774] mt-1">{m.engine}</div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cleanQ = chatInput.trim();
+              if (!cleanQ || chatLoading) return;
+              setChatInput('');
+              setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
+              setChatLoading(true);
+              const baseApi = pythonApiUrl.replace(/\/$/, '');
+              const ctx = {
+                prob_default_pct: prediction.prob_default_pct,
+                tier_title: prediction.tier_title,
+                discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
+              };
+              fetch(`${baseApi}/api/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: cleanQ, context: ctx }),
+              })
+                .then(async (r) => {
+                  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                  return (await r.json()) as { answer: string; engine?: string };
+                })
+                .then((data) => {
+                  setChatMessages((prev) => [
+                    ...prev,
+                    { role: 'assistant', text: data.answer, engine: data.engine },
+                  ]);
+                })
+                .catch(() => {
+                  setChatMessages((prev) => [
+                    ...prev,
+                    {
+                      role: 'assistant',
+                      text: `KostKu AI: ROC-AUC ${artifacts.primary_model.metrics.roc_auc.toFixed(4)}, Precision ${(artifacts.primary_model.metrics.precision * 100).toFixed(2)}%. Simulasi aktif: ${prediction.prob_default_pct.toFixed(2)}% (${prediction.tier_title}).`,
+                      engine: 'Browser Grounded Fallback',
+                    },
+                  ]);
+                })
+                .finally(() => setChatLoading(false));
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Tanya seputar proyek, Hierarchy ML, K-Means, atau data..."
+              className="flex-1 px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono focus:border-[#161615] outline-none"
+            />
+            <button
+              type="submit"
+              disabled={chatLoading || !chatInput.trim()}
+              className="px-4 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
+            >
+              {chatLoading ? 'Menjawab...' : 'Tanya AI'}
+            </button>
+          </form>
+        </section>
+
+        {/* ================= SUMBER DATA, LINK RESMI & SITASI RISET VALID ================= */}
+        <footer
+          data-fox-surface="true"
+          className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5 text-xs"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                Sumber Data Real-Time &amp; Repositori Kode Penuh
+              </div>
+              <h3 className="text-sm font-semibold text-[#161615]">
+                Dari Mana Data Diambil (Tautan Resmi)
+              </h3>
+              <ul className="space-y-1.5 text-[#5C5B57] font-mono text-[11px]">
+                <li>
+                  • Harga Pangan RI:{' '}
+                  <a href="https://panelharga.badanpangan.go.id/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    Panel Harga Badan Pangan Nasional (Bapanas RI)
+                  </a>
+                </li>
+                <li>
+                  • Kurs FX, DXY &amp; IHSG:{' '}
+                  <a href="https://finance.yahoo.com/quote/%5EJKSE/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    Yahoo Finance (^JKSE, USDIDR=X, DX-Y.NYB)
+                  </a>{' '}
+                  &amp;{' '}
+                  <a href="https://api.frankfurter.app/latest?from=USD&to=IDR,EUR,SGD" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    Frankfurter ECB
+                  </a>
+                </li>
+                <li>
+                  • Inflasi CPI Indonesia:{' '}
+                  <a href="https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=ID" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    World Bank Open Data (FP.CPI.TOTL.ZG)
+                  </a>
+                </li>
+                <li>
+                  • Cuaca &amp; Kelembapan Lokal:{' '}
+                  <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    Open-Meteo Forecast API
+                  </a>
+                </li>
+                <li>
+                  • Benchmark Kredit Riil (30.000 Baris):{' '}
+                  <a href="https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    UCI Machine Learning Repository · Default of Credit Card Clients
+                  </a>
+                </li>
+                <li>
+                  • Tarif PLN &amp; Upah Minimum: <span className="text-[#161615]">Permen ESDM No. 7/2024 &amp; Kepgub UMK/UMP 2026 (17 Wilayah)</span>
+                </li>
+                <li>
+                  • Full Source Code:{' '}
+                  <a href="https://github.com/renartacayle/riuph-web" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    GitHub Frontend (riuph-web)
+                  </a>{' '}
+                  ·{' '}
+                  <a href="https://github.com/renartacayle/uts_penambangan_data_kostku" target="_blank" rel="noreferrer" className="underline text-[#161615]">
+                    GitHub ML Pipeline (uts_penambangan_data_kostku)
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                Landasan Teori &amp; Sitasi Makalah Ilmiah Valid
+              </div>
+              <h3 className="text-sm font-semibold text-[#161615]">
+                Argumen Akademis Arsitektur Hierarchy ML &amp; Klasterisasi
+              </h3>
+              <ul className="space-y-1.5 text-[#5C5B57] text-[11px] leading-relaxed">
+                <li>
+                  • <strong>Stacked Generalization (Hierarchy ML):</strong> Wolpert, D. H. (1992). <em>Stacked Generalization</em>. Neural Networks, 5(2), 241–259. (Dasar pemisahan pakar Level-1 OOF sebelum Meta-Arbitrator).
+                </li>
+                <li>
+                  • <strong>XGBoost &amp; Monotonic Constraints:</strong> Chen, T., &amp; Guestrin, C. (2016). <em>XGBoost: A Scalable Tree Boosting System</em>. ACM KDD, 785–794.
+                </li>
+                <li>
+                  • <strong>Random Forest Meta-Arbitrator:</strong> Breiman, L. (2001). <em>Random Forests</em>. Machine Learning, 45(1), 5–32.
+                </li>
+                <li>
+                  • <strong>Kalibrasi Probabilitas:</strong> Platt, J. C. (1999). <em>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</em>.
+                </li>
+                <li>
+                  • <strong>Benchmark Risiko Kredit Riil:</strong> Yeh, I.-C., &amp; Lien, C.-H. (2009). <em>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients</em>. Expert Systems with Applications, 36(2), 2473–2480.
+                </li>
+                <li>
+                  • <strong>Klasterisasi K-Means:</strong> MacQueen, J. (1967). <em>Some Methods for Classification and Analysis of Multivariate Observations</em>. Berkeley Symposium, 1, 281–297.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </footer>
       </main>
 
       {/* ================= SLIDE-OVER INTERACTIVE SIMULATOR DRAWER ================= */}

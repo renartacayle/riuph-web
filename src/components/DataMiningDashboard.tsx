@@ -2476,46 +2476,63 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-mono">
             <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">KHL Bapanas</div>
+              <div className="text-[11px] text-[#787774]">KHL Bapanas (Basic Living)</div>
               <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
                 {formatIdr(formInput.Basic_Living_Cost ?? livingBenchmark?.monthly_kost_living_idr ?? 1045000)}/bln
               </div>
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">2× Keranjang Pangan</div>
             </div>
             <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">Beras &amp; Telur</div>
+              <div className="text-[11px] text-[#787774]">UMK {activeUmkInfo.active_year} (Acuan Gaji)</div>
               <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                {formatIdr(formInput.Rice_Price_IDR ?? liveRiceInit)} · {formatIdr(formInput.Egg_Price_IDR ?? liveEggInit)}
+                {formatIdr(activeUmkInfo.umk_semarang_idr)}
               </div>
-            </div>
-            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">CPI &amp; DXY</div>
-              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                CPI {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}% · {formInput.DXY_Index.toFixed(2)}
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">
+                ≈ ${activeUmkInfo.umk_usd_equivalent.toFixed(0)} USD · {selectedLocation.province}
               </div>
             </div>
             <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">FX · USD · EUR · SGD</div>
+              <div className="text-[11px] text-[#787774]">Inflasi CPI Indonesia</div>
               <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')} · {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
+                {(formInput.Inflation_CPI_Pct ?? liveCpiInit).toFixed(2)}%
+              </div>
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">World Bank CPI</div>
+            </div>
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">Indeks Dolar Global (DXY)</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
+                {formInput.DXY_Index.toFixed(2)}
+              </div>
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">Yahoo Finance</div>
+            </div>
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
+              <div className="text-[11px] text-[#787774]">Kurs USD / IDR</div>
+              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
+                Rp {Math.round(formInput.USD_IDR_Rate).toLocaleString('id-ID')}
+              </div>
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">
+                EUR {Math.round(macro.EUR_IDR_Rate ?? formInput.USD_IDR_Rate * 1.08).toLocaleString('id-ID')} · SGD {Math.round(macro.SGD_IDR_Rate ?? formInput.USD_IDR_Rate * 0.77).toLocaleString('id-ID')}
               </div>
             </div>
             <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">UMK Real-Time · {activeUmkInfo.active_year}</div>
+              <div className="text-[11px] text-[#787774]">IHSG &amp; Volatilitas JPY</div>
               <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                {formatIdr(activeUmkInfo.umk_semarang_idr)} · ${activeUmkInfo.umk_usd_equivalent.toFixed(0)}
+                {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')}
+              </div>
+              <div className="text-[10px] text-[#5C5B57] mt-0.5">
+                JPY 20D Vol: {formInput.JPY_Vol_Idx.toFixed(2)}%
               </div>
             </div>
-            <div className="p-3 rounded-md bg-white border border-[#DCEAD9]">
-              <div className="text-[11px] text-[#787774]">IHSG &amp; JPY Vol</div>
-              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                {Math.round(formInput.IHSG_Composite).toLocaleString('id-ID')} · {formInput.JPY_Vol_Idx.toFixed(2)}%
+            <div className="p-3 rounded-md bg-white border border-[#DCEAD9] sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] text-[#787774]">Cuaca Lokal ({selectedLocation.province})</div>
+                <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
+                  Suhu {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · Kelembapan RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
+                </div>
               </div>
-            </div>
-            <div className="p-3 rounded-md bg-white border border-[#DCEAD9] sm:col-span-2">
-              <div className="text-[11px] text-[#787774]">Cuaca Lokal ({selectedLocation.province})</div>
-              <div className="font-semibold text-sm text-[#161615] tabular-nums mt-0.5">
-                {(formInput.Local_Temp_C ?? weather?.temperature_c ?? 29.4).toFixed(1)}°C · Kelembapan RH {Math.round(formInput.Local_Humidity_Pct ?? weather?.humidity_pct ?? 76)}%
-              </div>
+              <span className="text-[10px] text-[#346538] bg-[#EEF5EE] px-2 py-0.5 rounded border border-[#CFE3D0]">
+                Open-Meteo Live
+              </span>
             </div>
           </div>
 
@@ -3635,7 +3652,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <span>·</span>
             <span>Dosen: Junta Zeniarja, M.Kom</span>
             <span className="px-2 py-0.5 rounded-full bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] font-semibold">
-              HIPOTESIS · BETA TESTER
+              BETA
             </span>
           </div>
 
@@ -3672,27 +3689,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
           <div
             role="note"
-            aria-label="Status Hipotesis dan Beta Tester"
+            aria-label="Status Rilis Beta"
             className="rounded-lg bg-[#FBF3DB]/75 border border-[#EDD99E] px-4 py-3 text-xs text-[#4A3708] flex flex-col sm:flex-row sm:items-start gap-2.5"
           >
             <FlaskConical className="w-4 h-4 text-[#956400] shrink-0 mt-0.5" />
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-[#161615]">
-                  Status Riset: Tahap Hipotesis &amp; Beta Tester
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/80 text-[#956400] border border-[#EDD99E]">
-                  Belum Uji Real Empiris Lapangan
+                  Status Sistem: Masih Beta
                 </span>
               </div>
               <p className="leading-relaxed text-[#5C4918]">
                 Model prediksi ini masih berada pada tahap{' '}
-                <strong className="font-semibold text-[#161615]">hipotesis dan uji coba beta tester</strong>,
-                sehingga{' '}
-                <strong className="font-semibold text-[#161615]">
-                  belum melalui pengujian real empiris lapangan
-                </strong>{' '}
-                secara prospektif. Namun, seluruh data untuk pengujian, backtest, dan testing sistem{' '}
+                <strong className="font-semibold text-[#161615]">beta</strong>. Seluruh data untuk pengujian, backtest, dan testing sistem{' '}
                 <strong className="font-semibold text-[#161615]">sudah menggunakan data asli</strong>{' '}
                 (30.000 debitur UCI Default Credit, 2.251 record ledger &amp; tabel DB KostKu, serta feed waktu nyata FX/Makro, Bapanas, Cuaca, CPI, dan UMK Semarang 2026).
               </p>

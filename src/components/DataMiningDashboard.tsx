@@ -258,6 +258,16 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [chatInput, setChatInput] = useState<string>('');
   const [chatLoading, setChatLoading] = useState<boolean>(false);
   const [chatCategory, setChatCategory] = useState<'umum' | 'whatif' | 'dosen'>('umum');
+  const [showChatStats, setShowChatStats] = useState<boolean>(false);
+  const [chatStatsLoading, setChatStatsLoading] = useState<boolean>(false);
+  const [chatStats, setChatStats] = useState<{
+    total_queries: number;
+    avg_latency_ms: number;
+    oos_rate_pct: number;
+    whatif_rate_pct: number;
+    privacy_mode: string;
+    top_intents: Array<{ intent: string; count: number; share_pct: number }>;
+  } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const initialChatMessage = {
     role: 'assistant' as const,
@@ -1192,15 +1202,55 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         prev.map((item) => (item.id === logId ? { ...item, actualOutcome: outcome } : item))
       );
       if (pythonOnline) {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (adminTokenInput.trim()) headers['X-Admin-Token'] = adminTokenInput.trim();
         void fetch(`${pythonApiUrl.replace(/\/$/, '')}/api/verification-log/outcome`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ log_id: logId, actual_outcome: outcome }),
-        }).catch(() => {});
+        })
+          .then((r) => {
+            if (r.status === 401) {
+              setLastSyncNotice(
+                'Outcome tersimpan lokal di browser; isi X-Admin-Token untuk sinkronisasi ke backend Self-Learning.'
+              );
+            }
+          })
+          .catch(() => {});
       }
     },
-    [pythonApiUrl, pythonOnline]
+    [adminTokenInput, pythonApiUrl, pythonOnline]
   );
+
+  const fetchChatStats = useCallback(() => {
+    setChatStatsLoading(true);
+    const baseApi = pythonApiUrl.replace(/\/$/, '');
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 5000);
+    fetch(`${baseApi}/api/chat/stats`, { signal: ctrl.signal })
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') ?? '';
+        if (!r.ok || !ct.includes('application/json')) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        if (data && data.status === 'ok') {
+          setChatStats({
+            total_queries: Number(data.total_queries ?? 0),
+            avg_latency_ms: Number(data.avg_latency_ms ?? 0),
+            oos_rate_pct: Number(data.oos_rate_pct ?? 0),
+            whatif_rate_pct: Number(data.whatif_rate_pct ?? 0),
+            privacy_mode: String(data.privacy_mode ?? 'anonymous_aggregate_no_pii'),
+            top_intents: Array.isArray(data.top_intents) ? data.top_intents.slice(0, 6) : [],
+          });
+        }
+      })
+      .catch(() => {
+        // leave previous stats or null when API is offline
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        setChatStatsLoading(false);
+      });
+  }, [pythonApiUrl]);
 
   const handleAskProjectAssistant = useCallback(
     (rawQuestion: string) => {
@@ -1267,6 +1317,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               suggestions: Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : undefined,
             },
           ]);
+          if (showChatStats) fetchChatStats();
         })
         .catch(() => {
           const fallbackRes = answerProjectQuestionDetailed(cleanQ, artifacts, ctx, recentHistory);
@@ -1286,7 +1337,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           setChatLoading(false);
         });
     },
-    [artifacts, chatLoading, chatMessages, formInput, prediction, pythonApiUrl]
+    [artifacts, chatLoading, chatMessages, fetchChatStats, formInput, prediction, pythonApiUrl, showChatStats]
   );
 
   const triggerRealtimeRetrain = async () => {
@@ -6146,10 +6197,25 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 Tanya Jawab Interaktif untuk Pemilik Kost, Penyewa &amp; Dosen UAS
               </h3>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
                 {pythonOnline ? 'API /api/chat Live' : 'Local Edge RAG'}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showChatStats;
+                  setShowChatStats(next);
+                  if (next) fetchChatStats();
+                }}
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer ${
+                  showChatStats
+                    ? 'bg-[#161615] text-white border-[#161615]'
+                    : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615] hover:text-[#161615]'
+                }`}
+              >
+                Statistik AI
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -6162,6 +6228,73 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </button>
             </div>
           </div>
+
+          {showChatStats && (
+            <div className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-[#161615]">
+                    Statistik Tanya Jawab Anonim (Live /api/chat/stats)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+                    Anonim · Zero PII
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={chatStatsLoading}
+                  onClick={fetchChatStats}
+                  className="px-2 py-0.5 rounded text-[10px] font-mono bg-white border border-[#D8D7D2] text-[#161615] hover:border-[#161615] cursor-pointer disabled:opacity-50"
+                >
+                  {chatStatsLoading ? 'Memuat...' : 'Refresh'}
+                </button>
+              </div>
+              {chatStats ? (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
+                      <div className="text-[9px] text-[#787774]">Total Pertanyaan</div>
+                      <div className="text-sm font-semibold text-[#161615]">{chatStats.total_queries}</div>
+                    </div>
+                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
+                      <div className="text-[9px] text-[#787774]">Avg Latensi</div>
+                      <div className="text-sm font-semibold text-[#161615]">{chatStats.avg_latency_ms} ms</div>
+                    </div>
+                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
+                      <div className="text-[9px] text-[#787774]">Simulasi What-If</div>
+                      <div className="text-sm font-semibold text-[#346538]">{chatStats.whatif_rate_pct}%</div>
+                    </div>
+                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
+                      <div className="text-[9px] text-[#787774]">Out-of-Scope</div>
+                      <div className="text-sm font-semibold text-[#5C5B57]">{chatStats.oos_rate_pct}%</div>
+                    </div>
+                  </div>
+                  {chatStats.top_intents.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {chatStats.top_intents.map((item) => (
+                        <span
+                          key={item.intent}
+                          className="px-2 py-0.5 rounded bg-white border border-[#E5E5E0] text-[10px] font-mono text-[#161615]"
+                        >
+                          {item.intent} ({item.count} · {item.share_pct}%)
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[10px] font-mono text-[#787774]">
+                      Belum ada riwayat tanya jawab live (counter bersih di 0).
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-[10px] font-mono text-[#787774]">
+                  {pythonOnline
+                    ? 'Memuat ringkasan agregat anonim dari API...'
+                    : 'Mode offline lokal: statistik live tersedia saat API Python online.'}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <div className="flex flex-wrap gap-1.5">

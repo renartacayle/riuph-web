@@ -62,7 +62,11 @@ import {
   parseThousandDigitsInput,
   splitRealVsDummyTenants,
 } from '../utils/dataminingInputHelpers';
-import { answerProjectQuestion, type ProjectChatContext } from '../utils/projectAssistant';
+import {
+  answerProjectQuestionDetailed,
+  type ProjectChatContext,
+  type ProjectChatHistoryItem,
+} from '../utils/projectAssistant';
 import { RegionLocationSelector } from './datamining/RegionLocationSelector';
 import { ExplainabilityCard } from './datamining/ExplainabilityCard';
 import { MacroPhkAuditPanel } from './datamining/MacroPhkAuditPanel';
@@ -253,15 +257,34 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [kmeansLabeledView, setKmeansLabeledView] = useState<boolean>(false);
   const [chatInput, setChatInput] = useState<string>('');
   const [chatLoading, setChatLoading] = useState<boolean>(false);
+  const [chatCategory, setChatCategory] = useState<'umum' | 'whatif' | 'dosen'>('umum');
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const initialChatMessage = {
+    role: 'assistant' as const,
+    text:
+      'Halo! Saya Asisten AI Proyek KostKu (Grounded RAG + Live ML, gratis tanpa API key).\n' +
+      'Coba tanya santai seperti "Cara pakai web ini gimana?", uji langsung "Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?", atau tanya teknis sidang UAS seperti "Kenapa pakai Hierarchy ML?".',
+    engine: 'KostKu Grounded Project Assistant',
+    intent: 'greeting_only',
+    suggestions: [
+      'Cara pakai web ini gimana?',
+      'Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?',
+      'Apa bedanya hijau, kuning, dan merah?',
+    ],
+  };
   const [chatMessages, setChatMessages] = useState<
-    Array<{ role: 'user' | 'assistant'; text: string; engine?: string }>
-  >([
-    {
-      role: 'assistant',
-      text: 'Halo! Saya Asisten AI Proyek KostKu (Gemma / Grounded Project RAG). Tanyakan apa saja tentang arsitektur Hierarchy ML, K-Means cluster, sumber data real-time, sitasi makalah, atau hasil simulasi aktif.',
-      engine: 'KostKu Grounded Project Assistant',
-    },
-  ]);
+    Array<{
+      role: 'user' | 'assistant';
+      text: string;
+      engine?: string;
+      intent?: string;
+      suggestions?: string[];
+    }>
+  >([initialChatMessage]);
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chatMessages, chatLoading]);
 
   // Live Macro & Weather state
   const [macro, setMacro] = useState<MacroSnapshot>(
@@ -1208,12 +1231,17 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         stage_breakdown: prediction.stage_breakdown,
         top_drivers: prediction.audit_metrics.normalized_top_features?.slice(0, 3),
       };
+      const recentHistory: ProjectChatHistoryItem[] = chatMessages.slice(-6).map((m) => ({
+        role: m.role,
+        text: m.text.slice(0, 400),
+        intent: m.intent,
+      }));
       const ctrl = new AbortController();
       const timer = window.setTimeout(() => ctrl.abort(), 6000);
       fetch(`${baseApi}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: cleanQ, context: ctx }),
+        body: JSON.stringify({ question: cleanQ, context: ctx, history: recentHistory }),
         signal: ctrl.signal,
       })
         .then(async (r) => {
@@ -1221,18 +1249,36 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           if (!r.ok || !contentType.includes('application/json')) {
             throw new Error(`Invalid response HTTP ${r.status}`);
           }
-          const data = (await r.json()) as { status?: string; answer?: string; engine?: string };
+          const data = (await r.json()) as {
+            status?: string;
+            answer?: string;
+            engine?: string;
+            intent?: string;
+            suggestions?: string[];
+          };
           if (!data.answer) throw new Error('Empty answer');
           setChatMessages((prev) => [
             ...prev,
-            { role: 'assistant', text: data.answer!, engine: data.engine || 'KostKu API Assistant' },
+            {
+              role: 'assistant',
+              text: data.answer!,
+              engine: data.engine || 'KostKu API Assistant',
+              intent: data.intent,
+              suggestions: Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : undefined,
+            },
           ]);
         })
         .catch(() => {
-          const fallbackAns = answerProjectQuestion(cleanQ, artifacts, ctx);
+          const fallbackRes = answerProjectQuestionDetailed(cleanQ, artifacts, ctx, recentHistory);
           setChatMessages((prev) => [
             ...prev,
-            { role: 'assistant', text: fallbackAns, engine: 'Browser Grounded Fallback' },
+            {
+              role: 'assistant',
+              text: fallbackRes.answer,
+              engine: fallbackRes.engine,
+              intent: fallbackRes.intent,
+              suggestions: fallbackRes.suggestions,
+            },
           ]);
         })
         .finally(() => {
@@ -1240,7 +1286,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           setChatLoading(false);
         });
     },
-    [artifacts, chatLoading, formInput, prediction, pythonApiUrl]
+    [artifacts, chatLoading, chatMessages, formInput, prediction, pythonApiUrl]
   );
 
   const triggerRealtimeRetrain = async () => {
@@ -6094,52 +6140,134 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
-                Asisten LLM Seputar Proyek · Gemma / Grounded KostKu RAG
+                Asisten AI KostKu · Grounded RAG + Live What-If ML
               </div>
               <h3 className="text-base font-semibold text-[#161615]">
-                Tanya Jawab Interaktif Arsitektur AI, Data, K-Means &amp; Hasil Simulasi
+                Tanya Jawab Interaktif untuk Pemilik Kost, Penyewa &amp; Dosen UAS
               </h3>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
-              {pythonOnline ? 'API /api/chat Live' : 'Local Grounded Fallback'}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              'Kenapa pakai Hierarchy ML?',
-              'Jelaskan K-Means berlabel vs tanpa label',
-              'Dari mana sumber data & sitasi ilmiahnya?',
-              'Kenapa skor simulasi saya seperti ini?',
-            ].map((q) => (
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+                {pythonOnline ? 'API /api/chat Live' : 'Local Edge RAG'}
+              </span>
               <button
-                key={q}
                 type="button"
-                disabled={chatLoading}
-                onClick={() => handleAskProjectAssistant(q)}
-                className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer disabled:opacity-50"
+                onClick={() => {
+                  setChatMessages([initialChatMessage]);
+                  setChatInput('');
+                }}
+                className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0] hover:border-[#161615] hover:text-[#161615] cursor-pointer"
               >
-                {q}
+                Reset Chat
               </button>
-            ))}
+            </div>
           </div>
 
-          <div className="max-h-56 overflow-y-auto space-y-2 p-3 rounded-md bg-[#FBFBFA] border border-[#E5E5E0]">
-            {chatMessages.map((m, idx) => (
-              <div
-                key={idx}
-                className={`p-2.5 rounded-md text-xs leading-relaxed ${
-                  m.role === 'user'
-                    ? 'bg-[#161615] text-white ml-8'
-                    : 'bg-white border border-[#E5E5E0] text-[#161615] mr-8'
-                }`}
-              >
-                <div className="whitespace-pre-line">{m.text}</div>
-                {m.engine && (
-                  <div className="text-[9px] font-mono text-[#787774] mt-1">{m.engine}</div>
-                )}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'umum', label: 'Umum & Pemilik Kost' },
+                  { id: 'whatif', label: 'Uji What-If' },
+                  { id: 'dosen', label: 'Tanya Dosen UAS' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setChatCategory(tab.id)}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-mono border cursor-pointer ${
+                    chatCategory === tab.id
+                      ? 'bg-[#161615] text-white border-[#161615]'
+                      : 'bg-white text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(chatCategory === 'umum'
+                ? [
+                    'Cara pakai web ini gimana?',
+                    'Apa bedanya hijau, kuning, dan merah?',
+                    'Bagaimana cara menurunkan skor risiko saya?',
+                    'Kota mana saja yang didukung?',
+                  ]
+                : chatCategory === 'whatif'
+                ? [
+                    'Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?',
+                    'Kalau gaji 2.5jt sewa 1.8jt tanpa deposit?',
+                    'Kalau gaji 6jt sewa 1,5jt di Jakarta aman gak?',
+                    'Kenapa skor simulasi saya seperti ini?',
+                  ]
+                : [
+                    'Kenapa pakai Hierarchy ML?',
+                    'Bagaimana mencegah data leakage saat stacking?',
+                    'Kenapa Silhouette Score K-Means cuma 0.1778?',
+                    'Apa kelemahan atau keterbatasan model ini?',
+                  ]
+              ).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={chatLoading}
+                  onClick={() => handleAskProjectAssistant(q)}
+                  className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            ref={chatScrollRef}
+            className="max-h-96 min-h-[220px] overflow-y-auto space-y-2.5 p-3.5 rounded-md bg-[#FBFBFA] border border-[#E5E5E0]"
+          >
+            {chatMessages.map((m, idx) => {
+              const isLatestAssistant =
+                m.role === 'assistant' &&
+                idx === chatMessages.length - 1 &&
+                Array.isArray(m.suggestions) &&
+                m.suggestions.length > 0;
+              return (
+                <div key={idx} className="space-y-1.5">
+                  <div
+                    className={`p-3 rounded-md text-xs leading-relaxed ${
+                      m.role === 'user'
+                        ? 'bg-[#161615] text-white ml-8'
+                        : 'bg-white border border-[#E5E5E0] text-[#161615] mr-6'
+                    }`}
+                  >
+                    <div className="whitespace-pre-line">{m.text}</div>
+                    {m.engine && (
+                      <div className="text-[9px] font-mono text-[#787774] mt-1.5">{m.engine}</div>
+                    )}
+                  </div>
+                  {isLatestAssistant && (
+                    <div className="flex flex-wrap gap-1.5 mr-6 pl-1">
+                      {m.suggestions!.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={chatLoading}
+                          onClick={() => handleAskProjectAssistant(s)}
+                          className="px-2 py-0.5 rounded-full bg-[#EEF5EE] border border-[#CFE3D0] hover:border-[#346538] text-[10px] font-mono text-[#346538] cursor-pointer disabled:opacity-50"
+                        >
+                          ↳ {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {chatLoading && (
+              <div className="p-2.5 rounded-md bg-white border border-[#E5E5E0] text-xs font-mono text-[#787774] mr-6">
+                Menganalisis pertanyaan &amp; konteks simulasi...
               </div>
-            ))}
+            )}
           </div>
 
           <form
@@ -6156,7 +6284,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Tanya seputar proyek, Hierarchy ML, K-Means, atau data..."
+              placeholder="Contoh: Kalau gaji 4jt sewa 1,2jt aman gak? / Kenapa pakai Hierarchy ML?"
               className="flex-1 px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono focus:border-[#161615] outline-none"
             />
             <button

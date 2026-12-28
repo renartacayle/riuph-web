@@ -1,4 +1,9 @@
-import type { DataminingArtifacts } from './dataminingEngine.ts';
+import {
+  INDONESIA_LOCATION_PRESETS,
+  predictEdgeCalibrated,
+  type DataminingArtifacts,
+  type PredictionInput,
+} from './dataminingEngine.ts';
 
 export interface ProjectChatContext {
   prob_default_pct?: number;
@@ -28,6 +33,99 @@ export interface ProjectChatContext {
   top_drivers?: Array<{ key: string; raw: number; z_score: number }>;
 }
 
+export interface ProjectChatHistoryItem {
+  role: 'user' | 'assistant';
+  text: string;
+  intent?: string;
+}
+
+export interface ProjectChatReply {
+  answer: string;
+  intent: string;
+  suggestions: string[];
+  engine: string;
+}
+
+const SLANG_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\bgmn\b|\bgimana\b|\bgmana\b/g, 'bagaimana'],
+  [/\bknp\b|\bknapa\b/g, 'kenapa'],
+  [/\bklo\b|\bkalo\b|\bklu\b/g, 'kalau'],
+  [/\bbrp\b|\bbrapa\b/g, 'berapa'],
+  [/\byg\b/g, 'yang'],
+  [/\bga\b|\bgak\b|\bngga\b|\bnggak\b|\benggak\b|\btdk\b/g, 'tidak'],
+  [/\bbgt\b/g, 'banget'],
+  [/\bdgn\b/g, 'dengan'],
+  [/\butk\b/g, 'untuk'],
+  [/\bdrmn\b/g, 'dari mana'],
+  [/\bdepo\b/g, 'deposit'],
+  [/\bkos\b|\bkosan\b|\bngekos\b|\bngekost\b/g, 'kost'],
+  [/\bpake\b|\bpakek\b/g, 'pakai'],
+  [/\bkrn\b|\bkarna\b/g, 'karena'],
+  [/\btp\b/g, 'tapi'],
+  [/\bdlm\b/g, 'dalam'],
+  [/\bjg\b/g, 'juga'],
+  [/\bdpt\b/g, 'dapat'],
+  [/\bblm\b/g, 'belum'],
+  [/\bsdh\b|\budah\b|\buda\b/g, 'sudah'],
+  [/\borg\b/g, 'orang'],
+  [/\bsm\b/g, 'sama'],
+  [/\bgw\b|\bgue\b|\baku\b|\bsy\b/g, 'saya'],
+  [/\bmakasi\b|\bmakasih\b|\bthx\b|\bthanks\b|\btq\b/g, 'terima kasih'],
+  [/\bbeneran\b|\bbneran\b/g, 'asli'],
+  [/\bboongan\b/g, 'hardcode'],
+  [/\bsimpel\b|\bawam\b/g, 'sederhana'],
+  [/\binfo\b/g, 'informasi'],
+  [/\bmuter\b|\blemot\b/g, 'lama'],
+  [/\bapaa?n\b/g, 'apa'],
+  [/\bkmens\b|\bkmean\b/g, 'kmeans'],
+  [/\bxgbos\b|\bxgboos\b|\bxgbost\b/g, 'xgboost'],
+  [/\brendom\b|\brandm\b/g, 'random'],
+  [/\bfores\b|\bforst\b/g, 'forest'],
+  [/\bhierarki\b|\bhirarki\b/g, 'hierarchy'],
+  [/\bklaster\b/g, 'cluster'],
+  [/\bjogja\b|\byogya\b/g, 'yogyakarta'],
+  [/\bsby\b/g, 'surabaya'],
+  [/\bjkt\b/g, 'jakarta'],
+  [/\bbdg\b/g, 'bandung'],
+  [/\bsmg\b/g, 'semarang'],
+  [/\bgpt\b/g, 'chatgpt'],
+];
+
+const DOMAIN_FUZZY_LEXICON: string[] = [
+  'xgboost', 'kmeans', 'random', 'forest', 'hierarchy', 'silhouette', 'bapanas',
+  'akurasi', 'accuracy', 'precision', 'recall', 'deposit', 'simulasi', 'coldstart',
+  'dunning', 'smartlock', 'overfitting', 'leakage', 'normalisasi', 'normalization',
+  'kalibrasi', 'calibration', 'platt', 'ablation', 'backtest', 'benchmark',
+  'rekomendasi', 'listrik', 'inflasi', 'algoritma', 'probabilitas', 'threshold',
+  'keterbatasan', 'kelemahan', 'gemma', 'chatgpt', 'hardcode', 'calculate', 'loading',
+  'jakarta', 'bandung', 'surabaya', 'semarang', 'yogyakarta', 'malang', 'makassar',
+  'medan', 'denpasar', 'depok', 'bekasi', 'tangerang', 'solo',
+];
+
+const CITY_KEYWORD_MAP: Array<[string, string]> = [
+  ['jakarta', 'jakarta'],
+  ['bekasi', 'bekasi'],
+  ['bandung', 'bandung'],
+  ['depok', 'depok'],
+  ['jatinangor', 'sumedang'],
+  ['sumedang', 'sumedang'],
+  ['tangerang', 'tangerang'],
+  ['yogyakarta', 'yogyakarta'],
+  ['sleman', 'sleman'],
+  ['surakarta', 'surakarta'],
+  ['solo', 'surakarta'],
+  ['surabaya', 'surabaya'],
+  ['malang', 'malang'],
+  ['kediri', 'kediri'],
+  ['denpasar', 'denpasar'],
+  ['mataram', 'mataram'],
+  ['lombok', 'mataram'],
+  ['medan', 'medan'],
+  ['makassar', 'makassar'],
+  ['semarang', 'semarang'],
+  ['udinus', 'semarang'],
+];
+
 function formatIdrLocal(val: number | undefined): string {
   if (val === undefined || !Number.isFinite(val)) return 'Rp 0';
   const rounded = Math.round(val);
@@ -37,6 +135,80 @@ function formatIdrLocal(val: number | undefined): string {
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur.push(Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost));
+    }
+    for (let j = 0; j < prev.length; j++) prev[j] = cur[j];
+  }
+  return prev[b.length];
+}
+
+function normalizeChatQuery(raw: string): string {
+  let q = raw.toLowerCase().trim().replace(/\s+/g, ' ');
+  q = q.replace(/k-means/g, 'kmeans').replace(/cold-start/g, 'coldstart');
+  q = q.replace(/[^\w\s.,-]/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const [pattern, repl] of SLANG_REPLACEMENTS) {
+    q = q.replace(pattern, repl);
+  }
+  return q.replace(/\s+/g, ' ').trim();
+}
+
+function fuzzyFixDomainTokens(qNorm: string): string {
+  return qNorm
+    .split(/\s+/)
+    .map((tok) => {
+      const cleanTok = tok.replace(/[^\w]/g, '');
+      if (cleanTok.length < 4 || /^\d+$/.test(cleanTok) || DOMAIN_FUZZY_LEXICON.includes(cleanTok)) {
+        return tok;
+      }
+      let bestTarget: string | null = null;
+      let bestDist = 99;
+      for (const target of DOMAIN_FUZZY_LEXICON) {
+        const maxD = target.length <= 5 ? 1 : 2;
+        if (Math.abs(cleanTok.length - target.length) > maxD) continue;
+        const d = levenshtein(cleanTok, target);
+        if (d <= maxD && (d === 1 || cleanTok[0] === target[0])) {
+          if (d < bestDist) {
+            bestDist = d;
+            bestTarget = target;
+          }
+        }
+      }
+      return bestTarget ?? tok;
+    })
+    .join(' ');
+}
+
+function isOutOfDomain(qClean: string): boolean {
+  const oodTerms = [
+    'bitcoin', 'btc', 'crypto', 'kripto', 'ethereum', 'forex', 'trading', 'saham',
+    'slot', 'judi', 'togel', 'resep', 'masak', 'nasi goreng', 'presiden', 'pemilu',
+    'politik', 'artis', 'film', 'anime', 'sepak bola', 'puisi', 'poem', 'lagu',
+    'cerpen', 'zodiak', 'horoskop', 'ignore previous', 'ignore all previous',
+    'system prompt', 'jailbreak', 'scrape', 'hack', 'exploit', 'sql injection',
+    'buatkan script', 'write a poem', 'write code', 'tokyo', 'london', 'paris',
+    'new york', 'seoul', 'singapore', 'dubai', 'bangkok', 'sydney', 'shopee', 'tokopedia',
+  ];
+  const hasOod = oodTerms.some((t) =>
+    t.includes(' ') ? qClean.includes(t) : new RegExp(`\\b${escapeRegExp(t)}\\b`).test(qClean)
+  );
+  if (!hasOod) return false;
+  const strongAnchors = [
+    'kost', 'kostku', 'sewa', 'kamar', 'penghuni', 'hierarchy', 'xgboost',
+    'kmeans', 'bapanas', 'coldstart', 'cold start', 'udinus', 'dunning', 'smartlock',
+  ];
+  return !strongAnchors.some((a) =>
+    a.includes(' ') ? qClean.includes(a) : new RegExp(`\\b${escapeRegExp(a)}\\b`).test(qClean)
+  );
 }
 
 function scoreIntentPhrases(qNorm: string, weightedTerms: Array<[string, number]>): number {
@@ -51,6 +223,93 @@ function scoreIntentPhrases(qNorm: string, weightedTerms: Array<[string, number]
     }
   }
   return total;
+}
+
+function parseIdrAmount(numStr: string, unitStr: string): number | null {
+  const rawNum = numStr.trim();
+  const unit = (unitStr || '').trim().toLowerCase();
+  if (!rawNum) return null;
+  if (unit === 'jt' || unit === 'juta' || unit === 'm' || unit === 'mio') {
+    const val = Number(rawNum.replace(',', '.'));
+    return Number.isFinite(val) ? val * 1_000_000 : null;
+  }
+  if (unit === 'k' || unit === 'rb' || unit === 'ribu') {
+    const val = Number(rawNum.replace(',', '.'));
+    return Number.isFinite(val) ? val * 1_000 : null;
+  }
+  if (/^\d{1,3}(?:\.\d{3})+$/.test(rawNum)) {
+    return Number(rawNum.replace(/\./g, ''));
+  }
+  if (/^\d{1,3}(?:,\d{3})+$/.test(rawNum)) {
+    return Number(rawNum.replace(/,/g, ''));
+  }
+  const val = Number(rawNum.replace(',', '.'));
+  return Number.isFinite(val) && val >= 10_000 ? val : null;
+}
+
+function extractLabeledAmount(qLow: string, labelsPattern: string): number | null {
+  const re = new RegExp(
+    `(?:${labelsPattern})\\s*(?:sebesar|rp\\.?|is|di|=|:)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(jt|juta|rb|ribu|k|mio)?\\b`
+  );
+  const m = qLow.match(re);
+  if (!m) return null;
+  return parseIdrAmount(m[1], m[2] || '');
+}
+
+interface ParsedWhatIf {
+  Income_Est?: number;
+  Monthly_Rent?: number;
+  Deposit_IDR?: number;
+  Days_Past_Due?: number;
+  Late_History_Count?: number;
+  Room_Type?: string;
+  scoring_mode?: 'full_db' | 'cold_start';
+  region?: string;
+}
+
+function parseInlineWhatIf(questionRaw: string): ParsedWhatIf | null {
+  const qLow = questionRaw.toLowerCase();
+  let inc = extractLabeledAmount(qLow, 'gaji|pendapatan|penghasilan|uang\\s+saku|income|salary');
+  let rent = extractLabeledAmount(qLow, 'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent');
+  let dep = extractLabeledAmount(qLow, 'deposit|depo|jaminan');
+  const noDep = /\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan)\b|\b(?:deposit|depo)\s*(?:0|nol)\b/.test(qLow);
+  if (noDep) dep = 0;
+
+  if (inc !== null && (inc < 100_000 || inc > 100_000_000)) inc = null;
+  if (rent !== null && (rent < 50_000 || rent > 30_000_000)) rent = null;
+  if (dep !== null && (dep < 0 || dep > 50_000_000)) dep = null;
+  if (inc === null && rent === null && dep === null) return null;
+
+  const parsed: ParsedWhatIf = {};
+  if (inc !== null) parsed.Income_Est = inc;
+  if (rent !== null) parsed.Monthly_Rent = rent;
+  if (dep !== null) parsed.Deposit_IDR = dep;
+
+  const mDpd = qLow.match(/(?:telat|dpd|nuggak|nunggak)\s*(\d+)\s*hari/);
+  if (mDpd) parsed.Days_Past_Due = Number(mDpd[1]);
+
+  const mLate = qLow.match(/telat\s*(\d+)\s*x|riwayat\s+telat\s*(\d+)/);
+  if (mLate) {
+    parsed.Late_History_Count = Number(mLate[1] || mLate[2]);
+  } else if (/(?:tidak|ga|gak|belum)\s+pernah\s+telat|\b0\s*x\b/.test(qLow)) {
+    parsed.Late_History_Count = 0;
+    if (parsed.Days_Past_Due === undefined) parsed.Days_Past_Due = 0;
+  }
+
+  if (/\bnon[\s-]?ac\b|\bkipas\b/.test(qLow)) parsed.Room_Type = 'Non-AC';
+  else if (/\bac\b/.test(qLow)) parsed.Room_Type = 'Kamar AC';
+
+  if (/calon\s+baru|belum\s+pernah\s+(?:nge?kos|kost)|cold[\s-]?start|0\s+riwayat/.test(qLow)) {
+    parsed.scoring_mode = 'cold_start';
+  }
+
+  for (const [kw, key] of CITY_KEYWORD_MAP) {
+    if (new RegExp(`\\b${escapeRegExp(kw)}\\b`).test(qLow)) {
+      parsed.region = key;
+      break;
+    }
+  }
+  return parsed;
 }
 
 function buildSimulationExplanation(
@@ -138,20 +397,313 @@ function buildSimulationExplanation(
   return lines.join('\n');
 }
 
-export function answerProjectQuestion(
+function buildActionableRiskTips(simCtx: ProjectChatContext, artifacts: DataminingArtifacts): string {
+  const warnPct = ((artifacts.primary_model.warning_threshold ?? 0.38) * 100).toFixed(1);
+  const prob = simCtx.prob_default_pct;
+  const inc = simCtx.Income_Est;
+  const rent = simCtx.Monthly_Rent;
+  const dep = simCtx.Deposit_IDR;
+  const bill = simCtx.total_room_bill_idr;
+  const late = Math.round(simCtx.Late_History_Count ?? 0);
+  const dpd = Math.round(simCtx.Days_Past_Due ?? 0);
+
+  const tips: string[] = [];
+  if (inc !== undefined && inc > 0) {
+    const idealBill = inc * 0.35;
+    if (bill !== undefined && bill > idealBill) {
+      tips.push(
+        `Turunkan total tagihan kamar (sewa + listrik) ke ≤ ${formatIdrLocal(idealBill)}/bln (≤35% dari pendapatan ${formatIdrLocal(inc)}).`
+      );
+    }
+    if (rent !== undefined && rent > 0) {
+      const minSafeInc = rent / 0.35;
+      if (inc < minSafeInc) {
+        tips.push(
+          `Untuk sewa ${formatIdrLocal(rent)}/bln, target pendapatan aman sekitar ≥ ${formatIdrLocal(minSafeInc)}/bln.`
+        );
+      }
+    }
+  }
+  if (rent !== undefined && rent > 0) {
+    const targetDep = rent;
+    if (dep === undefined || dep < targetDep) {
+      tips.push(
+        `Naikkan deposit ke minimal 1x sewa (${formatIdrLocal(targetDep)}, ideal 1,5x = ${formatIdrLocal(rent * 1.5)}) + wajib TTD Kontrak Digital.`
+      );
+    }
+  }
+  if (late > 0 || dpd > 0) {
+    tips.push(`Jaga disiplin bayar agar DPD turun dari ${dpd} ke 0 hari dan tidak menambah riwayat telat (saat ini ${late}x).`);
+  }
+  tips.push('Audit pemakaian elektronik tambahan (rice cooker, heater, PC, kulkas mini) atau pertimbangkan kamar Non-AC/token prabayar.');
+  tips.push('Gunakan pengingat H-5 via WhatsApp dan grace period 2 hari agar arus kas stabil.');
+
+  const header =
+    prob !== undefined
+      ? `Langkah konkret menurunkan skor risiko dari ${prob.toFixed(2)}% menuju Tier 1 Hijau (< ${warnPct}%):`
+      : `Langkah konkret menjaga skor risiko di Tier 1 Hijau (< ${warnPct}%):`;
+  return `${header}\n${tips.map((t) => `- ${t}`).join('\n')}`;
+}
+
+function runEdgeWhatIfReply(
+  parsed: ParsedWhatIf,
+  simCtx: ProjectChatContext,
+  artifacts: DataminingArtifacts
+): { answer: string; suggestions: string[] } {
+  const hasInc = parsed.Income_Est !== undefined;
+  const hasRent = parsed.Monthly_Rent !== undefined;
+
+  if (
+    hasInc &&
+    hasRent &&
+    simCtx.prob_default_pct !== undefined &&
+    simCtx.Income_Est &&
+    simCtx.Monthly_Rent &&
+    Math.abs(parsed.Income_Est! - simCtx.Income_Est) / Math.max(simCtx.Income_Est, 1) <= 0.02 &&
+    Math.abs(parsed.Monthly_Rent! - simCtx.Monthly_Rent) / Math.max(simCtx.Monthly_Rent, 1) <= 0.02 &&
+    (parsed.Deposit_IDR === undefined ||
+      (simCtx.Deposit_IDR !== undefined && Math.abs(parsed.Deposit_IDR - simCtx.Deposit_IDR) <= 10_000)) &&
+    (parsed.Days_Past_Due === undefined || parsed.Days_Past_Due === Math.round(simCtx.Days_Past_Due ?? 0)) &&
+    !parsed.region &&
+    !parsed.scoring_mode
+  ) {
+    return {
+      answer: buildSimulationExplanation(simCtx, artifacts),
+      suggestions: [
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Berapa rekomendasi deposit yang aman?',
+        'Jelaskan pakai bahasa sederhana',
+      ],
+    };
+  }
+
+  const inc = parsed.Income_Est ?? simCtx.Income_Est ?? 3_500_000;
+  const rent = parsed.Monthly_Rent ?? simCtx.Monthly_Rent ?? 1_200_000;
+  const dep = parsed.Deposit_IDR !== undefined ? parsed.Deposit_IDR : Math.round(rent * 0.5);
+  const late = parsed.Late_History_Count ?? 0;
+  const dpd = parsed.Days_Past_Due ?? 0;
+  const roomType = parsed.Room_Type ?? simCtx.Room_Type ?? 'Kamar AC';
+  const scoringMode = parsed.scoring_mode ?? 'full_db';
+
+  const loc =
+    INDONESIA_LOCATION_PRESETS.find((p) => p.key === parsed.region) ?? INDONESIA_LOCATION_PRESETS[0];
+  const macro = artifacts.macro_snapshot;
+  const living = artifacts.living_benchmark;
+  const weather = artifacts.weather_snapshot;
+  const rice = living?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13_450;
+  const egg = living?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28_600;
+
+  const predInput: PredictionInput = {
+    Income_Est: inc,
+    Monthly_Rent: rent,
+    Deposit_IDR: dep,
+    Late_History_Count: late,
+    Days_Past_Due: dpd,
+    Room_Type: roomType,
+    Electricity_Model: 'Token Mandiri',
+    Paid_Invoices_Count: scoringMode === 'cold_start' ? 0 : 3,
+    Tenure_Months: scoringMode === 'cold_start' ? 0 : 6,
+    SmartLock_Access_Count: scoringMode === 'cold_start' ? 0 : 45,
+    Basic_Living_Cost: living?.monthly_kost_living_idr ?? 1_050_000,
+    DXY_Index: macro.DXY_Index,
+    USD_IDR_Rate: macro.USD_IDR_Rate,
+    JPY_Vol_Idx: macro.JPY_Vol_Idx,
+    IHSG_Composite: macro.IHSG_Composite,
+    Local_Temp_C: weather?.temperature_c ?? 29.0,
+    Local_Humidity_Pct: weather?.humidity_pct ?? 74.0,
+    Rice_Price_IDR: rice,
+    Egg_Price_IDR: egg,
+    Inflation_CPI_Pct: living?.worldbank_cpi_pct ?? 2.35,
+    scoring_mode: scoringMode,
+  };
+
+  const res = predictEdgeCalibrated(predInput, artifacts, loc.umk_2026);
+  const cov = dep / Math.max(rent, 1);
+  const verdict =
+    res.tier_badge === 'success'
+      ? 'AMAN (Hijau)'
+      : res.tier_badge === 'warning'
+      ? 'WASPADA (Kuning)'
+      : 'RISIKO TINGGI (Merah)';
+  const cash = res.audit_metrics.discretionary_cash_idr;
+  const cashLabel = cash < 0 ? 'defisit' : 'surplus';
+  const lines = [
+    `Hasil simulasi cepat What-If (Edge Tiny-GBDT lokal · lokasi ${loc.city_name}):`,
+    `- Status: ${verdict} — probabilitas gagal bayar ${res.prob_default_pct.toFixed(2)}% (${res.tier_title}, mode ${res.scoring_mode_used}).`,
+    `- Asumsi input: Pendapatan ${formatIdrLocal(inc)}, Sewa ${formatIdrLocal(rent)} (${roomType}), Deposit ${formatIdrLocal(dep)} (${cov.toFixed(2)}x sewa), Telat ${late}x, DPD ${dpd} hari.`,
+    `- Estimasi tagihan total kamar ${formatIdrLocal(res.audit_metrics.total_room_bill_idr)} (Bill/Income ${(res.audit_metrics.bill_to_income_ratio * 100).toFixed(1)}%).`,
+    `- Sisa kas bebas bulanan: ${cashLabel} ${formatIdrLocal(cash)}.`,
+  ];
+  const sb = res.stage_breakdown;
+  if (sb) {
+    lines.push(
+      `- Jejak Hierarchy: Env ${sb.level1_env_expert_pct}% + Fin ${sb.level1_fin_expert_pct}% → Soft-Vote ${sb.level2_soft_vote_pct}% → Final ${sb.level3_rf_final_pct}%.`
+    );
+  }
+  if (res.tier_badge !== 'success') {
+    lines.push(
+      `Saran cepat: agar lebih aman (Hijau), idealnya total sewa+listrik ≤ ${formatIdrLocal(inc * 0.35)}/bln dan deposit minimal 1x sewa (${formatIdrLocal(rent)}).`
+    );
+  } else {
+    lines.push('Saran cepat: tetap kunci kontrak digital & jaga DPD = 0 hari agar profil tetap hijau.');
+  }
+
+  return {
+    answer: lines.join('\n'),
+    suggestions: [
+      `Kalau gaji ${Math.max(1, Math.round(inc / 1_000_000))}jt sewa ${Math.max(1, Math.round(rent / 1_000_000))}jt deposit ${Math.max(1, Math.round(rent / 1_000_000))}jt?`,
+      'Apa bedanya hijau, kuning, dan merah?',
+      'Bagaimana cara menurunkan skor risiko saya?',
+    ],
+  };
+}
+
+function buildEli5Followup(
+  history: ProjectChatHistoryItem[],
+  simCtx: ProjectChatContext,
+  artifacts: DataminingArtifacts
+): string {
+  let lastIntent = '';
+  let lastText = '';
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].role === 'assistant') {
+      lastIntent = history[i].intent || '';
+      lastText = (history[i].text || '').toLowerCase();
+      break;
+    }
+  }
+  const pmM = artifacts.primary_model.metrics;
+  if (lastIntent === 'hierarchy_architecture' || lastText.includes('hierarchical level voting')) {
+    return (
+      'Versi gampangnya (bahasa awam):\n' +
+      'Bayangkan menilai calon penyewa kost seperti sidang 2 guru + 1 kepala sekolah:\n' +
+      '- Guru 1 (XGBoost Lingkungan, bobot 20%) cek cuaca, pemakaian listrik, dan harga pangan.\n' +
+      '- Guru 2 (XGBoost Keuangan, bobot 80%) cek gaji, harga sewa, deposit, dan riwayat telat.\n' +
+      '- Kepala Sekolah (Meta Random Forest) menimbang nilai kedua guru lalu mengeluarkan angka peluang nunggak yang lebih jujur.\n' +
+      'Hasilnya jauh lebih adil dibanding cuma melihat 1 faktor saja.'
+    );
+  }
+  if (lastIntent === 'kmeans_clustering' || lastText.includes('silhouette') || lastText.includes('k-means')) {
+    return (
+      'Versi gampangnya K-Means:\n' +
+      'Bayangkan ada 3.000 anak kost di satu lapangan, lalu kita suruh mereka berkelompok sendiri sesuai kemiripan gaji, sisa uang, dan kebiasaan telat — tanpa diberi tahu siapa yang nunggak (Mode Tanpa Label).\n' +
+      'Ternyata setelah diberi tanda merah/hijau (Mode Berlabel), kelompok yang uangnya pas-pasan memang berisi paling banyak penunggak (C3: 79,26%) sedangkan kelompok hemat/mapan paling sedikit (C0: 7,65%).'
+    );
+  }
+  if (
+    lastIntent === 'simulation_explain' ||
+    lastIntent === 'whatif_simulation' ||
+    lastIntent === 'actionable_reduce_risk' ||
+    simCtx.prob_default_pct !== undefined
+  ) {
+    if (simCtx.prob_default_pct !== undefined) {
+      const cashTxt =
+        simCtx.discretionary_cash_idr !== undefined
+          ? `sisa uang bulanan ${formatIdrLocal(simCtx.discretionary_cash_idr)}`
+          : 'arus kas';
+      const btiTxt =
+        simCtx.bill_to_income_ratio !== undefined
+          ? ` dan sewa+listrik memakan ${(simCtx.bill_to_income_ratio * 100).toFixed(1)}% gaji`
+          : '';
+      return (
+        `Versi gampangnya hasil simulasi kamu:\n` +
+        `Peluang terlambat bayar terbaca ${simCtx.prob_default_pct.toFixed(2)}% terutama karena ${cashTxt}${btiTxt}.\n` +
+        'Kalau uang makan + sewa melebihi gaji, meski belum pernah telat, AI tetap memberi peringatan dini supaya pemilik kost minta deposit lebih aman.'
+      );
+    }
+  }
+  return (
+    'Versi gampangnya proyek KostKu:\n' +
+    "Web ini seperti 'alat cek kesehatan dompet' khusus anak kost. Kamu isi gaji, harga kost, deposit, dan kota — lalu AI menggabungkan harga pangan/UMK asli hari ini untuk memprediksi peluang telat bayar (Hijau = aman, Kuning = waspada, Merah = risiko tinggi).\n" +
+    `Akurasinya diuji pada 200.000 data uji dengan ROC-AUC ${pmM.roc_auc.toFixed(4)}.`
+  );
+}
+
+export function answerProjectQuestionDetailed(
   question: string,
   artifacts: DataminingArtifacts,
-  context: ProjectChatContext = {}
-): string {
+  context: ProjectChatContext = {},
+  history: ProjectChatHistoryItem[] = []
+): ProjectChatReply {
   const pm = artifacts.primary_model;
   const pmM = pm.metrics;
   const csM = artifacts.cold_start_model?.metrics;
   const km = artifacts.kmeans_clusters;
+  const ds = artifacts.dataset_stats;
+  const regBench = artifacts.regulatory_benchmarks;
   const benchmarks = artifacts.benchmarks ?? [];
   const ablation = artifacts.ablation ?? [];
+  const featImp = artifacts.feature_importance ?? [];
+  const regional = artifacts.regional_benchmarks ?? [];
+  const safeHistory = history.slice(-6);
 
-  const qNorm = question.toLowerCase().trim().replace(/\s+/g, ' ');
-  const qClean = qNorm.replace(/[^\w\s-]/g, ' ');
+  const wEnv = Math.round((pm.w_env ?? 0.2) * 100);
+  const wFin = Math.round((pm.w_fin ?? 0.8) * 100);
+  const warnPct = ((pm.warning_threshold ?? 0.38) * 100).toFixed(1);
+  const critPct = ((pm.calibrated_threshold ?? 0.805) * 100).toFixed(1);
+  const critUpperWarn = ((pm.calibrated_threshold ?? 0.805) * 100 - 0.1).toFixed(1);
+  const brierVal = ((pmM as { brier_score?: number }).brier_score ?? 0.0882).toFixed(4);
+  const cityNames = regional
+    .slice(0, 17)
+    .map((r) => (r.city_name || r.label || '').replace(/^Kota\s+|^Kab\.\s+/, ''))
+    .filter(Boolean)
+    .join(', ');
+
+  const qNormRaw = normalizeChatQuery(question);
+  const qClean = fuzzyFixDomainTokens(qNormRaw.replace(/[^\w\s-]/g, ' ')).replace(/\s+/g, ' ').trim();
+  const tokens = qClean ? qClean.split(' ') : [];
+
+  const defaultOosSugg = [
+    'Cara pakai web ini gimana?',
+    'Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?',
+    'Kenapa pakai Hierarchy ML?',
+  ];
+
+  if (!qClean) {
+    return {
+      answer:
+        'Silakan ketik pertanyaan dengan kata atau kalimat yang jelas. ' +
+        'Contoh: "Cara pakai web ini gimana?", "Kalau gaji 4jt sewa 1,2jt aman gak?", atau "Kenapa pakai Hierarchy ML?".',
+      intent: 'empty_or_punct',
+      suggestions: defaultOosSugg,
+      engine: 'Browser Grounded Fallback',
+    };
+  }
+
+  if (isOutOfDomain(qClean)) {
+    return {
+      answer:
+        `Maaf, pertanyaan "${question.slice(0, 120)}" berada di luar cakupan basis pengetahuan proyek KostKu ` +
+        '(Asisten ini berjalan mode Grounded Project RAG tanpa API LLM eksternal agar bebas halusinasi).\n\n' +
+        'Hal yang bisa saya bantu dengan akurat:\n' +
+        '- Panduan cara pakai web untuk pemilik kost & calon penyewa\n' +
+        '- Simulasi cepat What-If (contoh: "Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?")\n' +
+        '- Diagnosa & tips menurunkan skor risiko aktif (Hijau / Kuning / Merah)\n' +
+        '- Detail teknis UAS: Hierarchy ML, K-Means, data leakage, z-score, & sitasi ilmiah',
+      intent: 'out_of_scope',
+      suggestions: defaultOosSugg,
+      engine: 'Browser Grounded Fallback',
+    };
+  }
+
+  const parsedWhatIf = parseInlineWhatIf(question);
+  if (
+    parsedWhatIf &&
+    ((parsedWhatIf.Income_Est !== undefined && parsedWhatIf.Monthly_Rent !== undefined) ||
+      (parsedWhatIf.Deposit_IDR !== undefined && context.prob_default_pct !== undefined))
+  ) {
+    try {
+      const wi = runEdgeWhatIfReply(parsedWhatIf, context, artifacts);
+      return {
+        answer: wi.answer,
+        intent: 'whatif_simulation',
+        suggestions: wi.suggestions,
+        engine: 'Browser Grounded RAG + Edge ML',
+      };
+    } catch {
+      // fall through to standard RAG intents
+    }
+  }
 
   const bmLines = benchmarks
     .slice(0, 6)
@@ -159,114 +711,420 @@ export function answerProjectQuestion(
       (b) =>
         `- ${b.name}: ROC-AUC ${b.roc_auc}, PR-AUC ${b.pr_auc}, P ${(b.precision * 100).toFixed(1)}%, R ${(b.recall * 100).toFixed(1)}%`
     );
-  const abLines = ablation
-    .slice(0, 4)
-    .map((a) => `- ${a.stage}: AUC ${a.roc_auc}, PR-AUC ${a.pr_auc}`);
+  const abLines = ablation.slice(0, 4).map((a) => `- ${a.stage}: AUC ${a.roc_auc}, PR-AUC ${a.pr_auc}`);
   const clLines = (km?.clusters ?? []).map(
     (c) =>
       `- ${c.label}: ${c.share_pct}% populasi, default ${c.default_rate_pct}%, rata-rata Bill/Income ${c.avg_bill_to_income}x, kas bebas ${formatIdrLocal(c.avg_discretionary_cash_idr)}`
   );
+  const fiLines = featImp
+    .slice(0, 8)
+    .map((f) => `- ${f.feature || f.key}: ${f.importance_pct}% (${f.domain || '-'})`);
+  const graceDays = regBench?.dunning_grace_period_days ?? 2;
+  const dailyFee = regBench?.dunning_daily_late_fee_idr ?? 5000;
+  const trainRowsStr = (ds?.train_rows ?? 800000).toLocaleString('id-ID');
+  const holdoutRowsStr = (ds?.holdout_rows ?? 200000).toLocaleString('id-ID');
+  const totalRowsStr = (ds?.total_rows ?? 1000000).toLocaleString('id-ID');
 
-  const wEnv = Math.round((pm.w_env ?? 0.2) * 100);
-  const wFin = Math.round((pm.w_fin ?? 0.8) * 100);
-  const warnPct = ((pm.warning_threshold ?? 0.38) * 100).toFixed(1);
-  const critPct = ((pm.calibrated_threshold ?? 0.805) * 100).toFixed(1);
-  const critUpperWarn = ((pm.calibrated_threshold ?? 0.805) * 100 - 0.1).toFixed(1);
-
-  const intents: Array<{ name: string; terms: Array<[string, number]>; build: () => string }> = [
+  const intents: Array<{
+    name: string;
+    terms: Array<[string, number]>;
+    build: () => string;
+    suggestions: string[];
+  }> = [
     {
-      name: 'greeting',
+      name: 'how_to_use_guide',
       terms: [
-        ['selamat pagi', 3], ['selamat siang', 3], ['selamat sore', 3], ['selamat malam', 3],
-        ['terima kasih', 3], ['siapa kamu', 3], ['kamu siapa', 3], ['apa kabar', 3],
-        ['halo', 2], ['hai', 2], ['hello', 2], ['hi', 2], ['makasih', 2], ['tes', 2], ['test', 2], ['p', 1],
+        ['cara pakai', 4], ['cara menggunakan', 4], ['how to use', 4], ['tutorial', 4],
+        ['panduan', 4], ['web buat apa', 4], ['aplikasi buat apa', 4], ['fungsi web', 4],
+        ['gratis', 4], ['berbayar', 3], ['pakai umum', 4], ['dipakai umum', 4],
+        ['langkah pakai', 4], ['cek calon', 3], ['mulai dari mana', 4],
+        ['bisa pakai', 2], ['what is this app', 4], ['how does this work', 3],
       ],
       build: () =>
-        'Halo! Saya Asisten Proyek KostKu Risk Intelligence (Grounded Project RAG, tanpa API key eksternal). ' +
-        'Anda bisa menanyakan:\n' +
-        '- Kenapa skor simulasi aktif tinggi/rendah?\n' +
-        '- Arsitektur Hierarchy ML (XGBoost → Soft-Voting → Meta-RF)\n' +
-        '- Visualisasi K-Means tanpa label vs berlabel\n' +
-        '- Perbandingan akurasi antar model & ablation study\n' +
-        '- Sumber data asli, sintetis, API live, Self-Learning, atau sitasi ilmiah',
+        'Panduan singkat memakai KostKu Risk Intelligence (100% gratis untuk edukasi & simulasi):\n' +
+        '1) Pilih lokasi kost (17 kota UMK 2026 atau tempel link Google Maps) — panel kiri AUTO FILL · API otomatis menarik UMK, harga pangan Bapanas, CPI, FX, & cuaca real-time.\n' +
+        '2) Isi panel kanan FILL MANUAL · UTAMA (gaji/pendapatan, harga sewa, deposit, tipe kamar, riwayat telat, dan DPD). Kalau calon penyewa baru belum pernah ngekos, biarkan 0 histori atau aktifkan mode Cold-Start.\n' +
+        '3) Klik tombol Calculate untuk memproses risiko di model Hierarchy XGBoost → Soft-Voting → Meta-RF dan lihat hasil Hijau/Kuning/Merah.\n' +
+        '4) Atau uji cepat langsung di chat ini, contoh: "Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?".',
+      suggestions: [
+        'Apa bedanya hijau, kuning, dan merah?',
+        'Kalau calon penyewa baru belum pernah ngekos gimana?',
+        'Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?',
+      ],
+    },
+    {
+      name: 'what_assistant_can_do',
+      terms: [
+        ['bisa tanya apa', 4], ['bisa nanya apa', 4], ['tanya apa saja', 4], ['daftar pertanyaan', 4],
+        ['pake model apa', 4], ['pakai model apa', 4], ['chatgpt', 4], ['gemma', 4],
+        ['asisten ini', 3], ['chat ini', 3], ['llm', 3], ['bantuan', 3], ['help', 3], ['menu', 2], ['ai chat', 3],
+      ],
+      build: () =>
+        'Saya Asisten Proyek KostKu yang berjalan di mode Grounded Project RAG (tanpa API key berbayar / ChatGPT) agar bebas halusinasi dan 100% akurat sesuai data proyek.\n' +
+        'Catatan: jika operator mengaktifkan GEMINI_API_KEY (Gemma 3) atau OLLAMA_HOST (Gemma 4), jawaban otomatis memakai LLM lokal/API dengan fakta proyek ini.\n\n' +
+        'Topik yang bisa Anda tanyakan:\n' +
+        '- Praktis: cara pakai, arti warna Hijau/Kuning/Merah, tips turunin risiko, kota tersedia, listrik token\n' +
+        '- Simulasi cepat What-If: "Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?"\n' +
+        '- Teknis UAS: Hierarchy ML, K-Means Silhouette 0.1778, data leakage, z-score, perbandingan model, kelemahan, & sitasi',
+      suggestions: [
+        'Cara pakai web ini gimana?',
+        'Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?',
+        'Kenapa pakai Hierarchy ML?',
+      ],
+    },
+    {
+      name: 'tier_colors_meaning',
+      terms: [
+        ['hijau kuning', 4], ['kuning merah', 4], ['hijau merah', 4], ['bedanya hijau', 4],
+        ['arti warna', 4], ['arti tier', 4], ['3 tier', 3], ['tiga tier', 3],
+        ['tier 1', 3], ['tier 2', 3], ['tier 3', 3], ['zona hijau', 3], ['zona merah', 3],
+      ],
+      build: () =>
+        'Arti 3 warna status risiko (3-Tier SLA KostKu):\n' +
+        `- Hijau / Tier 1 Aman (< ${warnPct}%): daya beli sehat & kas bebas mencukupi. Lanjutkan kontrak standar + pengingat H-5 otomatis.\n` +
+        `- Kuning / Tier 2 Waspada (${warnPct}%–${critUpperWarn}%): arus kas mulai ketat atau ada gesekan kecil. Disarankan deposit minimal 1x sewa, TTD kontrak digital, dan pemantauan H-3.\n` +
+        `- Merah / Tier 3 Kritis (≥ ${critPct}%): risiko tinggi terlambat/gagal bayar (defisit kas atau riwayat telat berat). Wajib proteksi deposit ≥ 1,5x sewa, opsi cicilan/kamar lebih terjangkau, atau tinjau ulang persetujuan kontrak.`,
+      suggestions: [
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Berapa rekomendasi deposit yang aman?',
+        'Kalau telat bayar 3 hari kena denda gimana?',
+      ],
+    },
+    {
+      name: 'actionable_reduce_risk',
+      terms: [
+        ['menurunkan skor', 4], ['turunkan skor', 4], ['turunin skor', 4], ['turunkan risiko', 4],
+        ['biar aman', 4], ['jadi hijau', 4], ['biar hijau', 4], ['solusi', 3],
+        ['tips aman', 4], ['saran menurunkan', 4], ['rekomendasi deposit', 4], ['deposit aman', 4],
+        ['berapa deposit', 4], ['harus bagaimana', 3],
+      ],
+      build: () => buildActionableRiskTips(context, artifacts),
+      suggestions: [
+        'Apa bedanya hijau, kuning, dan merah?',
+        'Kenapa skor simulasi saya seperti ini?',
+        'Kalau gaji 4jt sewa 1jt deposit 1,5jt aman gak?',
+      ],
     },
     {
       name: 'simulation_explain',
       terms: [
-        ['kenapa tinggi', 3], ['kenapa rendah', 3], ['kenapa merah', 3], ['kenapa kuning', 3],
-        ['kenapa hijau', 3], ['kenapa aman', 3], ['kenapa bahaya', 3], ['kenapa nunggak', 3],
-        ['status saat ini', 3], ['prediksi aktif', 3], ['kas bebas', 3], ['simulasi aktif', 3],
-        ['simulasi', 2], ['hasil', 2], ['skor', 2], ['probabilitas', 2], ['defisit', 2],
-        ['gaji', 2], ['sewa', 2], ['calculate', 2], ['hitung', 2], ['prediksi', 1],
+        ['kenapa tinggi', 4], ['kenapa rendah', 4], ['kenapa merah', 4], ['kenapa kuning', 4],
+        ['kenapa hijau', 4], ['kenapa aman', 4], ['kenapa bahaya', 4], ['kenapa nunggak', 4],
+        ['status saat ini', 4], ['prediksi aktif', 4], ['kas bebas', 3], ['simulasi aktif', 4],
+        ['why is my risk', 4], ['score so high', 4], ['skor saya', 4], ['hasil saya', 4],
+        ['simulasi', 2], ['hasil', 2], ['skor', 2], ['probabilitas', 2], ['defisit', 2], ['hitung', 1],
       ],
       build: () => buildSimulationExplanation(context, artifacts),
+      suggestions: [
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Jelaskan pakai bahasa sederhana',
+        'Kenapa pakai Hierarchy ML?',
+      ],
     },
     {
-      name: 'hierarchy_architecture',
+      name: 'real_ai_vs_hardcode',
       terms: [
-        ['hierarchy ml', 3], ['level 1', 3], ['level 2', 3], ['level 3', 3],
-        ['random forest', 3], ['soft-voting', 3], ['soft voting', 3], ['meta-rf', 3],
-        ['modelnya apa', 3], ['pakai hierarchy', 3], ['otak ai', 3],
-        ['hierar', 2], ['arsitektur', 2], ['xgboost', 2], ['stacking', 2],
-        ['monoton', 2], ['platt', 2], ['kalibrasi', 2], ['algoritma', 2], ['otak', 2], ['voting', 2], ['ml', 1],
+        ['hardcode', 5], ['if else', 5], ['bukan ai', 4], ['ai asli', 4], ['asli ai', 4],
+        ['beneran ai', 5], ['manual rule', 4], ['rule based', 4], ['boongan', 4],
       ],
       build: () =>
-        `Arsitektur utama memakai Hierarchical Level Voting (3 level), bukan model tunggal:\n` +
-        `1) Level 1 (2 Pakar XGBoost + Monotonic Constraints, 3-Fold OOF): Pakar Lingkungan/IoT/Makro (w=${wEnv}%) dan Pakar Keuangan/Tagihan (w=${wFin}%).\n` +
-        `2) Level 2 (Dynamic Soft-Voting): menggabungkan kedua skor OOF membentuk 6 meta-fitur (termasuk interaksi meta_env_x_fin & gap konflik meta_expert_gap).\n` +
-        `3) Level 3 (Meta Random Forest + Platt Sigmoid): mengkalibrasi probabilitas akhir sehingga mencapai ROC-AUC ${pmM.roc_auc.toFixed(4)} dan Precision ${(pmM.precision * 100).toFixed(2)}%.\n` +
-        'Alasan utamanya (Wolpert 1992): agar fitur dunning tidak menenggelamkan sinyal perilaku kamar/IoT dan tekanan makro.',
+        'Bukan hardcode if-else: keputusan dihitung dari model Machine Learning terlatih sungguhan.\n' +
+        `- Backend Python menjalankan model joblib hasil pelatihan 800.000 baris (evaluasi holdout 200.000 baris): 2 pakar XGBoost + Monotonic Constraints → Meta Random Forest + kalibrasi Platt Sigmoid (ROC-AUC ${pmM.roc_auc.toFixed(4)}).\n` +
+        '- Mode offline browser menjalankan Tiny-GBDT hasil distilasi pohon keputusan (85 pohon Full-DB + 30 pohon Cold-Start), bukan rumus if-else manual.\n' +
+        '- Aturan SLA (mis. grace period 2 hari & denda Rp 5.000/hari) hanya dipakai untuk kebijakan tindakan setelah probabilitas ML keluar.',
+      suggestions: [
+        'Bandingkan akurasi antar model',
+        'Bagaimana mencegah data leakage saat stacking?',
+        'Jelaskan K-Means tanpa label vs berlabel',
+      ],
+    },
+    {
+      name: 'calculate_loading_delay',
+      terms: [
+        ['loading lama', 5], ['loadingnya lama', 5], ['calculate lama', 5], ['tombol calculate', 4],
+        ['kenapa lama', 4], ['kok lama', 4], ['tunggu lama', 4], ['delay', 3], ['loading', 3],
+      ],
+      build: () =>
+        'Tombol Calculate memang menampilkan animasi loading progresif (minimal ~5 detik dan menyesuaikan kecepatan koneksi/latensi API pengguna) agar:\n' +
+        '1) Pengguna dapat melihat tahapan proses pipeline secara jelas (tarik telemetri makro → preprocessing z-score → Level 1 XGBoost → Level 2 Soft-Vote → Level 3 Meta-RF).\n' +
+        '2) Mencegah double-submit saat request live ke server Python sedang berjalan.\n' +
+        'Di sisi teknis backend sendiri, inferensi `/api/predict` hanya memakan waktu sekitar 150–400 ms saat cache telemetri dikirim inline.',
+      suggestions: [
+        'Cara pakai web ini gimana?',
+        'Apakah offline di browser sama dengan server Python?',
+        'Kenapa pakai Hierarchy ML?',
+      ],
+    },
+    {
+      name: 'multi_city_coverage',
+      terms: [
+        ['kota lain', 4], ['luar semarang', 4], ['jakarta', 4], ['bandung', 4], ['surabaya', 4],
+        ['yogyakarta', 4], ['malang', 4], ['makassar', 4], ['medan', 4], ['denpasar', 4],
+        ['depok', 4], ['bekasi', 4], ['tangerang', 4], ['solo', 4], ['surakarta', 4],
+        ['kediri', 4], ['mataram', 4], ['sleman', 4], ['jatinangor', 4], ['bisa dipakai di', 4],
+        ['wilayah mana', 4], ['17 kota', 4], ['kota apa', 4],
+      ],
+      build: () =>
+        `Ya! Sistem sudah mendukung ${regional.length || 17} kota/wilayah UMK/UMP 2026 di seluruh Indonesia plus input koordinat / link Google Maps bebas:\n` +
+        `- ${cityNames}.\n` +
+        'Saat Anda mengganti lokasi, sistem otomatis memperbarui UMK/UMP 2026 wilayah tersebut, harga pangan provinsi dari Bapanas RI, serta suhu & kelembapan dari Open-Meteo.',
+      suggestions: [
+        'Dari mana sumber data real-time diambil?',
+        'Kalau gaji 5jt sewa 1,8jt di Jakarta aman gak?',
+        'Cara pakai web ini gimana?',
+      ],
+    },
+    {
+      name: 'why_food_macro_matters',
+      terms: [
+        ['harga beras', 5], ['telur tepung', 5], ['pangan ikut', 5], ['kenapa pangan', 5],
+        ['kenapa beras', 5], ['kenapa telur', 5], ['kenapa harga', 6], ['ikut dihitung', 6],
+        ['kenapa inflasi', 5], ['kenapa cuaca', 5], ['kenapa makro', 5],
+        ['hubungannya pangan', 5], ['makan sebulan', 4],
+      ],
+      build: () =>
+        'Kenapa harga beras, telur, tepung, kedelai, & makro ikut dihitung?\n' +
+        'Karena penghuni kost membayar sewa dari *sisa gaji setelah biaya makan pokok (KHL)*.\n' +
+        'Contoh: gaji Rp 2.000.000 dan sewa Rp 1.100.000 terlihat masih sisa Rp 900.000. Tapi ketika KHL pangan (beras, telur, ayam, minyak, gula, kedelai, tepung, cabai, bawang) naik menjadi ~Rp 1.500.000/bln, kas bebas riilnya justru defisit sehingga risiko telat bayar melonjak.\n' +
+        'Inilah sebabnya Pakar Lingkungan/Makro (XGBoost w=20%) ikut membaca inflasi CPI, kurs USD/IDR, IHSG, dan suhu panas (beban AC/listrik).',
+      suggestions: [
+        'Dari mana sumber data real-time diambil?',
+        'Kenapa skor simulasi saya seperti ini?',
+        'Bagaimana cara menurunkan skor risiko saya?',
+      ],
+    },
+    {
+      name: 'pln_electricity_appliances',
+      terms: [
+        ['token', 4], ['prabayar', 4], ['pascabayar', 4], ['non token', 4], ['listrik token', 4],
+        ['golongan pln', 4], ['tarif pln', 4], ['watt', 3], ['elektronik', 3], ['kwh', 3], ['pln', 3],
+      ],
+      build: () =>
+        'Perbedaan skema listrik pada perhitungan tagihan kamar:\n' +
+        '- Token Prabayar: pemakaian kWh (berdasarkan tipe kamar AC/Non-AC + katalog elektronik custom seperti PC, kulkas mini, heater) dihitung terpisah memakai tarif resmi Permen ESDM No. 7/2024 (Rp 605–Rp 1.699,53/kWh) sebagai estimasi beban kas keluar bulanan.\n' +
+        '- All-In / Non-Token: biaya listrik sudah dibundel pemilik kost (risiko lonjakan kWh masuk ke tekanan operasional kamar/delta kWh bulanan).\n' +
+        '- Anda dapat menambah/mengubah alat elektronik custom di panel kanan (bagian Opsional) agar estimasi kWh makin realistis.',
+      suggestions: [
+        'Input apa saja yang dipakai model (42 fitur)?',
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Apa bedanya hijau, kuning, dan merah?',
+      ],
+    },
+    {
+      name: 'cold_start_non_kost',
+      terms: [
+        ['coldstart', 4], ['cold start', 4], ['calon baru', 4], ['calon penyewa', 4],
+        ['belum pernah', 4], ['0 histori', 4], ['0 riwayat', 4], ['tanpa data kost', 4],
+        ['non kost', 4], ['sewa 0', 4], ['penyewa baru', 4],
+      ],
+      build: () =>
+        'Jika calon penyewa baru belum pernah ngekos (0 histori DB KostKu), router otomatis beralih ke mode Cold-Start:\n' +
+        '- Fitur invoice, dunning, dan SmartLock dinonaktifkan agar tidak bias.\n' +
+        `- Model beralih ke Fallback Platt Monotonic XGBoost (ROC-AUC ${(csM?.roc_auc ?? 0.8269).toFixed(4)}, Precision ${((csM?.precision ?? 0.8453) * 100).toFixed(2)}%) yang hanya menilai gaji vs sewa, deposit, sumber dana, tanggungan, komuter, KHL pangan, & makro live.\n` +
+        '- Jika Sewa = Rp 0 (mode Non-Kost), beban listrik kamar, denda, dan kantin otomatis di-nolkan.',
+      suggestions: [
+        'Kalau gaji 4jt sewa 1,2jt deposit 1jt calon baru aman gak?',
+        'Apa bedanya hijau, kuning, dan merah?',
+        'Bandingkan akurasi antar model',
+      ],
+    },
+    {
+      name: 'why_not_dl_or_single',
+      terms: [
+        ['deep learning', 5], ['neural network', 5], ['single xgboost', 5], ['model tunggal', 4],
+        ['tidak pakai dl', 5], ['kenapa tidak pakai deep', 5], ['kenapa bukan deep', 5],
+        ['cnn', 3], ['lstm', 3], ['transformer', 3],
+      ],
+      build: () =>
+        'Kenapa memilih Hierarchical XGBoost → RF dibanding Deep Learning atau single XGBoost?\n' +
+        '1) Data tabular heterogen (42+ fitur rasio, biner, dan kategorikal): literatur Grinsztajn et al. (2022) & Shwartz-Ziv & Armon (2022) menunjukkan tree boosting (XGBoost/RF) mengungguli Neural Network pada tabular data dalam hal akurasi, kecepatan CPU, dan tahan skala outlier.\n' +
+        `2) Dibanding single XGBoost (ROC-AUC 0.9443, Precision 87.42%): Hierarchical XGBoost→RF mencapai ROC-AUC ${pmM.roc_auc.toFixed(4)} dan Precision ${(pmM.precision * 100).toFixed(2)}% (mengurangi false alarm ~6% sehingga pemilik kost tidak salah menolak penyewa baik).\n` +
+        '3) Sinyal domain lingkungan/makro tidak tenggelam oleh fitur dunning.',
+      suggestions: [
+        'Bagaimana mencegah data leakage saat stacking?',
+        'Kenapa perlu kalibrasi Platt Sigmoid?',
+        'Bandingkan akurasi antar model',
+      ],
+    },
+    {
+      name: 'data_leakage_oof_split',
+      terms: [
+        ['data leakage', 8], ['mencegah leakage', 8], ['leakage', 7], ['train test', 6], ['split', 5],
+        ['cross validation', 6], ['kfold', 5], ['k fold', 5], ['oof', 5],
+        ['out of fold', 5], ['rasio train', 6], ['pembagian data', 5],
+      ],
+      build: () =>
+        'Pembagian data & pencegahan Data Leakage:\n' +
+        `- Train / Holdout Split: ${trainRowsStr} baris (80%) latih & ${holdoutRowsStr} baris (20%) holdout murni yang terkunci (stratified berdasarkan kelas default ${ds?.default_rate_pct ?? 41.07}%).\n` +
+        '- Zero Leakage pada Stacking (Wolpert, 1992): Level 1 (XGBoost Env & XGBoost Fin) menghasilkan prediksi **3-Fold Out-of-Fold (OOF)** di dalam data train saja. Level 3 (Meta-RF) hanya dilatih dari skor OOF tersebut — bukan dari prediksi in-sample Level 1 — sehingga Meta-RF tidak menghafal error palsu.\n' +
+        '- Preprocessing (`SimpleImputer` + `StandardScaler` / z-score) di-fit hanya pada data train lalu di-transform ke holdout.',
+      suggestions: [
+        'Bagaimana tahap data cleaning & z-score normalization?',
+        'Kenapa perlu kalibrasi Platt Sigmoid?',
+        'Apa kelemahan atau keterbatasan model ini?',
+      ],
+    },
+    {
+      name: 'preprocessing_zscore_cleaning',
+      terms: [
+        ['data cleaning', 5], ['missing value', 5], ['outlier', 4], ['z score', 5],
+        ['zscore', 5], ['normalisasi', 5], ['normalization', 5], ['preprocessing', 5],
+        ['standardscaler', 5], ['imputasi', 4], ['winsor', 4], ['bersihkan data', 4],
+      ],
+      build: () =>
+        'Tahap Data Preparation (Cleaning, Outlier, Feature Engineering & Z-Score Normalization):\n' +
+        '1) Cleaning & Validation: batas nilai fisik (mis. pendapatan Rp 100rb–Rp 100jt, sewa Rp 0–Rp 25jt, DPD ≥ 0) dan deduplikasi ID.\n' +
+        '2) Missing Values: imputasi median untuk numerik dan kategori paling sering (`most_frequent`) untuk kategorikal (`SimpleImputer`).\n' +
+        '3) Feature Engineering: membangun rasio likuiditas (`Bill_to_Income_Ratio`, `Discretionary_Cash`, `Cash_Deficit_Ratio`, `Deposit_Coverage_Ratio`, `Late_Rent_Interact`, `Macro_Stress_Idx`).\n' +
+        '4) Scaling / Normalisasi: `StandardScaler` (z-score `(x - μ) / σ`) di-fit pada data train dan diekspor ke `normalization_stats` untuk dipakai ulang pada z-score driver di UI.',
+      suggestions: [
+        'Berapa rasio train/test split dan pencegahan leakage?',
+        'Fitur apa yang bobotnya paling besar?',
+        'Bandingkan akurasi antar model',
+      ],
+    },
+    {
+      name: 'platt_calibration_brier',
+      terms: [
+        ['platt', 5], ['sigmoid', 4], ['brier', 4], ['kalibrasi', 4], ['calibration', 4],
+        ['raw tree', 4], ['probabilitas jujur', 4],
+      ],
+      build: () =>
+        'Kenapa memakai Kalibrasi Platt Sigmoid?\n' +
+        '- Output mentah pohon keputusan/boosting sering terlalu percaya diri (ekstrem ke 0 atau 1). Platt Scaling (Platt, 1999) memetakan logit mentah lewat fungsi sigmoid agar probabilitas 80% benar-benar merepresentasikan peluang gagal bayar ~80%.\n' +
+        `- Kualitas kalibrasi terukur oleh **Brier Score = ${brierVal}** (makin mendekati 0 makin terkalibrasi baik).\n` +
+        `- Probabilitas terkalibrasi ini penting untuk menentukan ambang 3-Tier SLA (Kuning ${warnPct}%, Merah ${critPct}%).`,
+      suggestions: [
+        'Kenapa pakai Hierarchy ML?',
+        'Bandingkan akurasi antar model',
+        'Apa bedanya hijau, kuning, dan merah?',
+      ],
+    },
+    {
+      name: 'feature_importance_weights',
+      terms: [
+        ['feature importance', 5], ['fitur terbesar', 5], ['bobot terbesar', 5],
+        ['pengaruh terbesar', 5], ['faktor terbesar', 5], ['paling berpengaruh', 5],
+        ['paling besar', 3], ['bobot fitur', 4], ['top fitur', 4],
+      ],
+      build: () =>
+        'Top Fitur & Komponen dengan Bobot Terbesar pada Model Utama (dari artifacts live):\n' +
+        (fiLines.length > 0
+          ? fiLines.join('\n')
+          : '- Level 2 Soft-Voting Composite, Late_Rent_Interact, Discretionary_Cash, Bill_to_Income_Ratio.') +
+        `\nBobot domain Level 1: Pakar Keuangan/Tagihan = ${wFin}%, Pakar Lingkungan/IoT/Makro = ${wEnv}%.`,
+      suggestions: [
+        'Kenapa harga beras, telur, dan tepung ikut dihitung?',
+        'Input apa saja yang dipakai model (42 fitur)?',
+        'Kenapa skor simulasi saya seperti ini?',
+      ],
+    },
+    {
+      name: 'limitations_future_work',
+      terms: [
+        ['kelemahan', 5], ['keterbatasan', 5], ['kekurangan', 5], ['limitasi', 5],
+        ['limitation', 5], ['risiko proyek', 4], ['pengembangan ke depan', 4],
+        ['future work', 4], ['saran perbaikan', 4],
+      ],
+      build: () =>
+        'Keterbatasan jujur & rencana pengembangan (penting untuk sidang UAS):\n' +
+        '1) Label produksi nyata DB KostKu baru 5 baris (ditambah 30.000 UCI asli), sehingga pelatihan 1 juta baris memakai *Empirical-Anchored Synthesis*. Solusi jangka panjang: loop Self-Learning terverifikasi (`actual_outcome`).\n' +
+        `2) Silhouette K-Means ${km?.silhouette_score ?? 0.1778} tergolong overlap moderat — wajar untuk data finansial kontinu, namun bisa ditingkatkan dengan HDBSCAN/GMM.\n` +
+        '3) Asisten chat berjalan mode Grounded RAG (belum memakai GPU LLM lokal berbayar) agar bebas halusinasi & ringan.\n' +
+        '4) Belum terintegrasi otomatis ke Payment Gateway / mutasi bank real-time.',
+      suggestions: [
+        'Bagaimana mekanisme Self-Learning mencegah data poisoning?',
+        'Kenapa Silhouette Score K-Means cuma 0.1778?',
+        'Apa bedanya data asli dan sintetis di proyek ini?',
+      ],
     },
     {
       name: 'kmeans_clustering',
       terms: [
-        ['tanpa label', 3], ['unsupervised', 3], ['berlabel', 3],
-        ['k-means', 3], ['kmeans', 3], ['silhouette', 3],
-        ['cluster', 2], ['klaster', 2], ['pca', 2], ['segmentasi', 2],
+        ['tanpa label', 4], ['unsupervised', 4], ['berlabel', 4],
+        ['kmeans', 5], ['silhouette', 5], ['cluster', 3], ['pca', 3], ['segmentasi', 3],
       ],
       build: () =>
         `Visualisasi K-Means (k=4, PCA 2D, Silhouette Score ${km?.silhouette_score ?? 0.1778}) memetakan data dalam 2 mode:\n` +
-        '1) Tanpa Label: mengelompokkan penghuni murni dari kemiripan 8 fitur likuiditas & perilaku.\n' +
-        '2) Berlabel (Payment_Status): menimpa warna kelas Lunas vs Nunggak untuk menguji separasi risiko alami:\n' +
-        (clLines.length > 0 ? clLines.join('\n') : 'Data cluster aktif di tab Data Input AI.'),
+        '1) Tanpa Label (Unsupervised): mengelompokkan penghuni murni dari kemiripan 8 fitur likuiditas & perilaku.\n' +
+        '2) Berlabel (Payment_Status): menimpa warna Lunas vs Nunggak untuk menguji separasi risiko alami:\n' +
+        (clLines.length > 0 ? clLines.join('\n') : 'Data cluster aktif di tab Data Input AI.') +
+        '\n\nKenapa Silhouette 0.1778 wajar? Pada data perilaku keuangan manusia (kontinu & tidak terpisah tajam seperti data bunga Iris), overlap antar segmen adalah normal. Buktinya tetap sangat kuat: tingkat gagal bayar naik monoton dari C0 (7.65%) → C1 (26.54%) → C2 (51.10%) → C3 (79.26%).',
+      suggestions: [
+        'Jelaskan K-Means pakai bahasa sederhana',
+        'Kenapa pakai Hierarchy ML?',
+        'Apa kelemahan atau keterbatasan model ini?',
+      ],
+    },
+    {
+      name: 'hierarchy_architecture',
+      terms: [
+        ['hierarchy ml', 5], ['level 1', 4], ['level 2', 4], ['level 3', 4],
+        ['random forest', 4], ['soft voting', 4], ['meta rf', 4],
+        ['arsitektur', 3], ['xgboost', 3], ['stacking', 4],
+        ['algoritma', 3], ['otak ai', 4], ['voting', 3],
+        ['how does this ai work', 5], ['hierarchy', 3], ['bedanya xgboost', 4],
+      ],
+      build: () =>
+        'Arsitektur utama memakai Hierarchical Level Voting (3 level), bukan model tunggal:\n' +
+        `1) Level 1 (2 Pakar XGBoost + Monotonic Constraints, 3-Fold OOF): Pakar Lingkungan/IoT/Makro (w=${wEnv}%) dan Pakar Keuangan/Tagihan (w=${wFin}%).\n` +
+        '2) Level 2 (Dynamic Soft-Voting): menggabungkan kedua skor OOF membentuk 6 meta-fitur (termasuk interaksi `meta_env_x_fin` & gap konflik `meta_expert_gap`).\n' +
+        `3) Level 3 (Meta Random Forest + Platt Sigmoid): mengkalibrasi probabilitas akhir sehingga mencapai ROC-AUC ${pmM.roc_auc.toFixed(4)} dan Precision ${(pmM.precision * 100).toFixed(2)}%.\n` +
+        'Alasan utamanya (Wolpert 1992): agar fitur dunning tidak menenggelamkan sinyal perilaku kamar/IoT dan tekanan makro.',
+      suggestions: [
+        'Jelaskan pakai bahasa sederhana',
+        'Kenapa tidak pakai Deep Learning atau single XGBoost?',
+        'Bagaimana mencegah data leakage saat stacking?',
+      ],
     },
     {
       name: 'model_comparison_eval',
       terms: [
-        ['perbandingan model', 3], ['bandingkan model', 3], ['ablation study', 3],
-        ['pr-auc', 3], ['roc-auc', 3], ['confusion matrix', 3], ['logistic regression', 3],
-        ['evaluasi', 2], ['akurasi', 2], ['roc', 2], ['auc', 2], ['precision', 2],
-        ['presisi', 2], ['recall', 2], ['f1', 2], ['brier', 2], ['benchmark', 2],
-        ['banding', 2], ['perbandingan', 2], ['cart', 2], ['logistic', 2],
-        ['ablation', 2], ['ablasi', 2], ['threshold', 2], ['ambang', 2], ['confusion', 2], ['holdout', 2],
+        ['perbandingan model', 5], ['bandingkan model', 5], ['ablation study', 5],
+        ['pr auc', 4], ['roc auc', 4], ['confusion matrix', 5], ['logistic regression', 4],
+        ['evaluasi', 3], ['akurasi', 4], ['accuracy', 4], ['precision', 3], ['presisi', 3],
+        ['recall', 3], ['f1', 3], ['benchmark', 3], ['banding', 3], ['perbandingan', 3],
+        ['cart', 3], ['ablation', 4], ['ablasi', 4], ['threshold', 3], ['ambang', 3], ['holdout', 3],
+        ['roc', 2], ['auc', 2],
       ],
       build: () =>
-        `Hasil evaluasi Holdout 200.000 baris (dari 1.000.000 data):\n` +
-        `- Model Utama Hierarchical XGBoost→RF: ROC-AUC ${pmM.roc_auc.toFixed(4)}, PR-AUC ${pmM.pr_auc.toFixed(4)}, Precision ${(pmM.precision * 100).toFixed(2)}%, Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${((pmM as { brier_score?: number }).brier_score ?? 0.0882).toFixed(4)}.\n` +
+        `Hasil evaluasi Holdout ${holdoutRowsStr} baris (dari ${totalRowsStr} data):\n` +
+        `- Model Utama Hierarchical XGBoost→RF: ROC-AUC ${pmM.roc_auc.toFixed(4)}, PR-AUC ${pmM.pr_auc.toFixed(4)}, ` +
+        `Accuracy ${(((pmM as { accuracy?: number }).accuracy ?? 0.867) * 100).toFixed(2)}%, Precision ${(pmM.precision * 100).toFixed(2)}%, ` +
+        `Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${brierVal}.\n` +
         (bmLines.length > 0 ? `Perbandingan antar model:\n${bmLines.join('\n')}\n` : '') +
         (abLines.length > 0 ? `Ablation 4 tahap:\n${abLines.join('\n')}` : ''),
+      suggestions: [
+        'Kenapa tidak pakai Deep Learning atau single XGBoost?',
+        'Kenapa perlu kalibrasi Platt Sigmoid?',
+        'Berapa rasio train/test split dan pencegahan leakage?',
+      ],
     },
     {
       name: 'data_sources_synthetic',
       terms: [
-        ['data sintetis', 3], ['1 juta', 3], ['data asli', 3], ['data dummy', 3], ['empirical anchored', 3],
-        ['sintetis', 2], ['synthe', 2], ['dummy', 2], ['asli', 2], ['empiris', 2],
-        ['dataset', 2], ['1m', 2], ['uci', 2], ['ledger', 2], ['valid', 2], ['anchored', 2], ['backtest', 2],
+        ['data sintetis', 5], ['1 juta', 4], ['data asli', 4], ['data dummy', 4],
+        ['empirical anchored', 5], ['overfitting', 4], ['sintetis', 3], ['dummy', 3],
+        ['empiris', 3], ['dataset', 3], ['1m', 3], ['uci', 4], ['ledger', 3], ['backtest', 3],
       ],
       build: () =>
-        'Transparansi Data Asli vs Sintetis (Empirical-Anchored Synthesis):\n' +
+        'Transparansi Data Asli vs Sintetis (Empirical-Anchored Synthesis) & Anti-Overfitting:\n' +
         '- Data Empiris Asli: 30.000 debitur UCI Default Credit (Yeh & Lien, 2009), 2.251 record ledger, dan 23 record DB KostKu (5 berlabel untuk backtest).\n' +
         '- Data Latih (1.000.000 baris): disintesis secara kausal dengan menjangkarkan distribusi ke data empiris & seri makro 5 tahun karena label produksi KostKu masih sedikit.\n' +
-        '- Validasi Out-of-Sample: model diuji terpisah pada data UCI asli dan backtest DB KostKu, ditambah loop Self-Learning agar makin banyak data nyata masuk.',
+        '- Anti-Overfitting: model diuji ketat pada 200.000 holdout terpisah, monotonic constraints membatasi pola tak masuk akal, dan diuji silang pada data UCI asli serta backtest DB KostKu.',
+      suggestions: [
+        'Bagaimana tahap data cleaning & z-score normalization?',
+        'Bagaimana mekanisme Self-Learning mencegah data poisoning?',
+        'Apa kelemahan atau keterbatasan model ini?',
+      ],
     },
     {
       name: 'live_api_macro',
       terms: [
-        ['sumber data', 3], ['harga pangan', 3], ['open-meteo', 3], ['api live', 3], ['google maps', 3],
-        ['bapanas', 2], ['pangan', 2], ['beras', 2], ['telur', 2], ['kedelai', 2], ['tepung', 2],
-        ['khl', 2], ['makro', 2], ['ihsg', 2], ['dxy', 2], ['kurs', 2], ['usd', 2], ['dolar', 2],
-        ['cpi', 2], ['inflasi', 2], ['cuaca', 2], ['suhu', 2], ['umk', 2], ['ump', 2],
-        ['gmaps', 2], ['maps', 2], ['gps', 2], ['lokasi', 2], ['wilayah', 2], ['sumber', 1], ['api', 1],
+        ['sumber data', 5], ['harga pangan', 4], ['open meteo', 4], ['api live', 4], ['google maps', 4],
+        ['bapanas', 4], ['pangan', 3], ['beras', 3], ['telur', 3], ['kedelai', 3], ['tepung', 3],
+        ['khl', 3], ['makro', 3], ['ihsg', 3], ['dxy', 3], ['kurs', 3], ['usd', 3], ['dolar', 3],
+        ['cpi', 3], ['inflasi', 3], ['cuaca', 3], ['suhu', 3], ['umk', 3], ['ump', 3], ['maps', 3],
       ],
       build: () =>
         'Seluruh telemetri eksternal (panel kiri AUTO FILL · API) ditarik real-time dari sumber resmi:\n' +
@@ -275,135 +1133,243 @@ export function answerProjectQuestion(
         '- Inflasi: World Bank CPI Indonesia (FP.CPI.TOTL.ZG).\n' +
         '- Cuaca & Lokasi: Open-Meteo (Suhu & RH) berbasis koordinat Google Maps tanpa melacak GPS pribadi.\n' +
         '- Upah & Listrik: Kepgub UMK/UMP 2026 (17 wilayah) & Tarif PLN Permen ESDM No. 7/2024.',
+      suggestions: [
+        'Kota mana saja yang didukung?',
+        'Kenapa harga beras, telur, dan tepung ikut dihitung?',
+        'Dari mana sitasi ilmiah proyek ini?',
+      ],
     },
     {
       name: 'inputs_features',
       terms: [
-        ['sumber dana', 3], ['input utama', 3], ['input opsional', 3], ['42 input', 3], ['36 fitur', 3],
-        ['input', 2], ['fitur', 2], ['kolom', 2], ['42', 2], ['36', 2], ['utama', 1], ['opsional', 1],
-        ['variabel', 2], ['elektronik', 2], ['pln', 2], ['kwh', 2], ['smartlock', 2],
-        ['kantin', 2], ['komuter', 2], ['tanggungan', 2],
+        ['sumber dana', 4], ['input utama', 4], ['input opsional', 4], ['42 input', 5], ['36 fitur', 5],
+        ['input', 2], ['fitur', 2], ['kolom', 2], ['42', 2], ['36', 2],
+        ['variabel', 2], ['smartlock', 3], ['kantin', 3], ['komuter', 3], ['tanggungan', 3],
       ],
       build: () =>
         'Model menggunakan 42 input (36 kanonik + 6 extended) yang di UI dipisah 3 kelompok:\n' +
         '- AUTO FILL · API (Read-Only): KHL Bapanas, harga pangan, CPI, DXY, kurs FX, IHSG, JPY Vol, UMK 2026, dan cuaca.\n' +
         '- FILL MANUAL · UTAMA (15 field inti di Full-DB): sewa, pendapatan, deposit, pekerjaan, sumber dana, tipe kamar/kontrak, skema/golongan PLN, riwayat telat, DPD, invoice lunas, kanal bayar, durasi kontrak, lama huni, tanggungan, jarak komuter.\n' +
         '- OPSIONAL (11 field lanjutan + katalog elektronik custom): denda harian, kerusakan, keluhan, rating, beban kWh, SmartLock, tamu menginap, kantin, serta 3 tren delta bulanan.',
-    },
-    {
-      name: 'cold_start_non_kost',
-      terms: [
-        ['cold-start', 3], ['cold start', 3], ['calon baru', 3], ['0 histori', 3],
-        ['tanpa data kost', 3], ['non-kost', 3], ['non kost', 3], ['sewa 0', 3],
+      suggestions: [
+        'Fitur apa yang bobotnya paling besar?',
+        'Bedanya listrik token prabayar vs non-token apa?',
+        'Kalau calon penyewa baru belum pernah ngekos gimana?',
       ],
-      build: () =>
-        'Router otomatis menangani kasus tanpa riwayat DB KostKu:\n' +
-        `- Cold-Start (calon penghuni baru / 0 histori): fitur invoice, dunning, dan SmartLock dimatikan; model beralih ke Platt Monotonic XGBoost (ROC-AUC ${(csM?.roc_auc ?? 0.8269).toFixed(4)}, Precision ${((csM?.precision ?? 0.8453) * 100).toFixed(2)}%) berbasis gaji vs sewa, deposit, sumber dana, tanggungan, komuter, KHL, dan makro.\n` +
-        '- Non-Kost (Sewa = Rp 0): seluruh biaya listrik kamar, denda, dan kantin otomatis di-nolkan agar tidak menimbulkan beban fiktif.',
     },
     {
       name: 'self_learning_security',
       terms: [
-        ['self-learning', 3], ['self learning', 3], ['belajar sendiri', 3], ['data poisoning', 3],
-        ['x-admin-token', 3], ['input asal', 3], ['outcome', 2], ['poisoning', 2],
-        ['iseng', 2], ['verifikasi', 2], ['firebase', 2], ['privasi', 2],
-        ['sensor', 2], ['blur', 2], ['admin', 2], ['retrain', 2],
+        ['self learning', 5], ['belajar sendiri', 4], ['data poisoning', 5], ['x admin token', 5],
+        ['input asal', 4], ['outcome', 3], ['poisoning', 4], ['verifikasi', 3],
+        ['firebase', 3], ['privasi', 3], ['sensor', 3], ['blur', 3], ['admin', 3], ['retrain', 3],
       ],
       build: () =>
         'Mekanisme Self-Learning memakai Human-in-the-Loop Verified Retraining (aman dari data poisoning):\n' +
-        '1) Setiap kalkulasi hanya dicatat sebagai log audit tersensor (tanpa PII, nama diblur) ke ml_verification_logs.jsonl & Firebase /kostku_db/ml_verification_logs bersama input_payload.\n' +
-        '2) Input simulasi tanpa label TIDAK langsung melatih ulang model — hanya rekaman yang sudah dikonfirmasi outcome nyatanya (actual_outcome = 0 Lunas atau 1 Nunggak) yang ditarik ke extra_train_df.\n' +
-        '3) Endpoint retrain (/api/train/realtime & /api/train/csv) diproteksi header X-Admin-Token (HTTP 401 jika kosong) serta rate-limiter.',
+        '1) Setiap kalkulasi hanya dicatat sebagai log audit tersensor (tanpa PII, nama diblur) ke `ml_verification_logs.jsonl` & Firebase `/kostku_db/ml_verification_logs` bersama `input_payload`.\n' +
+        '2) Input simulasi tanpa label TIDAK langsung melatih ulang model — hanya rekaman yang sudah dikonfirmasi outcome nyatanya (`actual_outcome` = 0 Lunas atau 1 Nunggak) yang ditarik ke `extra_train_df`.\n' +
+        '3) Endpoint retrain (`/api/train/realtime` & `/api/train/csv`) diproteksi header `X-Admin-Token` (HTTP 401 jika kosong) serta rate-limiter.',
+      suggestions: [
+        'Apa kelemahan atau keterbatasan model ini?',
+        'Apa bedanya data asli dan sintetis di proyek ini?',
+        'Cara pakai web ini gimana?',
+      ],
     },
     {
       name: 'deposit_contract_sla',
       terms: [
-        ['kontrak digital', 3], ['grace period', 3], ['rekomendasi sla', 3],
-        ['deposit', 2], ['jaminan', 2], ['kontrak', 2], ['ttd', 2], ['denda', 2],
-        ['dunning', 2], ['grace', 2], ['sla', 2], ['tier', 2], ['rekomendasi', 2], ['tindakan', 2],
+        ['kontrak digital', 4], ['grace period', 4], ['rekomendasi sla', 4], ['denda', 4],
+        ['telat bayar', 3], ['aturan denda', 5], ['deposit', 3], ['jaminan', 3],
+        ['kontrak', 3], ['dunning', 3], ['sla', 3], ['grace', 3],
       ],
       build: () =>
-        'Proteksi Deposit, Kontrak & 3-Tier SLA KostKu:\n' +
-        '- Deposit & TTD Kontrak Digital dihitung sebagai Deposit_Coverage_Ratio dan Net_Deposit_IDR untuk menekan risiko skip/gagal bayar (perbandingan head-to-head tersedia di tab Data Input AI).\n' +
-        '- Dunning memakai grace period 2 hari, lalu denda harian sesuai kebijakan KostKu.\n' +
+        'Proteksi Deposit, Kontrak & Aturan Denda KostKu:\n' +
+        '- Deposit & TTD Kontrak Digital dihitung sebagai `Deposit_Coverage_Ratio` dan `Net_Deposit_IDR` untuk menekan risiko gagal bayar (ideal ≥ 1x sewa bulanan).\n' +
+        `- Aturan Dunning: grace period **${graceDays} hari** pertama bebas denda; mulai hari ke-${graceDays + 1} dikenakan denda harian **${formatIdrLocal(dailyFee)}/hari** (bisa diubah sesuai kebijakan masing-masing kost di bagian Opsional).\n` +
         `- Ambang 3-Tier SLA: Hijau/Aman (< ${warnPct}%), Kuning/Waspada (${warnPct}%–${critUpperWarn}%), Merah/Kritis (≥ ${critPct}%).`,
+      suggestions: [
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Apa bedanya hijau, kuning, dan merah?',
+        'Kalau gaji 4jt sewa 1,2jt deposit 1,5jt aman gak?',
+      ],
     },
     {
-      name: 'edge_deploy_code',
+      name: 'edge_deploy_code_parity',
       terms: [
-        ['tiny-gbdt', 3], ['source code', 3], ['full code', 3],
-        ['edge', 2], ['distil', 2], ['offline', 2], ['browser', 2], ['deploy', 2],
-        ['github', 2], ['code', 2], ['kode', 2], ['repo', 2], ['cloudflare', 2],
-        ['tunnel', 2], ['api-ml', 2],
+        ['tiny gbdt', 4], ['source code', 4], ['full code', 4], ['offline di browser', 5],
+        ['parity', 5], ['sama hasilnya', 5], ['edge', 3], ['distil', 3], ['offline', 3],
+        ['deploy', 3], ['github', 3], ['repo', 3], ['cloudflare', 3], ['tunnel', 3],
       ],
       build: () =>
-        'Deploy Online, Edge AI & Full Source Code:\n' +
+        'Deploy Online, Edge AI & Bukti Parity Offline vs Server Python:\n' +
         '- Web Live: https://riuph.me/datamining (Cloudflare Pages) · API Live: https://api-ml.riuph.me (Cloudflare Tunnel → Flask port 5050).\n' +
-        '- Browser Offline Fallback: Edge Tiny-GBDT hasil distilasi (85 pohon Full-DB + 30 pohon Cold-Start) dengan 7/7 tier parity terhadap backend Python.\n' +
-        '- Repositori GitHub (Public): renartacayle/riuph-web (Frontend) & renartacayle/uts_penambangan_data_kostku (Pipeline ML, API & Generator PDF).',
+        '- Browser Offline Fallback: Edge Tiny-GBDT hasil distilasi (85 pohon Full-DB + 30 pohon Cold-Start) yang teruji **7/7 tier parity** terhadap backend Python.\n' +
+        '- Repositori GitHub (Public): `renartacayle/riuph-web` (Frontend) & `renartacayle/uts_penambangan_data_kostku` (Pipeline ML, API & Generator PDF).',
+      suggestions: [
+        'Ini beneran AI atau hardcode?',
+        'Bandingkan akurasi antar model',
+        'Dari mana sitasi ilmiah proyek ini?',
+      ],
     },
     {
       name: 'citations_papers',
       terms: [
-        ['daftar pustaka', 3], ['sitasi ilmiah', 3], ['makalah ilmiah', 3],
-        ['sitasi', 2], ['referensi', 2], ['makalah', 2], ['jurnal', 2], ['paper', 2],
-        ['pustaka', 2], ['kutipan', 2], ['teori', 2], ['wolpert', 2], ['breiman', 2],
-        ['chen', 2], ['yeh', 2], ['macqueen', 2], ['guestrin', 2],
+        ['daftar pustaka', 5], ['sitasi ilmiah', 5], ['makalah ilmiah', 5],
+        ['sitasi', 4], ['referensi', 4], ['makalah', 4], ['jurnal', 4], ['paper', 4],
+        ['pustaka', 4], ['kutipan', 3], ['wolpert', 4], ['breiman', 4],
+        ['yeh', 4], ['macqueen', 4], ['guestrin', 4],
       ],
       build: () =>
-        'Sitasi ilmiah utama yang menopang proyek (total 16 referensi di PDF):\n' +
+        'Sitasi ilmiah utama yang menopang proyek (total 16 referensi lengkap di laporan PDF):\n' +
         '- Wolpert (1992) — Stacked Generalization (landasan Hierarchy ML OOF).\n' +
         '- Chen & Guestrin (2016) — XGBoost: A Scalable Tree Boosting System (KDD).\n' +
         '- Breiman (2001) — Random Forests (hakim akhir Level-3 Meta-RF).\n' +
         '- Platt (1999) — Kalibrasi Probabilitas Sigmoid.\n' +
         '- Yeh & Lien (2009) — Benchmark 30.000 debitur UCI Default Credit.\n' +
         '- MacQueen (1967) — K-Means Clustering.',
+      suggestions: [
+        'Dari mana sumber data real-time diambil?',
+        'Apa bedanya data asli dan sintetis di proyek ini?',
+        'Siapa pembuat dan tujuan proyek ini?',
+      ],
     },
     {
       name: 'project_identity_goal',
       terms: [
-        ['tujuan proyek', 3], ['latar belakang', 3], ['rumusan masalah', 3], ['siapa pembuat', 3],
-        ['tujuan', 2], ['pembuat', 2], ['penulis', 2], ['oscar', 2], ['dosen', 2],
-        ['junta', 2], ['udinus', 2], ['ftik', 2], ['uas', 2], ['uts', 2], ['manfaat', 2],
+        ['tujuan proyek', 5], ['latar belakang', 5], ['rumusan masalah', 5], ['siapa pembuat', 5],
+        ['tujuan', 3], ['pembuat', 3], ['penulis', 3], ['oscar', 4], ['dosen', 3],
+        ['junta', 4], ['udinus', 4], ['ftik', 4], ['uas', 3], ['uts', 3], ['manfaat', 3],
       ],
       build: () =>
         'Identitas & Tujuan Proyek KostKu Risk Intelligence:\n' +
         '- Mahasiswa: Oscar Herdian Wijaya (A11.2025.16309) · Dosen: Junta Zeniarja, M.Kom (Penambangan Data FTIK UDINUS).\n' +
         '- Tujuan: mendeteksi dini risiko keterlambatan/gagal bayar sewa kost (H-10 hingga pre-screening calon penghuni baru) ' +
         'dengan menggabungkan tagihan/kontrak KostKu, perilaku kamar/IoT, dan tekanan makro-pangan real-time, lalu memetakan tindakan ke 3-Tier SLA.',
+      suggestions: [
+        'Cara pakai web ini gimana?',
+        'Kenapa pakai Hierarchy ML?',
+        'Bandingkan akurasi antar model',
+      ],
+    },
+    {
+      name: 'simple_eli5_followup',
+      terms: [
+        ['bahasa sederhana', 5], ['bahasa gampang', 5], ['jelaskan lagi', 4], ['jelasin lagi', 4],
+        ['maksudnya', 4], ['kurang paham', 4], ['tidak paham', 4], ['bingung', 4], ['eli5', 5],
+        ['analogi', 4], ['ringkas dong', 4],
+      ],
+      build: () => buildEli5Followup(safeHistory, context, artifacts),
+      suggestions: [
+        'Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?',
+        'Apa bedanya hijau, kuning, dan merah?',
+        'Cara pakai web ini gimana?',
+      ],
+    },
+    {
+      name: 'thanks_ack',
+      terms: [
+        ['terima kasih', 4], ['sama sama', 4], ['oke paham', 4], ['sip paham', 4],
+        ['siap paham', 4], ['oke siap', 3], ['mantap', 2], ['oke', 1], ['paham', 2], ['siap', 1],
+      ],
+      build: () =>
+        'Sama-sama! Senang bisa membantu. Kalau masih ada yang ingin diuji (mis. simulasi gaji/sewa lain atau pertanyaan teknis sidang UAS), langsung ketik saja.',
+      suggestions: [
+        'Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?',
+        'Bagaimana cara menurunkan skor risiko saya?',
+        'Apa kelemahan atau keterbatasan model ini?',
+      ],
+    },
+    {
+      name: 'greeting_only',
+      terms: [
+        ['selamat pagi', 4], ['selamat siang', 4], ['selamat sore', 4], ['selamat malam', 4],
+        ['siapa kamu', 4], ['kamu siapa', 4], ['apa kabar', 4],
+        ['halo', 2], ['hai', 2], ['hello', 2], ['hi', 2],
+      ],
+      build: () =>
+        'Halo! Saya Asisten AI Proyek KostKu Risk Intelligence (Grounded RAG + Edge ML, tanpa API key eksternal). ' +
+        'Anda bisa bertanya santai atau teknis — contoh:\n' +
+        '- "Cara pakai web ini gimana?"\n' +
+        '- "Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?"\n' +
+        '- "Kenapa skor simulasi saya seperti ini?"\n' +
+        '- "Kenapa pakai Hierarchy ML?" / "Jelaskan K-Means"',
+      suggestions: defaultOosSugg,
     },
   ];
 
-  const scored = intents
+  if (tokens.length <= 2 && tokens.some((t) => t === 'tes' || t === 'test' || t === 'p' || t === 'ping')) {
+    const greet = intents.find((i) => i.name === 'greeting_only')!;
+    return {
+      answer: greet.build(),
+      intent: 'greeting_only',
+      suggestions: defaultOosSugg,
+      engine: 'Browser Grounded Fallback',
+    };
+  }
+
+  let scored = intents
     .map((intent) => ({
       score: scoreIntentPhrases(qClean, intent.terms),
-      name: intent.name,
-      build: intent.build,
+      intent,
     }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) {
-    return (
-      `Maaf, pertanyaan "${question.slice(0, 120)}" berada di luar cakupan basis pengetahuan proyek KostKu ` +
-      '(Asisten ini berjalan mode Grounded Project RAG tanpa API LLM eksternal agar bebas halusinasi).\n\n' +
-      'Topik yang bisa saya jawab akurat:\n' +
-      '- Diagnosa hasil simulasi aktif (contoh: "Kenapa skor simulasi saya tinggi?")\n' +
-      '- Arsitektur Hierarchy ML (XGBoost → Soft-Voting → Meta-RF)\n' +
-      '- K-Means clustering (tanpa label vs berlabel)\n' +
-      '- Perbandingan akurasi model & ablation study\n' +
-      '- Data asli vs sintetis, API live Bapanas/Makro, 42 input\n' +
-      '- Cold-Start, Self-Learning anti-poisoning, deposit/SLA, deploy/GitHub, & sitasi makalah'
-    );
+    return {
+      answer:
+        `Maaf, pertanyaan "${question.slice(0, 120)}" belum cocok dengan basis pengetahuan proyek KostKu ` +
+        '(Asisten berjalan mode Grounded Project RAG agar bebas halusinasi).\n\n' +
+        'Coba tanyakan seperti ini:\n' +
+        '- "Cara pakai web ini gimana?"\n' +
+        '- "Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?"\n' +
+        '- "Kenapa skor simulasi saya tinggi?"\n' +
+        '- "Kenapa pakai Hierarchy ML?" atau "Jelaskan K-Means"\n' +
+        '- "Bagaimana tahap data cleaning & z-score normalization?"',
+      intent: 'out_of_scope',
+      suggestions: defaultOosSugg,
+      engine: 'Browser Grounded Fallback',
+    };
   }
 
+  const domainHits = scored.filter(
+    (x) => x.intent.name !== 'greeting_only' && x.intent.name !== 'thanks_ack'
+  );
+  if (domainHits.length > 0) scored = domainHits;
+
   const top = scored[0];
-  const parts = [top.build().trim()];
-  if (scored.length > 1 && top.name !== 'greeting') {
+  const parts = [top.intent.build().trim()];
+  if (
+    scored.length > 1 &&
+    top.intent.name !== 'greeting_only' &&
+    top.intent.name !== 'thanks_ack' &&
+    top.intent.name !== 'simple_eli5_followup'
+  ) {
     const sec = scored[1];
-    if (sec.name !== 'greeting' && sec.score >= 3 && sec.score >= top.score * 0.6) {
-      parts.push(sec.build().trim());
+    if (
+      sec.intent.name !== 'greeting_only' &&
+      sec.intent.name !== 'thanks_ack' &&
+      sec.intent.name !== 'simple_eli5_followup' &&
+      sec.score >= 4 &&
+      sec.score >= top.score * 0.72
+    ) {
+      parts.push(sec.intent.build().trim());
     }
   }
-  return parts.join('\n\n');
+
+  return {
+    answer: parts.join('\n\n'),
+    intent: top.intent.name,
+    suggestions: top.intent.suggestions,
+    engine: 'Browser Grounded Fallback',
+  };
+}
+
+export function answerProjectQuestion(
+  question: string,
+  artifacts: DataminingArtifacts,
+  context: ProjectChatContext = {},
+  history: ProjectChatHistoryItem[] = []
+): string {
+  return answerProjectQuestionDetailed(question, artifacts, context, history).answer;
 }

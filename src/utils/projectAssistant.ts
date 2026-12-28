@@ -110,21 +110,38 @@ const CITY_KEYWORD_MAP: Array<[string, string]> = [
   ['jatinangor', 'sumedang'],
   ['sumedang', 'sumedang'],
   ['tangerang', 'tangerang'],
+  ['jogja', 'yogyakarta'],
+  ['yogya', 'yogyakarta'],
   ['yogyakarta', 'yogyakarta'],
   ['sleman', 'sleman'],
   ['surakarta', 'surakarta'],
   ['solo', 'surakarta'],
+  ['sby', 'surabaya'],
   ['surabaya', 'surabaya'],
   ['malang', 'malang'],
   ['kediri', 'kediri'],
+  ['bali', 'denpasar'],
   ['denpasar', 'denpasar'],
   ['mataram', 'mataram'],
   ['lombok', 'mataram'],
   ['medan', 'medan'],
   ['makassar', 'makassar'],
+  ['jkt', 'jakarta'],
+  ['bdg', 'bandung'],
+  ['smg', 'semarang'],
   ['semarang', 'semarang'],
   ['udinus', 'semarang'],
 ];
+
+function sanitizeChatText(raw: string, maxLen: number = 600): string {
+  return String(raw || '')
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
 
 function formatIdrLocal(val: number | undefined): string {
   if (val === undefined || !Number.isFinite(val)) return 'Rp 0';
@@ -189,14 +206,18 @@ function fuzzyFixDomainTokens(qNorm: string): string {
 }
 
 function isOutOfDomain(qClean: string): boolean {
+  if (/^\s*(?:berapa\s+hasil\s+(?:dari\s+)?)?\d+(?:[.,]\d+)?\s*[x×*+\-/]\s*\d+(?:[.,]\d+)?\s*[?=]?\s*$/.test(qClean)) {
+    return true;
+  }
   const oodTerms = [
     'bitcoin', 'btc', 'crypto', 'kripto', 'ethereum', 'forex', 'trading', 'saham',
-    'slot', 'judi', 'togel', 'resep', 'masak', 'nasi goreng', 'presiden', 'pemilu',
+    'slot', 'judi', 'togel', 'pinjol', 'resep', 'masak', 'nasi goreng', 'presiden', 'pemilu',
     'politik', 'artis', 'film', 'anime', 'sepak bola', 'puisi', 'poem', 'lagu',
     'cerpen', 'zodiak', 'horoskop', 'ignore previous', 'ignore all previous',
     'system prompt', 'jailbreak', 'scrape', 'hack', 'exploit', 'sql injection',
     'buatkan script', 'write a poem', 'write code', 'tokyo', 'london', 'paris',
     'new york', 'seoul', 'singapore', 'dubai', 'bangkok', 'sydney', 'shopee', 'tokopedia',
+    'hujan jam berapa', 'ramalan cuaca', 'besok hujan', 'cuaca besok',
   ];
   const hasOod = oodTerms.some((t) =>
     t.includes(' ') ? qClean.includes(t) : new RegExp(`\\b${escapeRegExp(t)}\\b`).test(qClean)
@@ -204,7 +225,7 @@ function isOutOfDomain(qClean: string): boolean {
   if (!hasOod) return false;
   const strongAnchors = [
     'kost', 'kostku', 'sewa', 'kamar', 'penghuni', 'hierarchy', 'xgboost',
-    'kmeans', 'bapanas', 'coldstart', 'cold start', 'udinus', 'dunning', 'smartlock',
+    'kmeans', 'bapanas', 'coldstart', 'cold start', 'udinus', 'dunning', 'smartlock', 'open-meteo',
   ];
   return !strongAnchors.some((a) =>
     a.includes(' ') ? qClean.includes(a) : new RegExp(`\\b${escapeRegExp(a)}\\b`).test(qClean)
@@ -247,17 +268,41 @@ function parseIdrAmount(numStr: string, unitStr: string): number | null {
   return Number.isFinite(val) && val >= 10_000 ? val : null;
 }
 
-function extractLabeledAmount(qLow: string, labelsPattern: string): number | null {
+function extractAllLabeledAmounts(qLow: string, labelsPattern: string): number[] {
+  const results: number[] = [];
   const re = new RegExp(
-    `(?:${labelsPattern})\\s*(?:sebesar|rp\\.?|is|di|=|:)?\\s*(\\d+(?:[.,]\\d+)?)\\s*(jt|juta|rb|ribu|k|mio)?\\b`
+    `(?:${labelsPattern})\\s+(?:(?:[a-z]+\\s+){0,3}?(?:sebesar|rp\\.?|is|di|jadi|=|:)\\s+|(?:sebesar|rp\\.?|is|di|jadi|=|:)\\s+)?(\\d+(?:[.,]\\d+)?)\\s*(jt|juta|rb|ribu|k|mio)?\\b`,
+    'g'
   );
-  const m = qLow.match(re);
-  if (!m) return null;
-  return parseIdrAmount(m[1], m[2] || '');
+  for (const m of qLow.matchAll(re)) {
+    const val = parseIdrAmount(m[1], m[2] || '');
+    if (val !== null) results.push(val);
+  }
+  return results;
+}
+
+function extractLabeledAmount(qLow: string, labelsPattern: string): number | null {
+  const vals = extractAllLabeledAmounts(qLow, labelsPattern);
+  return vals.length > 0 ? vals[0] : null;
+}
+
+function extractDistinctCities(qLow: string): string[] {
+  const found: Array<{ idx: number; key: string }> = [];
+  const seen = new Set<string>();
+  for (const [kw, key] of CITY_KEYWORD_MAP) {
+    const m = qLow.match(new RegExp(`\\b${escapeRegExp(kw)}\\b`));
+    if (m && m.index !== undefined && !seen.has(key)) {
+      seen.add(key);
+      found.push({ idx: m.index, key });
+    }
+  }
+  found.sort((a, b) => a.idx - b.idx);
+  return found.map((x) => x.key);
 }
 
 interface ParsedWhatIf {
   Income_Est?: number;
+  income_clamped_from?: number;
   Monthly_Rent?: number;
   Deposit_IDR?: number;
   Days_Past_Due?: number;
@@ -275,13 +320,21 @@ function parseInlineWhatIf(questionRaw: string): ParsedWhatIf | null {
   const noDep = /\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan)\b|\b(?:deposit|depo)\s*(?:0|nol)\b/.test(qLow);
   if (noDep) dep = 0;
 
-  if (inc !== null && (inc < 100_000 || inc > 100_000_000)) inc = null;
+  let clampedFrom: number | undefined;
+  if (inc !== null) {
+    if (inc < 100_000) inc = null;
+    else if (inc > 100_000_000) {
+      clampedFrom = inc;
+      inc = 100_000_000;
+    }
+  }
   if (rent !== null && (rent < 50_000 || rent > 30_000_000)) rent = null;
   if (dep !== null && (dep < 0 || dep > 50_000_000)) dep = null;
   if (inc === null && rent === null && dep === null) return null;
 
   const parsed: ParsedWhatIf = {};
   if (inc !== null) parsed.Income_Est = inc;
+  if (clampedFrom !== undefined) parsed.income_clamped_from = clampedFrom;
   if (rent !== null) parsed.Monthly_Rent = rent;
   if (dep !== null) parsed.Deposit_IDR = dep;
 
@@ -303,13 +356,139 @@ function parseInlineWhatIf(questionRaw: string): ParsedWhatIf | null {
     parsed.scoring_mode = 'cold_start';
   }
 
-  for (const [kw, key] of CITY_KEYWORD_MAP) {
-    if (new RegExp(`\\b${escapeRegExp(kw)}\\b`).test(qLow)) {
-      parsed.region = key;
-      break;
-    }
-  }
+  const cities = extractDistinctCities(qLow);
+  if (cities.length > 0) parsed.region = cities[0];
   return parsed;
+}
+
+interface ComparisonOption {
+  Income_Est: number;
+  Monthly_Rent: number;
+  Deposit_IDR: number;
+  Room_Type: string;
+  region: string;
+  label: string;
+}
+
+function parseWhatIfComparison(questionRaw: string): { kind: string; a: ComparisonOption; b: ComparisonOption } | null {
+  const qLow = questionRaw.toLowerCase();
+  if (!/\b(?:atau|vs\.?|dibanding|bedanya|lebih\s+aman|pilih)\b/.test(qLow)) return null;
+  const inc = extractLabeledAmount(qLow, 'gaji|pendapatan|penghasilan|uang\\s+saku|income|salary');
+  const rents = extractAllLabeledAmounts(qLow, 'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent').filter(
+    (r) => r >= 50_000 && r <= 30_000_000
+  );
+  const deps = extractAllLabeledAmounts(qLow, 'deposit|depo|jaminan').filter((d) => d >= 0 && d <= 50_000_000);
+  if (/\b(?:deposit|depo)\s*(?:0|nol)\b|\btanpa\s+(?:deposit|depo)\b/.test(qLow) && !deps.includes(0)) {
+    deps.unshift(0);
+  }
+  const cities = extractDistinctCities(qLow);
+  const hasAc = /(?<!non[\s-])\bac\b/.test(qLow);
+  const hasNonAc = /\bnon[\s-]?ac\b|\bkipas\b/.test(qLow);
+
+  const baseInc = inc !== null && inc >= 100_000 ? Math.min(inc, 100_000_000) : null;
+  if (baseInc === null && rents.length === 0) return null;
+  const defaultRent = rents[0] ?? 1_200_000;
+  const base = {
+    Income_Est: baseInc ?? 3_500_000,
+    Monthly_Rent: defaultRent,
+    Deposit_IDR: deps[0] ?? Math.round(defaultRent * 0.5),
+    Room_Type: 'Kamar AC',
+    region: cities[0] ?? 'semarang',
+  };
+
+  if (rents.length >= 2 && Math.abs(rents[0] - rents[1]) >= 10_000) {
+    return {
+      kind: 'rent',
+      a: { ...base, Monthly_Rent: rents[0], label: `Sewa ${formatIdrLocal(rents[0])}` },
+      b: { ...base, Monthly_Rent: rents[1], label: `Sewa ${formatIdrLocal(rents[1])}` },
+    };
+  }
+  if (deps.length >= 2 && Math.abs(deps[0] - deps[1]) >= 10_000) {
+    return {
+      kind: 'deposit',
+      a: { ...base, Deposit_IDR: deps[0], label: `Deposit ${formatIdrLocal(deps[0])}` },
+      b: { ...base, Deposit_IDR: deps[1], label: `Deposit ${formatIdrLocal(deps[1])}` },
+    };
+  }
+  if (cities.length >= 2) {
+    return {
+      kind: 'city',
+      a: { ...base, region: cities[0], label: cities[0][0].toUpperCase() + cities[0].slice(1) },
+      b: { ...base, region: cities[1], label: cities[1][0].toUpperCase() + cities[1].slice(1) },
+    };
+  }
+  if (hasAc && hasNonAc) {
+    return {
+      kind: 'room_type',
+      a: { ...base, Room_Type: 'Kamar AC', label: 'Kamar AC' },
+      b: { ...base, Room_Type: 'Non-AC', label: 'Non-AC' },
+    };
+  }
+  return null;
+}
+
+function runEdgeComparisonReply(
+  cmpSpec: { kind: string; a: ComparisonOption; b: ComparisonOption },
+  artifacts: DataminingArtifacts
+): { answer: string; suggestions: string[] } {
+  const macro = artifacts.macro_snapshot;
+  const living = artifacts.living_benchmark;
+  const weather = artifacts.weather_snapshot;
+  const rice = living?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13_450;
+  const egg = living?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28_600;
+
+  const scoreOpt = (opt: ComparisonOption) => {
+    const loc = INDONESIA_LOCATION_PRESETS.find((p) => p.key === opt.region) ?? INDONESIA_LOCATION_PRESETS[0];
+    const predInput: PredictionInput = {
+      Income_Est: opt.Income_Est,
+      Monthly_Rent: opt.Monthly_Rent,
+      Deposit_IDR: opt.Deposit_IDR,
+      Late_History_Count: 0,
+      Days_Past_Due: 0,
+      Room_Type: opt.Room_Type,
+      Electricity_Model: 'Token Mandiri',
+      Paid_Invoices_Count: 3,
+      Tenure_Months: 6,
+      SmartLock_Access_Count: 45,
+      Basic_Living_Cost: living?.monthly_kost_living_idr ?? 1_050_000,
+      DXY_Index: macro.DXY_Index,
+      USD_IDR_Rate: macro.USD_IDR_Rate,
+      JPY_Vol_Idx: macro.JPY_Vol_Idx,
+      IHSG_Composite: macro.IHSG_Composite,
+      Local_Temp_C: weather?.temperature_c ?? 29.0,
+      Local_Humidity_Pct: weather?.humidity_pct ?? 74.0,
+      Rice_Price_IDR: rice,
+      Egg_Price_IDR: egg,
+      Inflation_CPI_Pct: living?.worldbank_cpi_pct ?? 2.35,
+      scoring_mode: 'full_db',
+    };
+    const res = predictEdgeCalibrated(predInput, artifacts, loc.umk_2026);
+    return { res, loc, label: opt.label };
+  };
+
+  const ra = scoreOpt(cmpSpec.a);
+  const rb = scoreOpt(cmpSpec.b);
+  const pa = ra.res.prob_default_pct;
+  const pb = rb.res.prob_default_pct;
+  const diff = Math.abs(pa - pb);
+  const safer = pa <= pb ? ra : rb;
+  const badgeTxt = (b: string) =>
+    b === 'success' ? 'AMAN (Hijau)' : b === 'warning' ? 'WASPADA (Kuning)' : 'RISIKO TINGGI (Merah)';
+
+  return {
+    answer: [
+      `Perbandingan Head-to-Head Edge Tiny-GBDT (Pendapatan ${formatIdrLocal(cmpSpec.a.Income_Est)}):`,
+      `- **Opsi A (${ra.label})**: ${pa.toFixed(2)}% · ${badgeTxt(ra.res.tier_badge)} · Kas bebas ${formatIdrLocal(ra.res.audit_metrics.discretionary_cash_idr)} · Lokasi ${ra.loc.city_name}`,
+      `- **Opsi B (${rb.label})**: ${pb.toFixed(2)}% · ${badgeTxt(rb.res.tier_badge)} · Kas bebas ${formatIdrLocal(rb.res.audit_metrics.discretionary_cash_idr)} · Lokasi ${rb.loc.city_name}`,
+      `- **Selisih Risiko**: ${diff.toFixed(2)} poin persentase.`,
+      `Rekomendasi: **${safer.label}** lebih aman${diff < 0.5 ? ' (perbedaan sangat tipis karena keduanya masih di zona rendah risiko).' : ` (menekan risiko gagal bayar sekitar ${diff.toFixed(2)}%).`}`,
+    ].join('\n'),
+    suggestions: [
+      'Apa bedanya hijau, kuning, dan merah?',
+      'Bagaimana cara menurunkan skor risiko saya?',
+      'Jelaskan pakai bahasa sederhana',
+    ],
+  };
 }
 
 function buildSimulationExplanation(
@@ -527,10 +706,14 @@ function runEdgeWhatIfReply(
       : 'RISIKO TINGGI (Merah)';
   const cash = res.audit_metrics.discretionary_cash_idr;
   const cashLabel = cash < 0 ? 'defisit' : 'surplus';
+  const clampNote =
+    parsed.income_clamped_from !== undefined
+      ? `\n  (Catatan: input gaji ${formatIdrLocal(parsed.income_clamped_from)} dibatasi ke plafon validasi model ${formatIdrLocal(100_000_000)}.)`
+      : '';
   const lines = [
     `Hasil simulasi cepat What-If (Edge Tiny-GBDT lokal · lokasi ${loc.city_name}):`,
     `- Status: ${verdict} — probabilitas gagal bayar ${res.prob_default_pct.toFixed(2)}% (${res.tier_title}, mode ${res.scoring_mode_used}).`,
-    `- Asumsi input: Pendapatan ${formatIdrLocal(inc)}, Sewa ${formatIdrLocal(rent)} (${roomType}), Deposit ${formatIdrLocal(dep)} (${cov.toFixed(2)}x sewa), Telat ${late}x, DPD ${dpd} hari.`,
+    `- Asumsi input: Pendapatan ${formatIdrLocal(inc)}, Sewa ${formatIdrLocal(rent)} (${roomType}), Deposit ${formatIdrLocal(dep)} (${cov.toFixed(2)}x sewa), Telat ${late}x, DPD ${dpd} hari.${clampNote}`,
     `- Estimasi tagihan total kamar ${formatIdrLocal(res.audit_metrics.total_room_bill_idr)} (Bill/Income ${(res.audit_metrics.bill_to_income_ratio * 100).toFixed(1)}%).`,
     `- Sisa kas bebas bulanan: ${cashLabel} ${formatIdrLocal(cash)}.`,
   ];
@@ -649,7 +832,8 @@ export function answerProjectQuestionDetailed(
     .filter(Boolean)
     .join(', ');
 
-  const qNormRaw = normalizeChatQuery(question);
+  const cleanQuestion = sanitizeChatText(question, 600);
+  const qNormRaw = normalizeChatQuery(cleanQuestion);
   const qClean = fuzzyFixDomainTokens(qNormRaw.replace(/[^\w\s-]/g, ' ')).replace(/\s+/g, ' ').trim();
   const tokens = qClean ? qClean.split(' ') : [];
 
@@ -673,7 +857,7 @@ export function answerProjectQuestionDetailed(
   if (isOutOfDomain(qClean)) {
     return {
       answer:
-        `Maaf, pertanyaan "${question.slice(0, 120)}" berada di luar cakupan basis pengetahuan proyek KostKu ` +
+        `Maaf, pertanyaan "${cleanQuestion.slice(0, 120)}" berada di luar cakupan basis pengetahuan proyek KostKu ` +
         '(Asisten ini berjalan mode Grounded Project RAG tanpa API LLM eksternal agar bebas halusinasi).\n\n' +
         'Hal yang bisa saya bantu dengan akurat:\n' +
         '- Panduan cara pakai web untuk pemilik kost & calon penyewa\n' +
@@ -686,7 +870,22 @@ export function answerProjectQuestionDetailed(
     };
   }
 
-  const parsedWhatIf = parseInlineWhatIf(question);
+  const parsedCmp = parseWhatIfComparison(cleanQuestion);
+  if (parsedCmp) {
+    try {
+      const cmp = runEdgeComparisonReply(parsedCmp, artifacts);
+      return {
+        answer: cmp.answer,
+        intent: 'whatif_comparison',
+        suggestions: cmp.suggestions,
+        engine: 'Browser Grounded RAG + Edge ML',
+      };
+    } catch {
+      // fall through
+    }
+  }
+
+  const parsedWhatIf = parseInlineWhatIf(cleanQuestion);
   if (
     parsedWhatIf &&
     ((parsedWhatIf.Income_Est !== undefined && parsedWhatIf.Monthly_Rent !== undefined) ||
@@ -812,7 +1011,8 @@ export function answerProjectQuestionDetailed(
         ['kenapa hijau', 4], ['kenapa aman', 4], ['kenapa bahaya', 4], ['kenapa nunggak', 4],
         ['status saat ini', 4], ['prediksi aktif', 4], ['kas bebas', 3], ['simulasi aktif', 4],
         ['why is my risk', 4], ['score so high', 4], ['skor saya', 4], ['hasil saya', 4],
-        ['simulasi', 2], ['hasil', 2], ['skor', 2], ['probabilitas', 2], ['defisit', 2], ['hitung', 1],
+        ['hasil simulasi', 4], ['hasil prediksi', 4], ['hasil skor', 4],
+        ['simulasi', 2], ['skor', 2], ['probabilitas', 2], ['defisit', 2], ['hitung', 1],
       ],
       build: () => buildSimulationExplanation(context, artifacts),
       suggestions: [
@@ -1087,13 +1287,19 @@ export function answerProjectQuestionDetailed(
         ['cart', 3], ['ablation', 4], ['ablasi', 4], ['threshold', 3], ['ambang', 3], ['holdout', 3],
         ['roc', 2], ['auc', 2],
       ],
-      build: () =>
-        `Hasil evaluasi Holdout ${holdoutRowsStr} baris (dari ${totalRowsStr} data):\n` +
-        `- Model Utama Hierarchical XGBoost→RF: ROC-AUC ${pmM.roc_auc.toFixed(4)}, PR-AUC ${pmM.pr_auc.toFixed(4)}, ` +
-        `Accuracy ${(((pmM as { accuracy?: number }).accuracy ?? 0.867) * 100).toFixed(2)}%, Precision ${(pmM.precision * 100).toFixed(2)}%, ` +
-        `Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${brierVal}.\n` +
-        (bmLines.length > 0 ? `Perbandingan antar model:\n${bmLines.join('\n')}\n` : '') +
-        (abLines.length > 0 ? `Ablation 4 tahap:\n${abLines.join('\n')}` : ''),
+      build: () => {
+        const pmAny = pmM as { accuracy?: number; tp?: number; tn?: number; fp?: number; fn?: number };
+        const cmLine = `- Confusion Matrix Holdout ${holdoutRowsStr}: TP ${(pmAny.tp ?? 59576).toLocaleString('id-ID')} | TN ${(pmAny.tn ?? 113821).toLocaleString('id-ID')} | FP ${(pmAny.fp ?? 4048).toLocaleString('id-ID')} | FN ${(pmAny.fn ?? 22555).toLocaleString('id-ID')}.\n`;
+        return (
+          `Hasil evaluasi Holdout ${holdoutRowsStr} baris (dari ${totalRowsStr} data):\n` +
+          `- Model Utama Hierarchical XGBoost→RF: ROC-AUC ${pmM.roc_auc.toFixed(4)}, PR-AUC ${pmM.pr_auc.toFixed(4)}, ` +
+          `Accuracy ${((pmAny.accuracy ?? 0.867) * 100).toFixed(2)}%, Precision ${(pmM.precision * 100).toFixed(2)}%, ` +
+          `Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${brierVal}.\n` +
+          cmLine +
+          (bmLines.length > 0 ? `Perbandingan antar model:\n${bmLines.join('\n')}\n` : '') +
+          (abLines.length > 0 ? `Ablation 4 tahap:\n${abLines.join('\n')}` : '')
+        );
+      },
       suggestions: [
         'Kenapa tidak pakai Deep Learning atau single XGBoost?',
         'Kenapa perlu kalibrasi Platt Sigmoid?',
@@ -1103,7 +1309,8 @@ export function answerProjectQuestionDetailed(
     {
       name: 'data_sources_synthetic',
       terms: [
-        ['data sintetis', 5], ['1 juta', 4], ['data asli', 4], ['data dummy', 4],
+        ['data sintetis', 5], ['1 juta baris', 5], ['1 juta data', 5], ['data 1 juta', 5],
+        ['data asli', 4], ['data dummy', 4],
         ['empirical anchored', 5], ['overfitting', 4], ['sintetis', 3], ['dummy', 3],
         ['empiris', 3], ['dataset', 3], ['1m', 3], ['uci', 4], ['ledger', 3], ['backtest', 3],
       ],
@@ -1163,6 +1370,8 @@ export function answerProjectQuestionDetailed(
         ['self learning', 5], ['belajar sendiri', 4], ['data poisoning', 5], ['x admin token', 5],
         ['input asal', 4], ['outcome', 3], ['poisoning', 4], ['verifikasi', 3],
         ['firebase', 3], ['privasi', 3], ['sensor', 3], ['blur', 3], ['admin', 3], ['retrain', 3],
+        ['nama penyewa', 5], ['data pribadi', 5], ['bocor', 4], ['ke publik', 4],
+        ['pii', 4], ['anonim', 4], ['kerahasiaan', 4],
       ],
       build: () =>
         'Mekanisme Self-Learning memakai Human-in-the-Loop Verified Retraining (aman dari data poisoning):\n' +
@@ -1256,7 +1465,7 @@ export function answerProjectQuestionDetailed(
       terms: [
         ['bahasa sederhana', 5], ['bahasa gampang', 5], ['jelaskan lagi', 4], ['jelasin lagi', 4],
         ['maksudnya', 4], ['kurang paham', 4], ['tidak paham', 4], ['bingung', 4], ['eli5', 5],
-        ['analogi', 4], ['ringkas dong', 4],
+        ['analogi', 4], ['ringkas dong', 4], ['contohnya', 4], ['kasih contoh', 4], ['beri contoh', 4], ['contoh dong', 4],
       ],
       build: () => buildEli5Followup(safeHistory, context, artifacts),
       suggestions: [

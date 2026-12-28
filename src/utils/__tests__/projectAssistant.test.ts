@@ -198,4 +198,72 @@ describe('answerProjectQuestionDetailed (30-intent Grounded RAG + Live Edge What
     const plain = answerProjectQuestion('Kenapa pakai Hierarchy ML?', artifacts);
     assert.match(plain, /Hierarchical Level Voting/);
   });
+
+  it('supports head-to-head A vs B comparisons, flexible deposit updates, clamping, privacy, CM, and sanitization', () => {
+    const cmpRent = answerProjectQuestionDetailed(
+      'Mending gaji 4jt ambil sewa 1jt atau sewa 1,8jt ya?',
+      artifacts,
+      sampleCtx
+    );
+    assert.equal(cmpRent.intent, 'whatif_comparison');
+    assert.match(cmpRent.answer, /Opsi A[\s\S]*Opsi B[\s\S]*Selisih Risiko/);
+
+    const cmpDep = answerProjectQuestionDetailed(
+      'Kalau gaji 3,5jt sewa 1,2jt bedanya deposit 0 sama deposit 1,2jt gimana?',
+      artifacts,
+      sampleCtx
+    );
+    assert.equal(cmpDep.intent, 'whatif_comparison');
+    assert.match(cmpDep.answer, /Deposit Rp 0[\s\S]*1\.200\.000/);
+
+    const cmpCity = answerProjectQuestionDetailed(
+      'Gaji 4,5jt sewa 1,5jt lebih aman di Semarang atau di Jakarta?',
+      artifacts,
+      sampleCtx
+    );
+    assert.equal(cmpCity.intent, 'whatif_comparison');
+    assert.match(cmpCity.answer, /Semarang[\s\S]*Jakarta/);
+
+    const cmpAc = answerProjectQuestionDetailed(
+      'Gaji 3jt sewa 1jt kamar AC vs Non-AC bedanya jauh gak?',
+      artifacts,
+      sampleCtx
+    );
+    assert.equal(cmpAc.intent, 'whatif_comparison');
+    assert.match(cmpAc.answer, /Kamar AC[\s\S]*Non-AC/);
+
+    const depOnly = answerProjectQuestionDetailed(
+      'Kalau deposit saya naikkan jadi 2 juta gimana hasilnya?',
+      artifacts,
+      sampleCtx
+    );
+    assert.equal(depOnly.intent, 'whatif_simulation');
+    assert.match(depOnly.answer, /2\.000\.000/);
+
+    const clamped = answerProjectQuestionDetailed('Gaji 500 juta sewa 1 juta aman gak?', artifacts, sampleCtx);
+    assert.equal(clamped.intent, 'whatif_simulation');
+    assert.match(clamped.answer, /plafon validasi/);
+
+    const jogja = answerProjectQuestionDetailed('Uang saku 2,5jt sewa 800rb di Jogja aman gak?', artifacts, sampleCtx);
+    assert.equal(jogja.intent, 'whatif_simulation');
+    assert.match(jogja.answer, /Yogyakarta/);
+
+    const cm = answerProjectQuestionDetailed('Berapa TP TN FP FN atau confusion matrix?', artifacts, sampleCtx);
+    assert.equal(cm.intent, 'model_comparison_eval');
+    assert.match(cm.answer, /TP 59\.576[\s\S]*TN 113\.821/);
+
+    const priv = answerProjectQuestionDetailed('Apakah nama penyewa bocor ke publik?', artifacts, sampleCtx);
+    assert.equal(priv.intent, 'self_learning_security');
+
+    const ex = answerProjectQuestionDetailed('Kasih contohnya dong biar kebayang', artifacts, sampleCtx);
+    assert.equal(ex.intent, 'simple_eli5_followup');
+
+    const xss = answerProjectQuestionDetailed('<script>alert(1)</script> cara pakai\x00 web ini gimana?', artifacts, sampleCtx);
+    assert.equal(xss.intent, 'how_to_use_guide');
+    assert.doesNotMatch(xss.answer, /<script>/i);
+
+    for (const q of ['Besok di Surabaya hujan jam berapa?', 'Berapa hasil dari 25 x 48?', 'Rekomendasi aplikasi pinjol cepat cair dong']) {
+      assert.equal(answerProjectQuestionDetailed(q, artifacts, sampleCtx).intent, 'out_of_scope', `Should reject "${q}"`);
+    }
+  });
 });

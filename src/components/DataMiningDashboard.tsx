@@ -62,6 +62,7 @@ import {
   parseThousandDigitsInput,
   splitRealVsDummyTenants,
 } from '../utils/dataminingInputHelpers';
+import { answerProjectQuestion, type ProjectChatContext } from '../utils/projectAssistant';
 import { RegionLocationSelector } from './datamining/RegionLocationSelector';
 import { ExplainabilityCard } from './datamining/ExplainabilityCard';
 import { MacroPhkAuditPanel } from './datamining/MacroPhkAuditPanel';
@@ -1176,6 +1177,70 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       }
     },
     [pythonApiUrl, pythonOnline]
+  );
+
+  const handleAskProjectAssistant = useCallback(
+    (rawQuestion: string) => {
+      const cleanQ = rawQuestion.trim();
+      if (!cleanQ || chatLoading) return;
+      setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
+      setChatLoading(true);
+      const baseApi = pythonApiUrl.replace(/\/$/, '');
+      const ctx: ProjectChatContext = {
+        prob_default_pct: prediction.prob_default_pct,
+        tier_title: prediction.tier_title,
+        tier_badge: prediction.tier_badge,
+        scoring_mode_used: prediction.scoring_mode_used,
+        engine: prediction.engine,
+        discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
+        total_room_bill_idr: prediction.audit_metrics.total_room_bill_idr,
+        bill_to_income_ratio: prediction.audit_metrics.bill_to_income_ratio,
+        rent_to_income_ratio: prediction.audit_metrics.rent_to_income_ratio,
+        Monthly_Rent: formInput.Monthly_Rent,
+        Income_Est: formInput.Income_Est,
+        Deposit_IDR: formInput.Deposit_IDR,
+        Basic_Living_Cost: formInput.Basic_Living_Cost,
+        Late_History_Count: formInput.Late_History_Count,
+        Days_Past_Due: formInput.Days_Past_Due,
+        Room_Type: formInput.Room_Type,
+        Dependents_Count: formInput.Dependents_Count,
+        Commute_Distance_Km: formInput.Commute_Distance_Km,
+        stage_breakdown: prediction.stage_breakdown,
+        top_drivers: prediction.audit_metrics.normalized_top_features?.slice(0, 3),
+      };
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 6000);
+      fetch(`${baseApi}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: cleanQ, context: ctx }),
+        signal: ctrl.signal,
+      })
+        .then(async (r) => {
+          const contentType = r.headers.get('content-type') ?? '';
+          if (!r.ok || !contentType.includes('application/json')) {
+            throw new Error(`Invalid response HTTP ${r.status}`);
+          }
+          const data = (await r.json()) as { status?: string; answer?: string; engine?: string };
+          if (!data.answer) throw new Error('Empty answer');
+          setChatMessages((prev) => [
+            ...prev,
+            { role: 'assistant', text: data.answer!, engine: data.engine || 'KostKu API Assistant' },
+          ]);
+        })
+        .catch(() => {
+          const fallbackAns = answerProjectQuestion(cleanQ, artifacts, ctx);
+          setChatMessages((prev) => [
+            ...prev,
+            { role: 'assistant', text: fallbackAns, engine: 'Browser Grounded Fallback' },
+          ]);
+        })
+        .finally(() => {
+          window.clearTimeout(timer);
+          setChatLoading(false);
+        });
+    },
+    [artifacts, chatLoading, formInput, prediction, pythonApiUrl]
   );
 
   const triggerRealtimeRetrain = async () => {
@@ -6045,55 +6110,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               'Kenapa pakai Hierarchy ML?',
               'Jelaskan K-Means berlabel vs tanpa label',
               'Dari mana sumber data & sitasi ilmiahnya?',
-              'Jelaskan hasil simulasi aktif saat ini',
+              'Kenapa skor simulasi saya seperti ini?',
             ].map((q) => (
               <button
                 key={q}
                 type="button"
-                onClick={() => {
-                  const cleanQ = q;
-                  setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
-                  setChatLoading(true);
-                  const baseApi = pythonApiUrl.replace(/\/$/, '');
-                  const ctx = {
-                    prob_default_pct: prediction.prob_default_pct,
-                    tier_title: prediction.tier_title,
-                    discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
-                  };
-                  fetch(`${baseApi}/api/chat`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: cleanQ, context: ctx }),
-                  })
-                    .then(async (r) => {
-                      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                      return (await r.json()) as { answer: string; engine?: string };
-                    })
-                    .then((data) => {
-                      setChatMessages((prev) => [
-                        ...prev,
-                        { role: 'assistant', text: data.answer, engine: data.engine },
-                      ]);
-                    })
-                    .catch(() => {
-                      const lower = cleanQ.toLowerCase();
-                      let fallbackAns = `KostKu Risk Intelligence memakai Hierarchical Level Voting (ROC-AUC ${artifacts.primary_model.metrics.roc_auc.toFixed(4)}, Precision ${(artifacts.primary_model.metrics.precision * 100).toFixed(2)}%, Cold-Start AUC ${(artifacts.cold_start_model?.metrics.roc_auc ?? 0.8269).toFixed(4)}).`;
-                      if (lower.includes('k-means')) {
-                        fallbackAns = `K-Means (k=4, Silhouette ${artifacts.kmeans_clusters?.silhouette_score ?? 0.1778}) memisahkan klaster tanpa label dari C0 (7.65% default) hingga C3 (79.26% default).`;
-                      } else if (lower.includes('hasil') || lower.includes('simulasi')) {
-                        fallbackAns = `Simulasi aktif saat ini: probabilitas gagal bayar ${prediction.prob_default_pct.toFixed(2)}% (${prediction.tier_title}), kas bebas riil ${formatIdr(prediction.audit_metrics.discretionary_cash_idr)}.`;
-                      } else if (lower.includes('sumber') || lower.includes('sitasi')) {
-                        fallbackAns =
-                          'Sumber data menggabungkan 30.000 UCI Credit (Yeh & Lien 2009), 2.251 ledger KostKu, serta API live Bapanas RI, Yahoo Finance, ECB, World Bank CPI, Open-Meteo, Kepgub UMK 2026, dan Permen ESDM 7/2024.';
-                      }
-                      setChatMessages((prev) => [
-                        ...prev,
-                        { role: 'assistant', text: fallbackAns, engine: 'Browser Grounded Fallback' },
-                      ]);
-                    })
-                    .finally(() => setChatLoading(false));
-                }}
-                className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer"
+                disabled={chatLoading}
+                onClick={() => handleAskProjectAssistant(q)}
+                className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer disabled:opacity-50"
               >
                 {q}
               </button>
@@ -6124,40 +6148,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               const cleanQ = chatInput.trim();
               if (!cleanQ || chatLoading) return;
               setChatInput('');
-              setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
-              setChatLoading(true);
-              const baseApi = pythonApiUrl.replace(/\/$/, '');
-              const ctx = {
-                prob_default_pct: prediction.prob_default_pct,
-                tier_title: prediction.tier_title,
-                discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
-              };
-              fetch(`${baseApi}/api/chat`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ question: cleanQ, context: ctx }),
-              })
-                .then(async (r) => {
-                  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                  return (await r.json()) as { answer: string; engine?: string };
-                })
-                .then((data) => {
-                  setChatMessages((prev) => [
-                    ...prev,
-                    { role: 'assistant', text: data.answer, engine: data.engine },
-                  ]);
-                })
-                .catch(() => {
-                  setChatMessages((prev) => [
-                    ...prev,
-                    {
-                      role: 'assistant',
-                      text: `KostKu AI: ROC-AUC ${artifacts.primary_model.metrics.roc_auc.toFixed(4)}, Precision ${(artifacts.primary_model.metrics.precision * 100).toFixed(2)}%. Simulasi aktif: ${prediction.prob_default_pct.toFixed(2)}% (${prediction.tier_title}).`,
-                      engine: 'Browser Grounded Fallback',
-                    },
-                  ]);
-                })
-                .finally(() => setChatLoading(false));
+              handleAskProjectAssistant(cleanQ);
             }}
             className="flex gap-2"
           >

@@ -150,6 +150,36 @@ export const DataminingFooterCitations: React.FC = () => {
               <em>Some Methods for Classification and Analysis of Multivariate Observations</em>.
               Berkeley Symposium, 1, 281–297.
             </li>
+            <li>
+              • <strong>Digital Footprints (Cold-Start &amp; Non-Finansial):</strong> Berg, T., Burg,
+              V., Gombović, A., &amp; Puri, M. (2020).{' '}
+              <em>On the Rise of FinTechs: Credit Scoring Using Digital Footprints</em>. Review of
+              Financial Studies, 33(7), 2845–2897.
+            </li>
+            <li>
+              • <strong>Ensemble Credit Scoring Benchmark:</strong> Lessmann, S., Baesens, B., Seow,
+              H.-V., &amp; Thomas, L. C. (2015).{' '}
+              <em>Benchmarking state-of-the-art classification algorithms for credit scoring</em>.
+              European Journal of Operational Research, 247(1), 124–136.
+            </li>
+            <li>
+              • <strong>Tabular Tree vs Deep Learning:</strong> Grinsztajn, L., Oyallon, E., &amp;
+              Varoquaux, G. (2022).{' '}
+              <em>Why do tree-based models still outperform deep learning on typical tabular data?</em>{' '}
+              NeurIPS, 35, 507–520.
+            </li>
+            <li>
+              • <strong>Explainable Credit Risk &amp; SHAP:</strong> Bussmann, N., Giudici, P.,
+              Marinelli, D., &amp; Papenbrock, J. (2021).{' '}
+              <em>Explainable Machine Learning in Credit Risk Management</em>. Computational Economics,
+              57(1), 203–216; Lundberg, S. M., &amp; Lee, S.-I. (2017). <em>NIPS</em>, 30, 4765–4774.
+            </li>
+            <li>
+              • <strong>Counterfactual XAI &amp; Kalibrasi ECE:</strong> Wachter, S., Mittelstadt, B.,
+              &amp; Russell, C. (2018). <em>Harvard J. Law &amp; Tech</em>, 31(2), 841–887; Guo, C.,
+              Pleiss, G., Sun, Y., &amp; Weinberger, K. Q. (2017). <em>ICML</em>, 1321–1330; Elkan, C.
+              (2001). <em>IJCAI</em>, 973–978.
+            </li>
           </ul>
         </div>
       </div>

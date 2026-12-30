@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/utils/__tests__/dataminingInputHelpers.test.ts src/utils/__tests__/dataminingEngine.test.ts src/utils/__tests__/projectAssistant.test.ts"
+    "test": "node --experimental-strip-types --test src/utils/__tests__/dataminingInputHelpers.test.ts src/utils/__tests__/dataminingEngine.test.ts src/utils/__tests__/projectAssistant.test.ts && ./node_modules/.bin/esbuild src/utils/__tests__/dataminingComponents.test.ts --bundle --platform=node --format=esm --packages=external --outfile=.tmp-ui-tests.mjs && node --test .tmp-ui-tests.mjs; TEST_EC=$?; rm -f .tmp-ui-tests.mjs; exit $TEST_EC"
   },
   "dependencies": {
     "clsx": "^2.1.1",

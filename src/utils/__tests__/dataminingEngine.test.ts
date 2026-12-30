@@ -846,5 +846,8 @@ describe('Lecturer XAI Helpers (Counterfactuals, K-NN Similar Cases, Tree Rules,
       artifacts
     );
     assert.ok(highObl.prob_default_pct > lowObl.prob_default_pct);
+    assert.ok(highObl.audit_metrics.uncertainty_interval);
+    assert.ok(highObl.audit_metrics.uncertainty_interval!.lower_pct <= highObl.prob_default_pct);
+    assert.ok(highObl.audit_metrics.uncertainty_interval!.upper_pct >= highObl.prob_default_pct);
   });
 });

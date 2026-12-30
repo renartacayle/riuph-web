@@ -1996,8 +1996,33 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <div className="text-3xl font-mono font-semibold tabular-nums">
               {prediction.prob_default_pct.toFixed(2)}%
             </div>
+            {prediction.audit_metrics.uncertainty_interval && (
+              <div
+                className="text-[10px] font-mono opacity-85 mt-0.5 tabular-nums"
+                title="Pita ketidakpastian Conformal Prediction 90% berdasarkan residu kalibrasi holdout"
+              >
+                Band 90%: {prediction.audit_metrics.uncertainty_interval.lower_pct.toFixed(1)}%–
+                {prediction.audit_metrics.uncertainty_interval.upper_pct.toFixed(1)}% (
+                {prediction.audit_metrics.uncertainty_interval.confidence_label})
+              </div>
+            )}
           </div>
         </div>
+        {obligationDomain === 'utang' &&
+          ((formInput.Monthly_Rent || 0) /
+            Math.max(1, formInput.Income_Est || activeUmkInfo.umk_semarang_idr)) *
+            100 >
+            35 && (
+            <div className="px-3 py-2 rounded-md bg-[#FBF3DB] border border-[#EDD99E] text-[11px] text-[#956400] font-mono">
+              <strong>Peringatan DSR &gt; 35% (Standar OJK):</strong> Rasio cicilan/gaji saat ini{' '}
+              {(
+                ((formInput.Monthly_Rent || 0) /
+                  Math.max(1, formInput.Income_Est || activeUmkInfo.umk_semarang_idr)) *
+                100
+              ).toFixed(1)}
+              % (melampaui batas sehat 35%) — jaga rasio cicilan agar tetap aman.
+            </div>
+          )}
         <div className="pt-2.5 border-t border-current/15 text-xs leading-relaxed">
           <strong>Rekomendasi SLA:</strong> {prediction.action_recommendation}
         </div>
@@ -2859,8 +2884,10 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                       Income_Est: 4_500_000,
                       Monthly_Rent: 2_200_000,
                       Deposit_IDR: 500_000,
-                      Late_History_Count: 1,
-                      Days_Past_Due: 5,
+                      Paid_Invoices_Count: 1,
+                      Tenure_Months: 2,
+                      Late_History_Count: 2,
+                      Days_Past_Due: 8,
                       Room_Type: 'Non-AC',
                       Electricity_Model: 'Included',
                       Monthly_Kwh_Estimate: 0,

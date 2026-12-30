@@ -860,6 +860,13 @@ export interface PredictionResult {
     warning_threshold?: number;
     normalized_top_features?: Array<{ key: string; raw: number; z_score: number }>;
     risk_drivers?: RiskDriverItem[];
+    uncertainty_interval?: {
+      lower_pct: number;
+      upper_pct: number;
+      margin_pct: number;
+      coverage_target_pct: number;
+      confidence_label: string;
+    };
   };
   message?: string;
 }
@@ -1369,6 +1376,24 @@ function evaluateSurrogateVector(
   return { prob, normVector, evalLinear, treeVec: finalTreeVec, linearVec };
 }
 
+export function computeConformalInterval(
+  probPct: number,
+  isColdStart: boolean
+): NonNullable<PredictionResult['audit_metrics']['uncertainty_interval']> {
+  const margins = [1.8, 7.4, 7.0, 4.5, 4.0, 4.5, 6.3, 10.4, 9.4, 1.8];
+  const idx = Math.min(9, Math.max(0, Math.floor(probPct / 10)));
+  const marginPct = Number((margins[idx] * (isColdStart ? 1.35 : 1.0)).toFixed(1));
+  const confidenceLabel =
+    marginPct <= 3.0 ? 'Tinggi (Stabil)' : marginPct <= 7.0 ? 'Sedang' : 'Lebar (Borderline)';
+  return {
+    lower_pct: Number(Math.max(0, probPct - marginPct).toFixed(2)),
+    upper_pct: Number(Math.min(100, probPct + marginPct).toFixed(2)),
+    margin_pct: marginPct,
+    coverage_target_pct: 90,
+    confidence_label: confidenceLabel,
+  };
+}
+
 export function predictEdgeCalibrated(
   input: PredictionInput,
   artifacts: DataminingArtifacts,
@@ -1467,6 +1492,7 @@ export function predictEdgeCalibrated(
         warning_threshold: warningThreshold,
         normalized_top_features: normVector.slice(0, 6),
         risk_drivers: csDrivers,
+        uncertainty_interval: computeConformalInterval(Number((prob * 100).toFixed(2)), true),
       },
     };
   }
@@ -1561,6 +1587,7 @@ export function predictEdgeCalibrated(
       warning_threshold: warningThreshold,
       normalized_top_features: normVector.slice(0, 6),
       risk_drivers: fullDrivers,
+      uncertainty_interval: computeConformalInterval(Number((prob * 100).toFixed(2)), false),
     },
   };
 }

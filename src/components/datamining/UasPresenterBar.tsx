@@ -34,7 +34,7 @@ const PRESENTER_STEPS = [
     time: '02:55 – 04:10',
     title: '4. Live Demo: Defisit, Multi-Domain & XAI',
     points:
-      'Demo 2jt/1,1jt (Merah ~80,7% meski DPD=0), lalu tunjukkan Suite XAI 4-Panel (Seandainya, 25 Kasus Serupa, Aturan Pohon, Shapley), Macro Shock, Kurva ICE/PDP, & Mode Iuran/Cicilan DSR.',
+      'Demo 2jt/1,1jt (Merah ~83,5% meski DPD=0), lalu tunjukkan Suite XAI 4-Panel (Seandainya, 25 Kasus Serupa, Aturan Pohon, Shapley), Macro Shock, Kurva ICE/PDP, & Mode Iuran/Cicilan DSR.',
     citations: 'Bussmann et al. (2021) · Lundberg & Lee (2017) SHAP · Wachter et al. (2018)',
   },
   {

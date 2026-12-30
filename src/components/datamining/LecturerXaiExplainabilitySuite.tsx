@@ -5,6 +5,7 @@ import {
   computeShapleyCrossCheck,
   findSimilarReferenceCases,
   formatIdr,
+  predictEdgeCalibrated,
   traceFrequentTreeRules,
   type DataminingArtifacts,
   type PredictionInput,
@@ -17,6 +18,7 @@ interface LecturerXaiExplainabilitySuiteProps {
   artifacts: DataminingArtifacts;
   fallbackUmkIdr: number;
   locationLabel: string;
+  obligationDomain?: 'kost' | 'iuran' | 'utang';
   onApplyPatch: (patch: Partial<PredictionInput>) => void;
 }
 
@@ -26,9 +28,17 @@ export const LecturerXaiExplainabilitySuite: React.FC<LecturerXaiExplainabilityS
   artifacts,
   fallbackUmkIdr,
   locationLabel,
+  obligationDomain = 'kost',
   onApplyPatch,
 }) => {
   const [copiedWa, setCopiedWa] = useState(false);
+
+  const billLabel =
+    obligationDomain === 'iuran' ? 'Iuran' : obligationDomain === 'utang' ? 'Cicilan' : 'Sewa';
+  const collateralLabel =
+    obligationDomain === 'iuran' ? 'Buffer' : obligationDomain === 'utang' ? 'Agunan' : 'Deposit';
+  const subjectLabel =
+    obligationDomain === 'iuran' ? 'peserta' : obligationDomain === 'utang' ? 'debitur' : 'penghuni';
 
   const counterfactuals = useMemo(
     () => computeCounterfactualWhatIfs(formInput, artifacts, fallbackUmkIdr),
@@ -50,22 +60,83 @@ export const LecturerXaiExplainabilitySuite: React.FC<LecturerXaiExplainabilityS
     [formInput, artifacts, fallbackUmkIdr]
   );
 
+  const macroShockScenarios = useMemo(() => {
+    const baseEdge = predictEdgeCalibrated(formInput, artifacts, fallbackUmkIdr);
+    const baseProb = baseEdge.prob_default_pct;
+    const baseLiving = Number(formInput.Basic_Living_Cost ?? 1_450_000);
+    const baseRice = Number(formInput.Rice_Price_IDR ?? 14_500);
+    const baseEgg = Number(formInput.Egg_Price_IDR ?? 28_500);
+    const baseIhsg = Number(formInput.IHSG_Composite ?? artifacts.macro_snapshot.IHSG_Composite ?? 7200);
+    const baseTemp = Number(formInput.Local_Temp_C ?? artifacts.weather_snapshot?.temperature_c ?? 29);
+
+    const specs: Array<{ id: string; title: string; subtitle: string; patch: Partial<PredictionInput> }> = [
+      {
+        id: 'normal',
+        title: 'Normal (Live Telemetri)',
+        subtitle: 'Kondisi makro, pangan Bapanas, & cuaca saat ini',
+        patch: {},
+      },
+      {
+        id: 'inflation',
+        title: 'Inflasi Pangan +15% & USD/IDR Rp 18.000',
+        subtitle: 'Simulasi kenaikan KHL beras/telur +15%, CPI 5,5%, kurs melemah',
+        patch: {
+          Rice_Price_IDR: Math.round(baseRice * 1.15),
+          Egg_Price_IDR: Math.round(baseEgg * 1.15),
+          Basic_Living_Cost: Math.round(baseLiving * 1.15),
+          USD_IDR_Rate: 18_000,
+          Inflation_CPI_Pct: 5.5,
+        },
+      },
+      {
+        id: 'crisis',
+        title: 'Krisis Makro + Gelombang Panas (+3°C & IHSG -15%)',
+        subtitle: 'Tekanan IHSG -15%, kurs Rp 18.800, KHL +25%, suhu +3°C & RH 88%',
+        patch: {
+          Rice_Price_IDR: Math.round(baseRice * 1.25),
+          Egg_Price_IDR: Math.round(baseEgg * 1.25),
+          Basic_Living_Cost: Math.round(baseLiving * 1.25),
+          USD_IDR_Rate: 18_800,
+          Inflation_CPI_Pct: 6.8,
+          IHSG_Composite: Math.round(baseIhsg * 0.85),
+          Local_Temp_C: Number((baseTemp + 3).toFixed(1)),
+          Local_Humidity_Pct: 88,
+        },
+      },
+    ];
+
+    return specs.map((s) => {
+      const res = s.id === 'normal' ? baseEdge : predictEdgeCalibrated({ ...formInput, ...s.patch }, artifacts, fallbackUmkIdr);
+      const afterPct = res.prob_default_pct;
+      const deltaPoints = Number((afterPct - baseProb).toFixed(1));
+      return {
+        ...s,
+        beforePct: baseProb,
+        afterPct,
+        deltaPoints,
+        tierBadge: res.tier_badge,
+      };
+    });
+  }, [artifacts, fallbackUmkIdr, formInput]);
+
   const handleCopyWhatsApp = async () => {
     const inc = Number(formInput.Income_Est ?? fallbackUmkIdr);
     const rent = Number(formInput.Monthly_Rent ?? 0);
     const dep = Number(formInput.Deposit_IDR ?? 0);
     const cash = prediction.audit_metrics.discretionary_cash_idr;
     const bti = (prediction.audit_metrics.bill_to_income_ratio * 100).toFixed(1);
+    const dsr = ((rent / Math.max(1, inc)) * 100).toFixed(1);
     const text = [
-      `*RINGKASAN SCREENING KOSTKU RISK INTELLIGENCE*`,
+      `*RINGKASAN SCREENING KOSTKU RISK INTELLIGENCE (${billLabel.toUpperCase()})*`,
       `Lokasi: ${locationLabel}`,
       `Status Risiko: *${prediction.tier_title}* (${prediction.prob_default_pct.toFixed(1)}%)`,
       `Mode Skor: ${prediction.scoring_mode_used} (${prediction.engine})`,
-      `Pendapatan: ${formatIdr(inc)} | Sewa: ${formatIdr(rent)} | Deposit: ${formatIdr(dep)}`,
-      `Total Tagihan Kamar: ${formatIdr(prediction.audit_metrics.total_room_bill_idr)} (${bti}% gaji)`,
+      `Pendapatan: ${formatIdr(inc)} | ${billLabel}: ${formatIdr(rent)} | ${collateralLabel}: ${formatIdr(dep)}`,
+      ...(obligationDomain === 'utang' ? [`Debt Service Ratio (DSR): ${dsr}% (Ideal OJK ≤ 35%)`] : []),
+      `Total Beban Bulanan: ${formatIdr(prediction.audit_metrics.total_room_bill_idr)} (${bti}% gaji)`,
       `Sisa Kas Bebas/Bln: ${cash < 0 ? '-' : ''}${formatIdr(Math.abs(cash))}`,
       `Rekomendasi SLA: ${prediction.action_recommendation}`,
-      `(Ringkasan ini bebas PII / tanpa nama lengkap penghuni)`,
+      `(Ringkasan ini bebas PII / tanpa nama lengkap ${subjectLabel})`,
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -109,21 +180,39 @@ export const LecturerXaiExplainabilitySuite: React.FC<LecturerXaiExplainabilityS
       )
       .join('');
 
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan XAI KostKu</title>
+    const macroRows = macroShockScenarios
+      .map(
+        (m) =>
+          `<tr><td>${m.title}</td><td>${m.beforePct.toFixed(1)}% &rarr; ${m.afterPct.toFixed(1)}%</td><td>${
+            m.deltaPoints > 0.1 ? `+${m.deltaPoints.toFixed(1)} poin` : m.deltaPoints < -0.1 ? `${m.deltaPoints.toFixed(1)} poin` : 'baseline'
+          }</td></tr>`
+      )
+      .join('');
+    const dsrNote =
+      obligationDomain === 'utang'
+        ? `<p><b>Debt Service Ratio (DSR):</b> ${(
+            ((Number(formInput.Monthly_Rent ?? 0)) / Math.max(1, Number(formInput.Income_Est ?? fallbackUmkIdr))) *
+            100
+          ).toFixed(1)}% (Ideal OJK &le; 35%)</p>`
+        : '';
+
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan XAI KostKu (${billLabel})</title>
 <style>body{font-family:system-ui,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#161615;background:#fbfbfa}
 .card{background:#fff;border:1px solid #e5e5e0;border-radius:8px;padding:16px;margin-bottom:14px}
 table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
 h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#787774;font-size:12px}</style></head><body>
-<div class="card"><h1>KostKu Risk Intelligence — Laporan Audit Explainable AI (XAI)</h1>
-<div class="muted">Lokasi: ${locationLabel} · Mode: ${prediction.scoring_mode_used} · ${prediction.engine}</div>
-<p><b>Keluaran model:</b> ${prediction.prob_default_pct.toFixed(1)}% (${prediction.tier_title})</p>
+<div class="card"><h1>KostKu Risk Intelligence — Laporan Audit Explainable AI (${billLabel})</h1>
+<div class="muted">Lokasi: ${locationLabel} · Domain: ${billLabel} · Mode: ${prediction.scoring_mode_used} · ${prediction.engine}</div>
+<p><b>Keluaran model:</b> ${prediction.prob_default_pct.toFixed(1)}% (${prediction.tier_title})</p>${dsrNote}
 <p class="muted">${prediction.action_recommendation}</p></div>
 <div class="card"><h2>Seandainya... (Counterfactual)</h2><table><tr><th>Skenario</th><th>Perubahan</th><th>Dampak</th></tr>${cfRows}</table></div>
 <div class="card"><h2>Kasus serupa (${similarCases.totalNeighbors} data latih terdekat: ${similarCases.defaultPct}% Nunggak · ${similarCases.safePct}% Lunas)</h2>
-<table><tr><th>Status</th><th>Gaji</th><th>Sewa</th><th>Bill/Inc</th><th>DPD</th><th>Jarak</th></tr>${simRows}</table></div>
+<table><tr><th>Status</th><th>Gaji</th><th>${billLabel}</th><th>Bill/Inc</th><th>DPD</th><th>Jarak</th></tr>${simRows}</table></div>
 <div class="card"><h2>Aturan yang paling sering dilewati (${treeRules.totalTrees} pohon)</h2><ul>${ruleRows}</ul></div>
 <div class="card"><h2>Periksa silang dengan nilai Shapley (${shapleyCheck.agreementCount}/${shapleyCheck.totalChecked} fitur konsisten)</h2>
-<table><tr><th>Fitur</th><th>Shapley Delta</th><th>Z-Score Linear</th></tr>${shapRows}</table></div></body></html>`;
+<table><tr><th>Fitur</th><th>Shapley Delta</th><th>Z-Score Linear</th></tr>${shapRows}</table></div>
+<div class="card"><h2>Macro Shock Stress-Test (Pakar Lingkungan &amp; Makro 20%)</h2>
+<table><tr><th>Skenario Kejutan</th><th>Probabilitas</th><th>Delta</th></tr>${macroRows}</table></div></body></html>`;
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -217,7 +306,7 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#
           <div>
             <h4 className="text-xs font-semibold text-[#161615]">Kasus serupa</h4>
             <p className="text-[11px] text-[#787774]">
-              {similarCases.totalNeighbors} penghuni data latih yang paling mirip profilnya.
+              {similarCases.totalNeighbors} {subjectLabel} data latih yang paling mirip profilnya.
             </p>
           </div>
           {similarCases.totalNeighbors > 0 ? (
@@ -257,7 +346,7 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#
                     <tr className="text-[#787774] border-b border-[#E5E5E0]">
                       <th className="py-1 text-left font-normal">Status</th>
                       <th className="py-1 text-right font-normal">Gaji</th>
-                      <th className="py-1 text-right font-normal">Sewa</th>
+                      <th className="py-1 text-right font-normal">{billLabel}</th>
                       <th className="py-1 text-right font-normal">Bill/Inc</th>
                       <th className="py-1 text-right font-normal">DPD</th>
                       <th className="py-1 text-right font-normal">Jarak</th>
@@ -375,6 +464,58 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#
               );
             })}
           </div>
+        </div>
+      </div>
+
+      {/* Macro Shock Stress-Test Card */}
+      <div className="bg-white border border-[#E5E5E0] rounded-lg p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-xs font-semibold text-[#161615]">
+              Macro Shock Stress-Test (Sensitivitas Pakar Makro &amp; Lingkungan 20%)
+            </h4>
+            <p className="text-[11px] text-[#787774]">
+              Uji ketahanan profil {subjectLabel} terhadap guncangan inflasi pangan Bapanas, kurs USD/IDR, IHSG, dan suhu ekstrem.
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0]">
+            3 Skenario Live Edge
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          {macroShockScenarios.map((m) => (
+            <div
+              key={m.id}
+              className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-3 flex flex-col justify-between gap-1.5"
+            >
+              <div>
+                <div className="text-[11px] font-semibold text-[#161615]">{m.title}</div>
+                <div className="text-[10px] text-[#787774] leading-snug mt-0.5">{m.subtitle}</div>
+              </div>
+              <div className="flex items-baseline justify-between pt-1.5 border-t border-[#EAEAEA] font-mono">
+                <span className="text-xs font-semibold text-[#161615] tabular-nums">
+                  {m.id === 'normal'
+                    ? `${m.afterPct.toFixed(1)}%`
+                    : `${m.beforePct.toFixed(1)}% → ${m.afterPct.toFixed(1)}%`}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold ${
+                    m.deltaPoints > 0.5
+                      ? 'text-[#B44332]'
+                      : m.deltaPoints < -0.5
+                      ? 'text-[#346538]'
+                      : 'text-[#787774]'
+                  }`}
+                >
+                  {m.id === 'normal'
+                    ? 'Baseline'
+                    : m.deltaPoints > 0
+                    ? `+${m.deltaPoints.toFixed(1)} poin`
+                    : `${m.deltaPoints.toFixed(1)} poin`}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

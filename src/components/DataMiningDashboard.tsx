@@ -2197,6 +2197,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           artifacts={artifacts}
           fallbackUmkIdr={activeUmkInfo.umk_semarang_idr}
           locationLabel={selectedLocation.label}
+          obligationDomain={obligationDomain}
           onApplyPatch={(patch) => {
             const nextInput = { ...formInput, ...patch };
             setFormInput(nextInput);
@@ -2717,6 +2718,69 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     : 'Mode Cicilan / Utang: menggunakan rasio Debt Service Ratio (DSR) & penjangkaran empiris 30.000 debitur UCI Credit Default tanpa distorsi beban listrik kamar.'}
                 </div>
               )}
+              <div className="pt-1.5 border-t border-[#EAEAEA] flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono text-[#787774]">Skenario Cepat 1-Klik:</span>
+                {[
+                  {
+                    label: 'Demo Kost Defisit (2jt / 1,1jt)',
+                    domain: 'kost' as const,
+                    patch: {
+                      Income_Est: 2_000_000,
+                      Monthly_Rent: 1_100_000,
+                      Deposit_IDR: 500_000,
+                      Late_History_Count: 0,
+                      Days_Past_Due: 0,
+                      Room_Type: 'Kamar AC',
+                    },
+                  },
+                  {
+                    label: 'Demo Iuran SPP (2,5jt / 800rb)',
+                    domain: 'iuran' as const,
+                    patch: {
+                      Income_Est: 2_500_000,
+                      Monthly_Rent: 800_000,
+                      Deposit_IDR: 500_000,
+                      Late_History_Count: 0,
+                      Days_Past_Due: 0,
+                      Room_Type: 'Non-AC',
+                      Electricity_Model: 'Included',
+                      Monthly_Kwh_Estimate: 0,
+                      Appliance_Extra_Fee_IDR: 0,
+                    },
+                  },
+                  {
+                    label: 'Demo Cicilan Kritis (4,5jt / 2,2jt)',
+                    domain: 'utang' as const,
+                    patch: {
+                      Income_Est: 4_500_000,
+                      Monthly_Rent: 2_200_000,
+                      Deposit_IDR: 500_000,
+                      Late_History_Count: 1,
+                      Days_Past_Due: 5,
+                      Room_Type: 'Non-AC',
+                      Electricity_Model: 'Included',
+                      Monthly_Kwh_Estimate: 0,
+                      Appliance_Extra_Fee_IDR: 0,
+                    },
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setObligationDomain(preset.domain);
+                      const nextInput = { ...formInput, ...preset.patch };
+                      setCustomIncomeInput(String(nextInput.Income_Est));
+                      setFormInput(nextInput);
+                      setHasPendingChanges(true);
+                      void runPrediction(nextInput, { skipDelay: true, recordLog: false });
+                    }}
+                    className="px-2 py-0.5 rounded bg-white border border-[#D8D7D2] hover:border-[#161615] text-[10px] font-mono text-[#161615] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

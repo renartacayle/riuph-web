@@ -9,10 +9,14 @@ import {
   type PredictionInput,
   formatIdr,
   computeEngineeredFeatures,
+  computeCounterfactualWhatIfs,
   computeHumanRiskDrivers,
+  computeShapleyCrossCheck,
   evaluateDistilledTrees,
   extractGoogleMapsCoordsFromRedirect,
   extractResolvedEdgeCoords,
+  findSimilarReferenceCases,
+  traceFrequentTreeRules,
   parseAndEvaluateCsv,
   predictEdgeCalibrated,
   resolveNearestLocationPreset,
@@ -791,5 +795,45 @@ describe('7-Scenario Edge Tiny-GBDT Parity & Macro Stress Regression', () => {
       csStressed.prob_default_pct - csSafe.prob_default_pct >= 50,
       `Expected >= +50% spread in Cold-Start stress, got +${(csStressed.prob_default_pct - csSafe.prob_default_pct).toFixed(2)}%`
     );
+  });
+});
+
+describe('Lecturer XAI Helpers (Counterfactuals, K-NN Similar Cases, Tree Rules, Shapley Cross-Check)', () => {
+  it('computes counterfactual what-ifs, 25 nearest reference cases, tree rules, and Shapley consistency', () => {
+    const riskyInput = {
+      Monthly_Rent: 1500000,
+      Deposit_IDR: 0,
+      Income_Est: 2300000,
+      Paid_Invoices_Count: 1,
+      Late_History_Count: 3,
+      Days_Past_Due: 12,
+      Room_Type: 'Kamar AC',
+      Electricity_Model: 'Token Mandiri',
+      DXY_Index: 104.2,
+      USD_IDR_Rate: 16400,
+      JPY_Vol_Idx: 11.5,
+      IHSG_Composite: 7150,
+      Basic_Living_Cost: 1150000,
+    };
+    const cfs = computeCounterfactualWhatIfs(
+      { ...riskyInput, Income_Est: 4500000, Monthly_Rent: 1100000, Deposit_IDR: 500000 },
+      artifacts
+    );
+    assert.equal(cfs.length, 4);
+    assert.ok(cfs.some((c) => c.deltaPoints < -10), 'Expected clearing overdue/DPD to lower risk significantly');
+
+    const sim = findSimilarReferenceCases(riskyInput, artifacts, 25);
+    assert.equal(sim.totalNeighbors, 25);
+    assert.equal(sim.defaultCount + sim.safeCount, 25);
+    assert.equal(sim.topNeighbors.length, 6);
+
+    const rules = traceFrequentTreeRules(riskyInput, artifacts);
+    assert.equal(rules.totalTrees, 85);
+    assert.ok(rules.rules.length >= 1);
+
+    const shap = computeShapleyCrossCheck(riskyInput, artifacts);
+    assert.equal(shap.rows.length, 6);
+    assert.equal(shap.totalChecked, 5);
+    assert.ok(shap.agreementCount >= 3);
   });
 });

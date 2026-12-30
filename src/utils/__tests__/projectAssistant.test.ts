@@ -266,4 +266,45 @@ describe('answerProjectQuestionDetailed (30-intent Grounded RAG + Live Edge What
       assert.equal(answerProjectQuestionDetailed(q, artifacts, sampleCtx).intent, 'out_of_scope', `Should reject "${q}"`);
     }
   });
+
+  it('supports Chat v3 counterfactual solver, multi-turn modifiers, apply_payload, ECE, and 8-model benchmarks', () => {
+    const cfRent = answerProjectQuestionDetailed('Berapa sewa maksimal biar gaji 4 juta aman?', artifacts, sampleCtx);
+    assert.equal(cfRent.intent, 'whatif_counterfactual');
+    assert.ok(cfRent.apply_payload);
+    assert.equal(cfRent.apply_payload!.Income_Est, 4_000_000);
+    assert.ok(cfRent.apply_payload!.Monthly_Rent > 0);
+
+    const cfInc = answerProjectQuestionDetailed('Berapa gaji minimal kalau sewa 1,5 juta biar hijau?', artifacts, sampleCtx);
+    assert.equal(cfInc.intent, 'whatif_counterfactual');
+    assert.ok(cfInc.apply_payload);
+    assert.equal(cfInc.apply_payload!.Monthly_Rent, 1_500_000);
+
+    const hist = [
+      {
+        role: 'assistant' as const,
+        text: 'Simulasi',
+        intent: 'whatif_simulation',
+        apply_payload: {
+          Income_Est: 4_000_000,
+          Monthly_Rent: 1_200_000,
+          Deposit_IDR: 1_000_000,
+          Room_Type: 'Kamar AC',
+          region: 'semarang',
+        },
+      },
+    ];
+    const followJkt = answerProjectQuestionDetailed('Kalau pindah ke Jakarta gimana?', artifacts, sampleCtx, hist);
+    assert.equal(followJkt.intent, 'whatif_simulation');
+    assert.match(followJkt.answer, /Jakarta/);
+    assert.equal(followJkt.apply_payload?.region, 'jakarta');
+    assert.equal(followJkt.apply_payload?.Income_Est, 4_000_000);
+
+    const ece = answerProjectQuestionDetailed('Berapa nilai ECE kalibrasi Platt Sigmoid?', artifacts, sampleCtx);
+    assert.equal(ece.intent, 'platt_calibration_brier');
+    assert.match(ece.answer, /0\.0249/);
+
+    const bm = answerProjectQuestionDetailed('Bandingkan LightGBM, HistGradientBoosting, dan Hierarchy ML', artifacts, sampleCtx);
+    assert.equal(bm.intent, 'model_comparison_eval');
+    assert.match(bm.answer, /LightGBM[\s\S]*HistGradientBoosting/);
+  });
 });

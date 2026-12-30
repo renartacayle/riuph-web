@@ -6,5 +6,19 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('dataminingArtifacts.json')) return 'datamining-artifacts';
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/lucide-react/')) return 'vendor-icons';
+          return undefined;
+        }
+      }
+    }
   }
 });

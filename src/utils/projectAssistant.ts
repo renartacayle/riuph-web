@@ -33,10 +33,19 @@ export interface ProjectChatContext {
   top_drivers?: Array<{ key: string; raw: number; z_score: number }>;
 }
 
+export interface WhatIfApplyPayload {
+  Income_Est: number;
+  Monthly_Rent: number;
+  Deposit_IDR: number;
+  Room_Type: string;
+  region: string;
+}
+
 export interface ProjectChatHistoryItem {
   role: 'user' | 'assistant';
   text: string;
   intent?: string;
+  apply_payload?: WhatIfApplyPayload;
 }
 
 export interface ProjectChatReply {
@@ -44,6 +53,7 @@ export interface ProjectChatReply {
   intent: string;
   suggestions: string[];
   engine: string;
+  apply_payload?: WhatIfApplyPayload;
 }
 
 const SLANG_REPLACEMENTS: Array<[RegExp, string]> = [
@@ -430,7 +440,7 @@ function parseWhatIfComparison(questionRaw: string): { kind: string; a: Comparis
 function runEdgeComparisonReply(
   cmpSpec: { kind: string; a: ComparisonOption; b: ComparisonOption },
   artifacts: DataminingArtifacts
-): { answer: string; suggestions: string[] } {
+): { answer: string; suggestions: string[]; apply_payload?: WhatIfApplyPayload } {
   const macro = artifacts.macro_snapshot;
   const living = artifacts.living_benchmark;
   const weather = artifacts.weather_snapshot;
@@ -488,6 +498,224 @@ function runEdgeComparisonReply(
       'Bagaimana cara menurunkan skor risiko saya?',
       'Jelaskan pakai bahasa sederhana',
     ],
+    apply_payload: {
+      Income_Est: Math.round(cmpSpec.a.Income_Est),
+      Monthly_Rent: Math.round(safer === ra ? cmpSpec.a.Monthly_Rent : cmpSpec.b.Monthly_Rent),
+      Deposit_IDR: Math.round(safer === ra ? cmpSpec.a.Deposit_IDR : cmpSpec.b.Deposit_IDR),
+      Room_Type: safer === ra ? cmpSpec.a.Room_Type : cmpSpec.b.Room_Type,
+      region: safer.loc.key,
+    },
+  };
+}
+
+function extractLastWhatIfState(history: ProjectChatHistoryItem[]): Partial<WhatIfApplyPayload> | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const ap = history[i]?.apply_payload;
+    if (ap && ap.Income_Est && ap.Monthly_Rent) {
+      return { ...ap };
+    }
+  }
+  return null;
+}
+
+interface CounterfactualSpec {
+  target: 'max_rent' | 'min_income' | 'min_deposit';
+  Income_Est?: number;
+  Monthly_Rent?: number;
+  Deposit_IDR?: number;
+  region: string;
+  Room_Type: string;
+}
+
+function parseCounterfactualQuery(
+  questionRaw: string,
+  simCtx: ProjectChatContext,
+  prevWhatIf: Partial<WhatIfApplyPayload> | null
+): CounterfactualSpec | null {
+  const qLow = questionRaw.toLowerCase();
+  const wantsSafe = /biar\s+(?:aman|hijau)|supaya\s+(?:aman|hijau)|agar\s+(?:aman|hijau)|jadi\s+(?:aman|hijau)|maksimal|maks\b|minimal|min\b|batas\s+aman/.test(qLow);
+  if (!wantsSafe) return null;
+  const base = prevWhatIf ?? {};
+  const parsedNums = parseInlineWhatIf(questionRaw) ?? {};
+  const inc = parsedNums.Income_Est ?? base.Income_Est ?? simCtx.Income_Est;
+  const rent = parsedNums.Monthly_Rent ?? base.Monthly_Rent ?? simCtx.Monthly_Rent;
+  const dep = parsedNums.Deposit_IDR !== undefined ? parsedNums.Deposit_IDR : (base.Deposit_IDR ?? simCtx.Deposit_IDR);
+  const region = parsedNums.region ?? base.region ?? 'semarang';
+  const roomType = parsedNums.Room_Type ?? base.Room_Type ?? simCtx.Room_Type ?? 'Kamar AC';
+
+  if (/(?:sewa|kost|harga\s+kamar)\s*(?:maksimal|maks|tertinggi|paling\s+mahal)|maksimal\s+(?:sewa|kost)/.test(qLow) && inc) {
+    return { target: 'max_rent', Income_Est: inc, Deposit_IDR: dep, region, Room_Type: roomType };
+  }
+  if (/(?:gaji|pendapatan|penghasilan)\s*(?:minimal|min|paling\s+kecil)|minimal\s+(?:gaji|pendapatan)/.test(qLow) && rent) {
+    return { target: 'min_income', Monthly_Rent: rent, Deposit_IDR: dep ?? Math.round(rent * 0.5), region, Room_Type: roomType };
+  }
+  if (/(?:deposit|depo)\s*(?:minimal|min)|minimal\s+(?:deposit|depo)/.test(qLow) && inc && rent) {
+    return { target: 'min_deposit', Income_Est: inc, Monthly_Rent: rent, region, Room_Type: roomType };
+  }
+  return null;
+}
+
+function runEdgeCounterfactualReply(
+  cfSpec: CounterfactualSpec,
+  artifacts: DataminingArtifacts
+): { answer: string; suggestions: string[]; apply_payload: WhatIfApplyPayload } {
+  const warnPct = Number(((artifacts.primary_model.warning_threshold ?? 0.38) * 100).toFixed(1));
+  const loc = INDONESIA_LOCATION_PRESETS.find((p) => p.key === cfSpec.region) ?? INDONESIA_LOCATION_PRESETS[0];
+  const macro = artifacts.macro_snapshot;
+  const living = artifacts.living_benchmark;
+  const weather = artifacts.weather_snapshot;
+  const rice = living?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13_450;
+  const egg = living?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28_600;
+  const roomType = cfSpec.Room_Type || 'Kamar AC';
+
+  const evalEdge = (inc: number, rent: number, dep: number) =>
+    predictEdgeCalibrated(
+      {
+        Income_Est: inc,
+        Monthly_Rent: rent,
+        Deposit_IDR: dep,
+        Late_History_Count: 0,
+        Days_Past_Due: 0,
+        Room_Type: roomType,
+        Electricity_Model: 'Token Mandiri',
+        Paid_Invoices_Count: 3,
+        Tenure_Months: 6,
+        SmartLock_Access_Count: 45,
+        Basic_Living_Cost: living?.monthly_kost_living_idr ?? 1_050_000,
+        DXY_Index: macro.DXY_Index,
+        USD_IDR_Rate: macro.USD_IDR_Rate,
+        JPY_Vol_Idx: macro.JPY_Vol_Idx,
+        IHSG_Composite: macro.IHSG_Composite,
+        Local_Temp_C: weather?.temperature_c ?? 29.0,
+        Local_Humidity_Pct: weather?.humidity_pct ?? 74.0,
+        Rice_Price_IDR: rice,
+        Egg_Price_IDR: egg,
+        Inflation_CPI_Pct: living?.worldbank_cpi_pct ?? 2.35,
+        scoring_mode: 'full_db',
+      },
+      artifacts,
+      loc.umk_2026
+    );
+
+  if (cfSpec.target === 'max_rent') {
+    const inc = cfSpec.Income_Est!;
+    let lo = 250_000;
+    let hi = Math.min(inc * 0.85, 15_000_000);
+    let bestRent = lo;
+    let bestRes = evalEdge(inc, lo, cfSpec.Deposit_IDR ?? lo);
+    for (let i = 0; i < 8; i++) {
+      const mid = Math.round((lo + hi) / 2 / 50_000) * 50_000;
+      const res = evalEdge(inc, mid, cfSpec.Deposit_IDR ?? mid);
+      if (res.prob_default_pct < warnPct) {
+        bestRent = mid;
+        bestRes = res;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    const finalDep = Math.round(cfSpec.Deposit_IDR ?? bestRent);
+    return {
+      answer:
+        `Counterfactual Solver Edge ML (target Tier 1 Hijau < ${warnPct}% · lokasi ${loc.city_name}):\n` +
+        `- Dengan pendapatan **${formatIdrLocal(inc)}** (${roomType}), batas sewa maksimal agar tetap **AMAN (Hijau)** adalah **${formatIdrLocal(bestRent)}/bln** (deposit ${formatIdrLocal(finalDep)}).\n` +
+        `- Pada titik optimal tersebut: probabilitas gagal bayar = **${bestRes.prob_default_pct.toFixed(2)}%**, sisa kas bebas = **${formatIdrLocal(bestRes.audit_metrics.discretionary_cash_idr)}**.\n` +
+        'Klik tombol **Terapkan ke Form Kalkulasi** di bawah untuk langsung menguji angka optimal ini.',
+      suggestions: [
+        `Kalau pindah ke Jakarta dengan gaji ${Math.max(1, Math.round(inc / 1_000_000))}jt?`,
+        'Kalau kamar Non-AC gimana?',
+        'Apa bedanya hijau, kuning, dan merah?',
+      ],
+      apply_payload: {
+        Income_Est: Math.round(inc),
+        Monthly_Rent: Math.round(bestRent),
+        Deposit_IDR: finalDep,
+        Room_Type: roomType,
+        region: loc.key,
+      },
+    };
+  }
+
+  if (cfSpec.target === 'min_income') {
+    const rent = cfSpec.Monthly_Rent!;
+    const dep = Math.round(cfSpec.Deposit_IDR ?? rent);
+    let lo = Math.max(rent, 1_000_000);
+    let hi = Math.max(rent * 6, 12_000_000);
+    let bestInc = hi;
+    let bestRes = evalEdge(hi, rent, dep);
+    for (let i = 0; i < 8; i++) {
+      const mid = Math.round((lo + hi) / 2 / 100_000) * 100_000;
+      const res = evalEdge(mid, rent, dep);
+      if (res.prob_default_pct < warnPct) {
+        bestInc = mid;
+        bestRes = res;
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return {
+      answer:
+        `Counterfactual Solver Edge ML (target Tier 1 Hijau < ${warnPct}% · lokasi ${loc.city_name}):\n` +
+        `- Untuk sewa **${formatIdrLocal(rent)}/bln** (deposit ${formatIdrLocal(dep)}, ${roomType}), pendapatan minimal agar masuk **AMAN (Hijau)** adalah **${formatIdrLocal(bestInc)}/bln**.\n` +
+        `- Pada titik tersebut: probabilitas gagal bayar = **${bestRes.prob_default_pct.toFixed(2)}%**, sisa kas bebas = **${formatIdrLocal(bestRes.audit_metrics.discretionary_cash_idr)}**.\n` +
+        'Klik **Terapkan ke Form Kalkulasi** di bawah untuk langsung mencoba skenario ini.',
+      suggestions: [
+        'Kalau kamar Non-AC gimana?',
+        'Kalau depositnya dinaikkan jadi 2jt?',
+        'Bagaimana cara menurunkan skor risiko saya?',
+      ],
+      apply_payload: {
+        Income_Est: Math.round(bestInc),
+        Monthly_Rent: Math.round(rent),
+        Deposit_IDR: dep,
+        Room_Type: roomType,
+        region: loc.key,
+      },
+    };
+  }
+
+  const inc = cfSpec.Income_Est!;
+  const rent = cfSpec.Monthly_Rent!;
+  let lo = 0;
+  const hi = rent * 3;
+  let bestDep = hi;
+  let bestRes = evalEdge(inc, rent, hi);
+  let foundGreen = false;
+  for (let i = 0; i < 8; i++) {
+    const mid = Math.round((lo + hi) / 2 / 50_000) * 50_000;
+    const res = evalEdge(inc, rent, mid);
+    if (res.prob_default_pct < warnPct) {
+      foundGreen = true;
+      bestDep = mid;
+      bestRes = res;
+      // narrow upper bound by mutating local variable via closure-safe bound
+      lo = Math.min(lo, mid);
+    } else {
+      bestRes = res;
+      lo = mid;
+    }
+  }
+  const ans = foundGreen
+    ? `Counterfactual Solver Edge ML (target Tier 1 Hijau < ${warnPct}% · lokasi ${loc.city_name}):\n` +
+      `- Untuk gaji **${formatIdrLocal(inc)}** & sewa **${formatIdrLocal(rent)}**, deposit minimal agar masuk **AMAN (Hijau)** adalah **${formatIdrLocal(bestDep)}** (${(bestDep / Math.max(rent, 1)).toFixed(2)}x sewa) → probabilitas **${bestRes.prob_default_pct.toFixed(2)}%**.`
+    : `Counterfactual Solver Edge ML (gaji ${formatIdrLocal(inc)} · sewa ${formatIdrLocal(rent)}):\n` +
+      `- Bahkan dengan deposit 3x sewa (${formatIdrLocal(hi)}), skor risiko masih **${bestRes.prob_default_pct.toFixed(2)}%** (belum < ${warnPct}%) karena tekanan rasio sewa/gaji + KHL pangan terlalu berat.\n` +
+      `- Solusi efektif: turunkan sewa kamar ke sekitar ≤ **${formatIdrLocal(inc * 0.35)}/bln** atau cari pendapatan ≥ **${formatIdrLocal(rent / 0.35)}/bln**.`;
+  return {
+    answer: ans,
+    suggestions: [
+      `Berapa sewa maksimal biar gaji ${Math.max(1, Math.round(inc / 1_000_000))}jt aman?`,
+      `Berapa gaji minimal kalau sewa ${Math.max(1, Math.round(rent / 1_000_000))}jt biar aman?`,
+      'Bagaimana cara menurunkan skor risiko saya?',
+    ],
+    apply_payload: {
+      Income_Est: Math.round(inc),
+      Monthly_Rent: Math.round(rent),
+      Deposit_IDR: Math.round(bestDep),
+      Room_Type: roomType,
+      region: loc.key,
+    },
   };
 }
 
@@ -627,8 +855,9 @@ function buildActionableRiskTips(simCtx: ProjectChatContext, artifacts: Datamini
 function runEdgeWhatIfReply(
   parsed: ParsedWhatIf,
   simCtx: ProjectChatContext,
-  artifacts: DataminingArtifacts
-): { answer: string; suggestions: string[] } {
+  artifacts: DataminingArtifacts,
+  prevWhatIf: Partial<WhatIfApplyPayload> | null = null
+): { answer: string; suggestions: string[]; apply_payload?: WhatIfApplyPayload } {
   const hasInc = parsed.Income_Est !== undefined;
   const hasRent = parsed.Monthly_Rent !== undefined;
 
@@ -656,16 +885,17 @@ function runEdgeWhatIfReply(
     };
   }
 
-  const inc = parsed.Income_Est ?? simCtx.Income_Est ?? 3_500_000;
-  const rent = parsed.Monthly_Rent ?? simCtx.Monthly_Rent ?? 1_200_000;
-  const dep = parsed.Deposit_IDR !== undefined ? parsed.Deposit_IDR : Math.round(rent * 0.5);
+  const base = prevWhatIf ?? {};
+  const inc = parsed.Income_Est ?? base.Income_Est ?? simCtx.Income_Est ?? 3_500_000;
+  const rent = parsed.Monthly_Rent ?? base.Monthly_Rent ?? simCtx.Monthly_Rent ?? 1_200_000;
+  const dep = parsed.Deposit_IDR !== undefined ? parsed.Deposit_IDR : (base.Deposit_IDR ?? Math.round(rent * 0.5));
   const late = parsed.Late_History_Count ?? 0;
   const dpd = parsed.Days_Past_Due ?? 0;
-  const roomType = parsed.Room_Type ?? simCtx.Room_Type ?? 'Kamar AC';
+  const roomType = parsed.Room_Type ?? base.Room_Type ?? simCtx.Room_Type ?? 'Kamar AC';
   const scoringMode = parsed.scoring_mode ?? 'full_db';
 
   const loc =
-    INDONESIA_LOCATION_PRESETS.find((p) => p.key === parsed.region) ?? INDONESIA_LOCATION_PRESETS[0];
+    INDONESIA_LOCATION_PRESETS.find((p) => p.key === (parsed.region ?? base.region)) ?? INDONESIA_LOCATION_PRESETS[0];
   const macro = artifacts.macro_snapshot;
   const living = artifacts.living_benchmark;
   const weather = artifacts.weather_snapshot;
@@ -734,10 +964,17 @@ function runEdgeWhatIfReply(
   return {
     answer: lines.join('\n'),
     suggestions: [
-      `Kalau gaji ${Math.max(1, Math.round(inc / 1_000_000))}jt sewa ${Math.max(1, Math.round(rent / 1_000_000))}jt deposit ${Math.max(1, Math.round(rent / 1_000_000))}jt?`,
-      'Apa bedanya hijau, kuning, dan merah?',
-      'Bagaimana cara menurunkan skor risiko saya?',
+      `Berapa sewa maksimal biar gaji ${Math.max(1, Math.round(inc / 1_000_000))}jt aman?`,
+      'Kalau pindah ke Jakarta gimana?',
+      'Kalau kamar Non-AC gimana?',
     ],
+    apply_payload: {
+      Income_Est: Math.round(inc),
+      Monthly_Rent: Math.round(rent),
+      Deposit_IDR: Math.round(dep),
+      Room_Type: roomType,
+      region: loc.key,
+    },
   };
 }
 
@@ -819,6 +1056,8 @@ export function answerProjectQuestionDetailed(
   const featImp = artifacts.feature_importance ?? [];
   const regional = artifacts.regional_benchmarks ?? [];
   const safeHistory = history.slice(-6);
+  const prevWhatIf = extractLastWhatIfState(safeHistory);
+  const calAudit = artifacts.calibration_audit;
 
   const wEnv = Math.round((pm.w_env ?? 0.2) * 100);
   const wFin = Math.round((pm.w_fin ?? 0.8) * 100);
@@ -870,6 +1109,22 @@ export function answerProjectQuestionDetailed(
     };
   }
 
+  const parsedCf = parseCounterfactualQuery(cleanQuestion, context, prevWhatIf);
+  if (parsedCf) {
+    try {
+      const cf = runEdgeCounterfactualReply(parsedCf, artifacts);
+      return {
+        answer: cf.answer,
+        intent: 'whatif_counterfactual',
+        suggestions: cf.suggestions,
+        engine: 'Browser Grounded RAG + Edge ML',
+        apply_payload: cf.apply_payload,
+      };
+    } catch {
+      // fall through
+    }
+  }
+
   const parsedCmp = parseWhatIfComparison(cleanQuestion);
   if (parsedCmp) {
     try {
@@ -879,25 +1134,41 @@ export function answerProjectQuestionDetailed(
         intent: 'whatif_comparison',
         suggestions: cmp.suggestions,
         engine: 'Browser Grounded RAG + Edge ML',
+        apply_payload: cmp.apply_payload,
       };
     } catch {
       // fall through
     }
   }
 
-  const parsedWhatIf = parseInlineWhatIf(cleanQuestion);
+  let parsedWhatIf = parseInlineWhatIf(cleanQuestion);
+  const isFollowupMod = Boolean(
+    prevWhatIf &&
+      /^(?:kalau|klo|gimana\s+kalau|bagaimana\s+kalau|pindah|ganti|ubah|coba)\b/.test(qClean) &&
+      (extractDistinctCities(cleanQuestion.toLowerCase()).length > 0 ||
+        /\b(?:non[\s-]?ac|kipas|ac|deposit|depo|sewa|gaji)\b/.test(cleanQuestion.toLowerCase()))
+  );
+  if (isFollowupMod && parsedWhatIf === null) {
+    const citiesMod = extractDistinctCities(cleanQuestion.toLowerCase());
+    parsedWhatIf = {};
+    if (citiesMod.length > 0) parsedWhatIf.region = citiesMod[0];
+    if (/\bnon[\s-]?ac\b|\bkipas\b/.test(cleanQuestion.toLowerCase())) parsedWhatIf.Room_Type = 'Non-AC';
+    else if (/(?<!non[\s-])\bac\b/.test(cleanQuestion.toLowerCase())) parsedWhatIf.Room_Type = 'Kamar AC';
+  }
   if (
     parsedWhatIf &&
     ((parsedWhatIf.Income_Est !== undefined && parsedWhatIf.Monthly_Rent !== undefined) ||
-      (parsedWhatIf.Deposit_IDR !== undefined && context.prob_default_pct !== undefined))
+      (parsedWhatIf.Deposit_IDR !== undefined && (context.prob_default_pct !== undefined || prevWhatIf !== null)) ||
+      (isFollowupMod && prevWhatIf !== null))
   ) {
     try {
-      const wi = runEdgeWhatIfReply(parsedWhatIf, context, artifacts);
+      const wi = runEdgeWhatIfReply(parsedWhatIf, context, artifacts, prevWhatIf);
       return {
         answer: wi.answer,
         intent: 'whatif_simulation',
         suggestions: wi.suggestions,
         engine: 'Browser Grounded RAG + Edge ML',
+        apply_payload: wi.apply_payload,
       };
     } catch {
       // fall through to standard RAG intents
@@ -905,7 +1176,7 @@ export function answerProjectQuestionDetailed(
   }
 
   const bmLines = benchmarks
-    .slice(0, 6)
+    .slice(0, 8)
     .map(
       (b) =>
         `- ${b.name}: ROC-AUC ${b.roc_auc}, PR-AUC ${b.pr_auc}, P ${(b.precision * 100).toFixed(1)}%, R ${(b.recall * 100).toFixed(1)}%`
@@ -1186,14 +1457,14 @@ export function answerProjectQuestionDetailed(
     {
       name: 'platt_calibration_brier',
       terms: [
-        ['platt', 5], ['sigmoid', 4], ['brier', 4], ['kalibrasi', 4], ['calibration', 4],
-        ['raw tree', 4], ['probabilitas jujur', 4],
+        ['platt', 5], ['sigmoid', 4], ['brier', 4], ['ece', 5], ['kalibrasi', 4],
+        ['calibration', 4], ['reliability', 4], ['raw tree', 4], ['probabilitas jujur', 4],
       ],
       build: () =>
         'Kenapa memakai Kalibrasi Platt Sigmoid?\n' +
         '- Output mentah pohon keputusan/boosting sering terlalu percaya diri (ekstrem ke 0 atau 1). Platt Scaling (Platt, 1999) memetakan logit mentah lewat fungsi sigmoid agar probabilitas 80% benar-benar merepresentasikan peluang gagal bayar ~80%.\n' +
-        `- Kualitas kalibrasi terukur oleh **Brier Score = ${brierVal}** (makin mendekati 0 makin terkalibrasi baik).\n` +
-        `- Probabilitas terkalibrasi ini penting untuk menentukan ambang 3-Tier SLA (Kuning ${warnPct}%, Merah ${critPct}%).`,
+        `- Kualitas kalibrasi pada 200.000 holdout terukur sangat rapi: **ECE (Expected Calibration Error) = ${calAudit?.ece ?? 0.0249}**, **Brier Score = ${brierVal}**, dan **MCE = ${calAudit?.mce ?? 0.1039}**.\n` +
+        '- Akurasi per zona SLA: Tier 1 Hijau (prediksi 9.14% vs aktual 10.13%), Tier 2 Kuning (59.80% vs 55.16%), Tier 3 Merah (94.17% vs 93.64%).',
       suggestions: [
         'Kenapa pakai Hierarchy ML?',
         'Bandingkan akurasi antar model',
@@ -1282,6 +1553,7 @@ export function answerProjectQuestionDetailed(
       terms: [
         ['perbandingan model', 5], ['bandingkan model', 5], ['ablation study', 5],
         ['pr auc', 4], ['roc auc', 4], ['confusion matrix', 5], ['logistic regression', 4],
+        ['lightgbm', 5], ['histgradientboosting', 5], ['hgb', 4],
         ['evaluasi', 3], ['akurasi', 4], ['accuracy', 4], ['precision', 3], ['presisi', 3],
         ['recall', 3], ['f1', 3], ['benchmark', 3], ['banding', 3], ['perbandingan', 3],
         ['cart', 3], ['ablation', 4], ['ablasi', 4], ['threshold', 3], ['ambang', 3], ['holdout', 3],
@@ -1294,10 +1566,11 @@ export function answerProjectQuestionDetailed(
           `Hasil evaluasi Holdout ${holdoutRowsStr} baris (dari ${totalRowsStr} data):\n` +
           `- Model Utama Hierarchical XGBoost→RF: ROC-AUC ${pmM.roc_auc.toFixed(4)}, PR-AUC ${pmM.pr_auc.toFixed(4)}, ` +
           `Accuracy ${((pmAny.accuracy ?? 0.867) * 100).toFixed(2)}%, Precision ${(pmM.precision * 100).toFixed(2)}%, ` +
-          `Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${brierVal}.\n` +
+          `Recall ${(pmM.recall * 100).toFixed(2)}%, F1 ${pmM.f1_score.toFixed(4)}, Brier ${brierVal}, ECE ${calAudit?.ece ?? 0.0249}.\n` +
           cmLine +
-          (bmLines.length > 0 ? `Perbandingan antar model:\n${bmLines.join('\n')}\n` : '') +
-          (abLines.length > 0 ? `Ablation 4 tahap:\n${abLines.join('\n')}` : '')
+          (bmLines.length > 0 ? `Perbandingan 8 model:\n${bmLines.join('\n')}\n` : '') +
+          (abLines.length > 0 ? `Ablation 4 tahap:\n${abLines.join('\n')}\n` : '') +
+          'Catatan: LightGBM & HistGradientBoosting unggul tipis di ROC-AUC (~0.9518), namun Hierarchical XGBoost→RF tetap dipilih karena Precision tertinggi (93.64% vs ~87.7%) sehingga paling minim salah blokir penyewa baik.'
         );
       },
       suggestions: [

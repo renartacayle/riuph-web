@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -62,15 +62,28 @@ import {
   parseThousandDigitsInput,
   splitRealVsDummyTenants,
 } from '../utils/dataminingInputHelpers';
-import {
-  answerProjectQuestionDetailed,
-  type ProjectChatContext,
-  type ProjectChatHistoryItem,
-} from '../utils/projectAssistant';
+import { type WhatIfApplyPayload } from '../utils/projectAssistant';
 import { RegionLocationSelector } from './datamining/RegionLocationSelector';
 import { ExplainabilityCard } from './datamining/ExplainabilityCard';
+import { LecturerXaiExplainabilitySuite } from './datamining/LecturerXaiExplainabilitySuite';
 import { MacroPhkAuditPanel } from './datamining/MacroPhkAuditPanel';
 import { VerificationLogPanel, type VerificationLogRow } from './datamining/VerificationLogPanel';
+
+const ReliabilityCalibrationCard = lazy(() =>
+  import('./datamining/ReliabilityCalibrationCard').then((m) => ({
+    default: m.ReliabilityCalibrationCard,
+  }))
+);
+const ProjectAssistantPanel = lazy(() =>
+  import('./datamining/ProjectAssistantPanel').then((m) => ({
+    default: m.ProjectAssistantPanel,
+  }))
+);
+const DataminingFooterCitations = lazy(() =>
+  import('./datamining/DataminingFooterCitations').then((m) => ({
+    default: m.DataminingFooterCitations,
+  }))
+);
 
 interface DataMiningDashboardProps {
   onBackHome: () => void;
@@ -255,46 +268,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [engineLabel, setEngineLabel] = useState<string>('Edge Calibrated Engine');
   const [retrainingRealtime, setRetrainingRealtime] = useState<boolean>(false);
   const [kmeansLabeledView, setKmeansLabeledView] = useState<boolean>(false);
-  const [chatInput, setChatInput] = useState<string>('');
-  const [chatLoading, setChatLoading] = useState<boolean>(false);
-  const [chatCategory, setChatCategory] = useState<'umum' | 'whatif' | 'dosen'>('umum');
-  const [showChatStats, setShowChatStats] = useState<boolean>(false);
-  const [chatStatsLoading, setChatStatsLoading] = useState<boolean>(false);
-  const [chatStats, setChatStats] = useState<{
-    total_queries: number;
-    avg_latency_ms: number;
-    oos_rate_pct: number;
-    whatif_rate_pct: number;
-    privacy_mode: string;
-    top_intents: Array<{ intent: string; count: number; share_pct: number }>;
-  } | null>(null);
-  const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const initialChatMessage = {
-    role: 'assistant' as const,
-    text:
-      'Halo! Saya Asisten AI Proyek KostKu (Grounded RAG + Live ML, gratis tanpa API key).\n' +
-      'Coba tanya santai seperti "Cara pakai web ini gimana?", uji langsung "Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?", atau tanya teknis sidang UAS seperti "Kenapa pakai Hierarchy ML?".',
-    engine: 'KostKu Grounded Project Assistant',
-    intent: 'greeting_only',
-    suggestions: [
-      'Cara pakai web ini gimana?',
-      'Kalau gaji 4jt sewa 1,2jt deposit 1jt aman gak?',
-      'Apa bedanya hijau, kuning, dan merah?',
-    ],
-  };
-  const [chatMessages, setChatMessages] = useState<
-    Array<{
-      role: 'user' | 'assistant';
-      text: string;
-      engine?: string;
-      intent?: string;
-      suggestions?: string[];
-    }>
-  >([initialChatMessage]);
-  useEffect(() => {
-    const el = chatScrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [chatMessages, chatLoading]);
 
   // Live Macro & Weather state
   const [macro, setMacro] = useState<MacroSnapshot>(
@@ -1220,124 +1193,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
       }
     },
     [adminTokenInput, pythonApiUrl, pythonOnline]
-  );
-
-  const fetchChatStats = useCallback(() => {
-    setChatStatsLoading(true);
-    const baseApi = pythonApiUrl.replace(/\/$/, '');
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 5000);
-    fetch(`${baseApi}/api/chat/stats`, { signal: ctrl.signal })
-      .then(async (r) => {
-        const ct = r.headers.get('content-type') ?? '';
-        if (!r.ok || !ct.includes('application/json')) throw new Error(`HTTP ${r.status}`);
-        const data = await r.json();
-        if (data && data.status === 'ok') {
-          setChatStats({
-            total_queries: Number(data.total_queries ?? 0),
-            avg_latency_ms: Number(data.avg_latency_ms ?? 0),
-            oos_rate_pct: Number(data.oos_rate_pct ?? 0),
-            whatif_rate_pct: Number(data.whatif_rate_pct ?? 0),
-            privacy_mode: String(data.privacy_mode ?? 'anonymous_aggregate_no_pii'),
-            top_intents: Array.isArray(data.top_intents) ? data.top_intents.slice(0, 6) : [],
-          });
-        }
-      })
-      .catch(() => {
-        // leave previous stats or null when API is offline
-      })
-      .finally(() => {
-        window.clearTimeout(timer);
-        setChatStatsLoading(false);
-      });
-  }, [pythonApiUrl]);
-
-  const handleAskProjectAssistant = useCallback(
-    (rawQuestion: string) => {
-      const cleanQ = rawQuestion.trim();
-      if (!cleanQ || chatLoading) return;
-      setChatMessages((prev) => [...prev, { role: 'user', text: cleanQ }]);
-      setChatLoading(true);
-      const baseApi = pythonApiUrl.replace(/\/$/, '');
-      const ctx: ProjectChatContext = {
-        prob_default_pct: prediction.prob_default_pct,
-        tier_title: prediction.tier_title,
-        tier_badge: prediction.tier_badge,
-        scoring_mode_used: prediction.scoring_mode_used,
-        engine: prediction.engine,
-        discretionary_cash_idr: prediction.audit_metrics.discretionary_cash_idr,
-        total_room_bill_idr: prediction.audit_metrics.total_room_bill_idr,
-        bill_to_income_ratio: prediction.audit_metrics.bill_to_income_ratio,
-        rent_to_income_ratio: prediction.audit_metrics.rent_to_income_ratio,
-        Monthly_Rent: formInput.Monthly_Rent,
-        Income_Est: formInput.Income_Est,
-        Deposit_IDR: formInput.Deposit_IDR,
-        Basic_Living_Cost: formInput.Basic_Living_Cost,
-        Late_History_Count: formInput.Late_History_Count,
-        Days_Past_Due: formInput.Days_Past_Due,
-        Room_Type: formInput.Room_Type,
-        Dependents_Count: formInput.Dependents_Count,
-        Commute_Distance_Km: formInput.Commute_Distance_Km,
-        stage_breakdown: prediction.stage_breakdown,
-        top_drivers: prediction.audit_metrics.normalized_top_features?.slice(0, 3),
-      };
-      const recentHistory: ProjectChatHistoryItem[] = chatMessages.slice(-6).map((m) => ({
-        role: m.role,
-        text: m.text.slice(0, 400),
-        intent: m.intent,
-      }));
-      const ctrl = new AbortController();
-      const timer = window.setTimeout(() => ctrl.abort(), 6000);
-      fetch(`${baseApi}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: cleanQ, context: ctx, history: recentHistory }),
-        signal: ctrl.signal,
-      })
-        .then(async (r) => {
-          const contentType = r.headers.get('content-type') ?? '';
-          if (!r.ok || !contentType.includes('application/json')) {
-            throw new Error(`Invalid response HTTP ${r.status}`);
-          }
-          const data = (await r.json()) as {
-            status?: string;
-            answer?: string;
-            engine?: string;
-            intent?: string;
-            suggestions?: string[];
-          };
-          if (!data.answer) throw new Error('Empty answer');
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              text: data.answer!,
-              engine: data.engine || 'KostKu API Assistant',
-              intent: data.intent,
-              suggestions: Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : undefined,
-            },
-          ]);
-          if (showChatStats) fetchChatStats();
-        })
-        .catch(() => {
-          const fallbackRes = answerProjectQuestionDetailed(cleanQ, artifacts, ctx, recentHistory);
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              text: fallbackRes.answer,
-              engine: fallbackRes.engine,
-              intent: fallbackRes.intent,
-              suggestions: fallbackRes.suggestions,
-            },
-          ]);
-        })
-        .finally(() => {
-          window.clearTimeout(timer);
-          setChatLoading(false);
-        });
-    },
-    [artifacts, chatLoading, chatMessages, fetchChatStats, formInput, prediction, pythonApiUrl, showChatStats]
   );
 
   const triggerRealtimeRetrain = async () => {
@@ -2333,6 +2188,20 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               ? artifacts.cold_start_model?.edge_surrogate?.distilled_trees?.trees?.length
               : artifacts.edge_surrogate?.distilled_trees?.trees?.length) && !pythonOnline
           )}
+        />
+
+        <LecturerXaiExplainabilitySuite
+          formInput={formInput}
+          prediction={prediction}
+          artifacts={artifacts}
+          fallbackUmkIdr={activeUmkInfo.umk_semarang_idr}
+          locationLabel={selectedLocation.label}
+          onApplyPatch={(patch) => {
+            const nextInput = { ...formInput, ...patch };
+            setFormInput(nextInput);
+            setHasPendingChanges(true);
+            void runPrediction(nextInput, { skipDelay: true, recordLog: false });
+          }}
         />
       </div>
   );
@@ -5551,6 +5420,12 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </div>
 
+            {artifacts.calibration_audit && (
+              <Suspense fallback={null}>
+                <ReliabilityCalibrationCard calibrationAudit={artifacts.calibration_audit} />
+              </Suspense>
+            )}
+
             {(artifacts.tier2_evaluation || (artifacts.learning_curve && artifacts.learning_curve.length > 0)) && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {artifacts.tier2_evaluation && (
@@ -6184,346 +6059,42 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
         )}
 
         {/* ================= ASISTEN LLM PROYEK (GEMMA / GROUNDED AI) ================= */}
-        <section
-          data-fox-surface="true"
-          className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
-                Asisten AI KostKu · Grounded RAG + Live What-If ML
-              </div>
-              <h3 className="text-base font-semibold text-[#161615]">
-                Tanya Jawab Interaktif untuk Pemilik Kost, Penyewa &amp; Dosen UAS
-              </h3>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
-                {pythonOnline ? 'API /api/chat Live' : 'Local Edge RAG'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showChatStats;
-                  setShowChatStats(next);
-                  if (next) fetchChatStats();
-                }}
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer ${
-                  showChatStats
-                    ? 'bg-[#161615] text-white border-[#161615]'
-                    : 'bg-[#F7F6F3] text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615] hover:text-[#161615]'
-                }`}
-              >
-                Statistik AI
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setChatMessages([initialChatMessage]);
-                  setChatInput('');
-                }}
-                className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#F7F6F3] text-[#5C5B57] border border-[#E5E5E0] hover:border-[#161615] hover:text-[#161615] cursor-pointer"
-              >
-                Reset Chat
-              </button>
-            </div>
-          </div>
-
-          {showChatStats && (
-            <div className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold text-[#161615]">
-                    Statistik Tanya Jawab Anonim (Live /api/chat/stats)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
-                    Anonim · Zero PII
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={chatStatsLoading}
-                  onClick={fetchChatStats}
-                  className="px-2 py-0.5 rounded text-[10px] font-mono bg-white border border-[#D8D7D2] text-[#161615] hover:border-[#161615] cursor-pointer disabled:opacity-50"
-                >
-                  {chatStatsLoading ? 'Memuat...' : 'Refresh'}
-                </button>
-              </div>
-              {chatStats ? (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
-                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
-                      <div className="text-[9px] text-[#787774]">Total Pertanyaan</div>
-                      <div className="text-sm font-semibold text-[#161615]">{chatStats.total_queries}</div>
-                    </div>
-                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
-                      <div className="text-[9px] text-[#787774]">Avg Latensi</div>
-                      <div className="text-sm font-semibold text-[#161615]">{chatStats.avg_latency_ms} ms</div>
-                    </div>
-                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
-                      <div className="text-[9px] text-[#787774]">Simulasi What-If</div>
-                      <div className="text-sm font-semibold text-[#346538]">{chatStats.whatif_rate_pct}%</div>
-                    </div>
-                    <div className="bg-white border border-[#E5E5E0] rounded p-2">
-                      <div className="text-[9px] text-[#787774]">Out-of-Scope</div>
-                      <div className="text-sm font-semibold text-[#5C5B57]">{chatStats.oos_rate_pct}%</div>
-                    </div>
-                  </div>
-                  {chatStats.top_intents.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {chatStats.top_intents.map((item) => (
-                        <span
-                          key={item.intent}
-                          className="px-2 py-0.5 rounded bg-white border border-[#E5E5E0] text-[10px] font-mono text-[#161615]"
-                        >
-                          {item.intent} ({item.count} · {item.share_pct}%)
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-[10px] font-mono text-[#787774]">
-                      Belum ada riwayat tanya jawab live (counter bersih di 0).
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="text-[10px] font-mono text-[#787774]">
-                  {pythonOnline
-                    ? 'Memuat ringkasan agregat anonim dari API...'
-                    : 'Mode offline lokal: statistik live tersedia saat API Python online.'}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: 'umum', label: 'Umum & Pemilik Kost' },
-                  { id: 'whatif', label: 'Uji What-If' },
-                  { id: 'dosen', label: 'Tanya Dosen UAS' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setChatCategory(tab.id)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-mono border cursor-pointer ${
-                    chatCategory === tab.id
-                      ? 'bg-[#161615] text-white border-[#161615]'
-                      : 'bg-white text-[#5C5B57] border-[#E5E5E0] hover:border-[#161615]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(chatCategory === 'umum'
-                ? [
-                    'Cara pakai web ini gimana?',
-                    'Apa bedanya hijau, kuning, dan merah?',
-                    'Bagaimana cara menurunkan skor risiko saya?',
-                    'Kota mana saja yang didukung?',
-                  ]
-                : chatCategory === 'whatif'
-                ? [
-                    'Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?',
-                    'Kalau gaji 2.5jt sewa 1.8jt tanpa deposit?',
-                    'Kalau gaji 6jt sewa 1,5jt di Jakarta aman gak?',
-                    'Kenapa skor simulasi saya seperti ini?',
-                  ]
-                : [
-                    'Kenapa pakai Hierarchy ML?',
-                    'Bagaimana mencegah data leakage saat stacking?',
-                    'Kenapa Silhouette Score K-Means cuma 0.1778?',
-                    'Apa kelemahan atau keterbatasan model ini?',
-                  ]
-              ).map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={chatLoading}
-                  onClick={() => handleAskProjectAssistant(q)}
-                  className="px-2.5 py-1 rounded bg-[#F7F6F3] border border-[#E5E5E0] hover:border-[#161615] text-[11px] font-mono text-[#161615] cursor-pointer disabled:opacity-50"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div
-            ref={chatScrollRef}
-            className="max-h-96 min-h-[220px] overflow-y-auto space-y-2.5 p-3.5 rounded-md bg-[#FBFBFA] border border-[#E5E5E0]"
-          >
-            {chatMessages.map((m, idx) => {
-              const isLatestAssistant =
-                m.role === 'assistant' &&
-                idx === chatMessages.length - 1 &&
-                Array.isArray(m.suggestions) &&
-                m.suggestions.length > 0;
-              return (
-                <div key={idx} className="space-y-1.5">
-                  <div
-                    className={`p-3 rounded-md text-xs leading-relaxed ${
-                      m.role === 'user'
-                        ? 'bg-[#161615] text-white ml-8'
-                        : 'bg-white border border-[#E5E5E0] text-[#161615] mr-6'
-                    }`}
-                  >
-                    <div className="whitespace-pre-line">{m.text}</div>
-                    {m.engine && (
-                      <div className="text-[9px] font-mono text-[#787774] mt-1.5">{m.engine}</div>
-                    )}
-                  </div>
-                  {isLatestAssistant && (
-                    <div className="flex flex-wrap gap-1.5 mr-6 pl-1">
-                      {m.suggestions!.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          disabled={chatLoading}
-                          onClick={() => handleAskProjectAssistant(s)}
-                          className="px-2 py-0.5 rounded-full bg-[#EEF5EE] border border-[#CFE3D0] hover:border-[#346538] text-[10px] font-mono text-[#346538] cursor-pointer disabled:opacity-50"
-                        >
-                          ↳ {s}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+        <Suspense fallback={null}>
+          <ProjectAssistantPanel
+            pythonApiUrl={pythonApiUrl}
+            pythonOnline={pythonOnline}
+            artifacts={artifacts}
+            formInput={formInput}
+            prediction={prediction}
+            onApplyWhatIf={(ap: WhatIfApplyPayload) => {
+              const matchedPreset = INDONESIA_LOCATION_PRESETS.find(
+                (p) =>
+                  p.key.toLowerCase() === ap.region.toLowerCase() ||
+                  p.label.toLowerCase().includes(ap.region.toLowerCase())
               );
-            })}
-            {chatLoading && (
-              <div className="p-2.5 rounded-md bg-white border border-[#E5E5E0] text-xs font-mono text-[#787774] mr-6">
-                Menganalisis pertanyaan &amp; konteks simulasi...
-              </div>
-            )}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const cleanQ = chatInput.trim();
-              if (!cleanQ || chatLoading) return;
-              setChatInput('');
-              handleAskProjectAssistant(cleanQ);
+              if (matchedPreset) {
+                setSelectedLocation(matchedPreset);
+              }
+              const nextInput: PredictionInput = {
+                ...formInput,
+                Income_Est: ap.Income_Est,
+                Monthly_Rent: ap.Monthly_Rent,
+                Deposit_IDR: ap.Deposit_IDR,
+                Room_Type: ap.Room_Type,
+              };
+              setFormInput(nextInput);
+              setHasPendingChanges(true);
+              setActiveTab('overview');
+              void runPrediction(nextInput, { skipDelay: true, recordLog: false });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex gap-2"
-          >
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Contoh: Kalau gaji 4jt sewa 1,2jt aman gak? / Kenapa pakai Hierarchy ML?"
-              className="flex-1 px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono focus:border-[#161615] outline-none"
-            />
-            <button
-              type="submit"
-              disabled={chatLoading || !chatInput.trim()}
-              className="px-4 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
-            >
-              {chatLoading ? 'Menjawab...' : 'Tanya AI'}
-            </button>
-          </form>
-        </section>
+          />
+        </Suspense>
 
         {/* ================= SUMBER DATA, LINK RESMI & SITASI RISET VALID ================= */}
-        <footer
-          data-fox-surface="true"
-          className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5 text-xs"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="space-y-2.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                Sumber Data Real-Time &amp; Repositori Kode Penuh
-              </div>
-              <h3 className="text-sm font-semibold text-[#161615]">
-                Dari Mana Data Diambil (Tautan Resmi)
-              </h3>
-              <ul className="space-y-1.5 text-[#5C5B57] font-mono text-[11px]">
-                <li>
-                  • Harga Pangan RI:{' '}
-                  <a href="https://panelharga.badanpangan.go.id/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    Panel Harga Badan Pangan Nasional (Bapanas RI)
-                  </a>
-                </li>
-                <li>
-                  • Kurs FX, DXY &amp; IHSG:{' '}
-                  <a href="https://finance.yahoo.com/quote/%5EJKSE/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    Yahoo Finance (^JKSE, USDIDR=X, DX-Y.NYB)
-                  </a>{' '}
-                  &amp;{' '}
-                  <a href="https://api.frankfurter.app/latest?from=USD&to=IDR,EUR,SGD" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    Frankfurter ECB
-                  </a>
-                </li>
-                <li>
-                  • Inflasi CPI Indonesia:{' '}
-                  <a href="https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=ID" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    World Bank Open Data (FP.CPI.TOTL.ZG)
-                  </a>
-                </li>
-                <li>
-                  • Cuaca &amp; Kelembapan Lokal:{' '}
-                  <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    Open-Meteo Forecast API
-                  </a>
-                </li>
-                <li>
-                  • Benchmark Kredit Riil (30.000 Baris):{' '}
-                  <a href="https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    UCI Machine Learning Repository · Default of Credit Card Clients
-                  </a>
-                </li>
-                <li>
-                  • Tarif PLN &amp; Upah Minimum: <span className="text-[#161615]">Permen ESDM No. 7/2024 &amp; Kepgub UMK/UMP 2026 (17 Wilayah)</span>
-                </li>
-                <li>
-                  • Full Source Code:{' '}
-                  <a href="https://github.com/renartacayle/riuph-web" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    GitHub Frontend (riuph-web)
-                  </a>{' '}
-                  ·{' '}
-                  <a href="https://github.com/renartacayle/uts_penambangan_data_kostku" target="_blank" rel="noreferrer" className="underline text-[#161615]">
-                    GitHub ML Pipeline (uts_penambangan_data_kostku)
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                Landasan Teori &amp; Sitasi Makalah Ilmiah Valid
-              </div>
-              <h3 className="text-sm font-semibold text-[#161615]">
-                Argumen Akademis Arsitektur Hierarchy ML &amp; Klasterisasi
-              </h3>
-              <ul className="space-y-1.5 text-[#5C5B57] text-[11px] leading-relaxed">
-                <li>
-                  • <strong>Stacked Generalization (Hierarchy ML):</strong> Wolpert, D. H. (1992). <em>Stacked Generalization</em>. Neural Networks, 5(2), 241–259. (Dasar pemisahan pakar Level-1 OOF sebelum Meta-Arbitrator).
-                </li>
-                <li>
-                  • <strong>XGBoost &amp; Monotonic Constraints:</strong> Chen, T., &amp; Guestrin, C. (2016). <em>XGBoost: A Scalable Tree Boosting System</em>. ACM KDD, 785–794.
-                </li>
-                <li>
-                  • <strong>Random Forest Meta-Arbitrator:</strong> Breiman, L. (2001). <em>Random Forests</em>. Machine Learning, 45(1), 5–32.
-                </li>
-                <li>
-                  • <strong>Kalibrasi Probabilitas:</strong> Platt, J. C. (1999). <em>Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods</em>.
-                </li>
-                <li>
-                  • <strong>Benchmark Risiko Kredit Riil:</strong> Yeh, I.-C., &amp; Lien, C.-H. (2009). <em>The Comparisons of Data Mining Techniques for the Predictive Accuracy of Probability of Default of Credit Card Clients</em>. Expert Systems with Applications, 36(2), 2473–2480.
-                </li>
-                <li>
-                  • <strong>Klasterisasi K-Means:</strong> MacQueen, J. (1967). <em>Some Methods for Classification and Analysis of Multivariate Observations</em>. Berkeley Symposium, 1, 281–297.
-                </li>
-              </ul>
-            </div>
-          </div>
-        </footer>
+        <Suspense fallback={null}>
+          <DataminingFooterCitations />
+        </Suspense>
       </main>
 
       {/* ================= SLIDE-OVER INTERACTIVE SIMULATOR DRAWER ================= */}

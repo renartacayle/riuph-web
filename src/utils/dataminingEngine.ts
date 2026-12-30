@@ -684,6 +684,40 @@ export interface DataminingArtifacts {
   normalization_stats?: NormalizationStats;
   kostku_operational: KostKuTenantRecord[];
   edge_surrogate: EdgeSurrogate;
+  calibration_audit?: {
+    method: string;
+    holdout_rows: number;
+    ece: number;
+    mce: number;
+    brier_score: number;
+    bins: Array<{
+      bin_label: string;
+      bin_low: number;
+      bin_high: number;
+      count: number;
+      mean_predicted_prob: number;
+      empirical_default_rate: number;
+      abs_gap: number;
+    }>;
+    tier_calibration: Array<{
+      tier: string;
+      count: number;
+      share_pct: number;
+      mean_predicted_pct: number;
+      empirical_default_pct: number;
+    }>;
+  };
+  reference_cohort?: Array<{
+    s: number;
+    inc: number;
+    rent: number;
+    dep: number;
+    dpd: number;
+    late: number;
+    cash: number;
+    bti: number;
+    room: string;
+  }>;
   cold_start_model?: {
     architecture: string;
     feature_count: number;
@@ -1332,7 +1366,7 @@ function evaluateSurrogateVector(
     ? evaluateDistilledTrees(sur.distilled_trees, finalTreeVec)
     : evalLinear(sur.intercept, sur.weights);
 
-  return { prob, normVector, evalLinear };
+  return { prob, normVector, evalLinear, treeVec: finalTreeVec, linearVec };
 }
 
 export function predictEdgeCalibrated(
@@ -1710,4 +1744,342 @@ export function parseAndEvaluateCsv(
 
 export function formatIdr(val: number): string {
   return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
+}
+
+export interface CounterfactualWhatIfItem {
+  label: string;
+  beforePct: number;
+  afterPct: number;
+  deltaPoints: number;
+  applyPatch: Partial<PredictionInput>;
+}
+
+export function computeCounterfactualWhatIfs(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): CounterfactualWhatIfItem[] {
+  const baseRes = predictEdgeCalibrated(input, artifacts, fallbackUmkIdr);
+  const beforePct = baseRes.prob_default_pct;
+  const inc = Math.max(Number(input.Income_Est ?? fallbackUmkIdr), 100_000);
+  const rent = Math.max(Number(input.Monthly_Rent ?? 0), 0);
+
+  const scenarios: Array<{ label: string; patch: Partial<PredictionInput> }> = [
+    {
+      label: 'Melunasi tunggakan & DPD → 0 hari',
+      patch: { Late_History_Count: 0, Days_Past_Due: 0 },
+    },
+    {
+      label: 'Naikkan deposit ke 1,5× sewa + TTD Kontrak',
+      patch: { Deposit_IDR: Math.round(rent * 1.5), Contract_Signed: 1 },
+    },
+    {
+      label: 'Turunkan sewa kamar ke ≤ 35% pendapatan',
+      patch: {
+        Monthly_Rent:
+          rent > 0 ? Math.min(rent, Math.round((inc * 0.35) / 50_000) * 50_000) : rent,
+      },
+    },
+    {
+      label: 'Pindah ke kamar Non-AC / hemat listrik',
+      patch: { Room_Type: 'Non-AC', Monthly_Kwh_Estimate: 70 },
+    },
+  ];
+
+  return scenarios.map((sc) => {
+    const nextRes = predictEdgeCalibrated({ ...input, ...sc.patch }, artifacts, fallbackUmkIdr);
+    const afterPct = nextRes.prob_default_pct;
+    return {
+      label: sc.label,
+      beforePct,
+      afterPct,
+      deltaPoints: Number((afterPct - beforePct).toFixed(2)),
+      applyPatch: sc.patch,
+    };
+  });
+}
+
+export interface SimilarReferenceResult {
+  totalNeighbors: number;
+  defaultCount: number;
+  safeCount: number;
+  defaultPct: number;
+  safePct: number;
+  topNeighbors: Array<{
+    s: number;
+    inc: number;
+    rent: number;
+    dep: number;
+    dpd: number;
+    late: number;
+    cash: number;
+    bti: number;
+    room: string;
+    distance: number;
+  }>;
+}
+
+export function findSimilarReferenceCases(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  k: number = 25,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): SimilarReferenceResult {
+  const cohort = artifacts.reference_cohort ?? [];
+  if (cohort.length === 0) {
+    return {
+      totalNeighbors: 0,
+      defaultCount: 0,
+      safeCount: 0,
+      defaultPct: 0,
+      safePct: 0,
+      topNeighbors: [],
+    };
+  }
+  const eng = computeEngineeredFeatures(input, fallbackUmkIdr);
+  const inc = Number(input.Income_Est ?? fallbackUmkIdr);
+  const rent = Number(input.Monthly_Rent ?? 0);
+  const dep = Number(input.Deposit_IDR ?? 0);
+  const dpd = Number(input.Days_Past_Due ?? 0);
+  const late = Number(input.Late_History_Count ?? 0);
+
+  const scored = cohort
+    .map((c) => {
+      const dInc = (inc - c.inc) / 2_500_000;
+      const dRent = (rent - c.rent) / 800_000;
+      const dDep = (dep - c.dep) / 1_000_000;
+      const dDpd = (dpd - c.dpd) / 10;
+      const dLate = (late - c.late) / 2;
+      const dBti = (eng.Bill_to_Income_Ratio - c.bti) / 0.25;
+      const dCash = (eng.Discretionary_Cash - c.cash) / 1_500_000;
+      const dist = Math.sqrt(
+        dInc * dInc +
+          dRent * dRent +
+          dDep * dDep +
+          dDpd * dDpd * 1.4 +
+          dLate * dLate * 1.6 +
+          dBti * dBti * 1.5 +
+          dCash * dCash * 1.5
+      );
+      return { ...c, distance: Number(dist.toFixed(2)) };
+    })
+    .sort((a, b) => a.distance - b.distance);
+
+  const nearest = scored.slice(0, Math.min(k, scored.length));
+  const defaultCount = nearest.filter((n) => n.s === 1).length;
+  const safeCount = nearest.length - defaultCount;
+  return {
+    totalNeighbors: nearest.length,
+    defaultCount,
+    safeCount,
+    defaultPct: nearest.length ? Number(((defaultCount / nearest.length) * 100).toFixed(1)) : 0,
+    safePct: nearest.length ? Number(((safeCount / nearest.length) * 100).toFixed(1)) : 0,
+    topNeighbors: nearest.slice(0, 6),
+  };
+}
+
+export interface FrequentTreeRuleItem {
+  label: string;
+  feature: string;
+  count: number;
+  pct: number;
+}
+
+const HUMAN_FEATURE_LABELS: Record<string, string> = {
+  Late_History_Count: 'Riwayat Telat (x)',
+  Days_Past_Due: 'Keterlambatan DPD (Hari)',
+  Bill_to_Income_Ratio: 'Rasio Tagihan / Gaji',
+  Rent_to_Income_Ratio: 'Rasio Sewa / Gaji',
+  Discretionary_Cash: 'Kas Bebas Bulanan (Rp)',
+  Cash_Deficit_Ratio: 'Rasio Defisit Kas',
+  Deposit_Coverage_Ratio: 'Rasio Tutupan Deposit',
+  Late_Rent_Interact: 'Interaksi Tunggakan × Sewa',
+  Paid_Invoices_Count: 'Invoice Lunas (x)',
+  SmartLock_Access_Count: 'Akses SmartLock / Bln',
+  Monthly_Rent: 'Harga Sewa Bulanan (Rp)',
+  Income_Est: 'Pendapatan Bulanan (Rp)',
+  Basic_Living_Cost: 'Biaya Hidup KHL (Rp)',
+  Monthly_Kwh_Estimate: 'Estimasi Listrik (kWh)',
+  Macro_Stress_Idx: 'Indeks Tekanan Makro',
+};
+
+function cleanFeatureKey(raw: string): string {
+  return raw.replace(/^num__/, '').replace(/^cat__/, '');
+}
+
+export function traceFrequentTreeRules(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): { totalTrees: number; rules: FrequentTreeRuleItem[] } {
+  const eng = computeEngineeredFeatures(input, fallbackUmkIdr);
+  const requestedMode = input.scoring_mode ?? 'auto';
+  const zeroKostkuHistory =
+    eng.Paid_Invoices_Count === 0 &&
+    eng.Late_History_Count === 0 &&
+    eng.Tenure_Months === 0 &&
+    eng.SmartLock_Access_Count === 0;
+  const useColdStart =
+    Boolean(artifacts.cold_start_model?.edge_surrogate?.distilled_trees?.trees?.length) &&
+    (requestedMode === 'cold_start' ||
+      (requestedMode !== 'full_db' && (eng.Monthly_Rent <= 0 || zeroKostkuHistory)));
+
+  const sur = useColdStart ? artifacts.cold_start_model!.edge_surrogate : artifacts.edge_surrogate;
+  const dt = sur.distilled_trees;
+  if (!dt || !dt.trees || dt.trees.length === 0) {
+    return { totalTrees: 0, rules: [] };
+  }
+  const { treeVec } = evaluateSurrogateVector(sur, input, eng);
+  const featureNames = sur.feature_names;
+  const extraNames = dt.extra_cols ?? [];
+  const allNames = [...featureNames, ...extraNames];
+  const fullVec = treeVec;
+
+  const counts = new Map<string, { feature: string; label: string; count: number }>();
+  for (const tree of dt.trees) {
+    let idx = 0;
+    while (idx >= 0 && idx < tree.f.length) {
+      const fIdx = tree.f[idx];
+      if (fIdx < 0) break;
+      const val = fullVec[fIdx] ?? 0;
+      const thr = tree.t[idx];
+      const goLeft = val <= thr;
+      const rawName = cleanFeatureKey(allNames[fIdx] || `F${fIdx}`);
+      const friendly = HUMAN_FEATURE_LABELS[rawName] || rawName;
+      const op = goLeft ? '≤' : '>';
+      const ruleKey = `${rawName} ${op} ${thr.toFixed(2)}`;
+      const prev = counts.get(ruleKey);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        counts.set(ruleKey, {
+          feature: rawName,
+          label: `${friendly} (${op} ${thr.toFixed(2)} z/norm)`,
+          count: 1,
+        });
+      }
+      idx = goLeft ? tree.l[idx] : tree.r[idx];
+    }
+  }
+
+  const totalTrees = dt.trees.length;
+  const rules = Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+    .map((r) => ({
+      label: r.label,
+      feature: r.feature,
+      count: r.count,
+      pct: Number(((r.count / totalTrees) * 100).toFixed(1)),
+    }));
+  return { totalTrees, rules };
+}
+
+export interface ShapleyCrossCheckResult {
+  rows: Array<{
+    key: string;
+    label: string;
+    shapleyDeltaPct: number;
+    linearContribution: number;
+    direction: 'risk_up' | 'risk_down' | 'neutral';
+  }>;
+  agreementCount: number;
+  totalChecked: number;
+  isConsistent: boolean;
+}
+
+export function computeShapleyCrossCheck(
+  input: PredictionInput,
+  artifacts: DataminingArtifacts,
+  fallbackUmkIdr: number = UMK_SEMARANG_2026_IDR
+): ShapleyCrossCheckResult {
+  const baseRes = predictEdgeCalibrated(input, artifacts, fallbackUmkIdr);
+  const baseProb = baseRes.prob_default_pct;
+  const eng = computeEngineeredFeatures(input, fallbackUmkIdr);
+  const sur = artifacts.edge_surrogate;
+
+  const probes: Array<{
+    key: string;
+    label: string;
+    neutralPatch: Partial<PredictionInput>;
+    surrogateCol: string;
+  }> = [
+    {
+      key: 'Late_History_Count',
+      label: 'Riwayat Telat (x)',
+      neutralPatch: { Late_History_Count: 0 },
+      surrogateCol: 'num__Late_History_Count',
+    },
+    {
+      key: 'Days_Past_Due',
+      label: 'Hari Telat Berjalan (DPD)',
+      neutralPatch: { Days_Past_Due: 0 },
+      surrogateCol: 'num__Days_Past_Due',
+    },
+    {
+      key: 'Monthly_Rent',
+      label: 'Tarif Sewa Bulanan',
+      neutralPatch: { Monthly_Rent: Math.round((input.Income_Est ?? fallbackUmkIdr) * 0.25) },
+      surrogateCol: 'num__Bill_to_Income_Ratio',
+    },
+    {
+      key: 'Income_Est',
+      label: 'Pendapatan Bulanan',
+      neutralPatch: { Income_Est: Math.max(fallbackUmkIdr, Number(input.Monthly_Rent ?? 1_000_000) * 3.2) },
+      surrogateCol: 'num__Discretionary_Cash',
+    },
+    {
+      key: 'Deposit_IDR',
+      label: 'Deposit Jaminan',
+      neutralPatch: { Deposit_IDR: Math.round(Number(input.Monthly_Rent ?? 1_000_000) * 1.5) },
+      surrogateCol: 'num__Deposit_Coverage_Ratio',
+    },
+    {
+      key: 'Room_Type',
+      label: 'Tipe Kamar & Listrik',
+      neutralPatch: { Room_Type: 'Non-AC', Monthly_Kwh_Estimate: 70 },
+      surrogateCol: 'num__Monthly_Kwh_Estimate',
+    },
+  ];
+
+  const rows = probes.map((p) => {
+    const cfRes = predictEdgeCalibrated({ ...input, ...p.neutralPatch }, artifacts, fallbackUmkIdr);
+    const shapleyDeltaPct = Number((baseProb - cfRes.prob_default_pct).toFixed(2));
+
+    const fIdx = sur.feature_names.indexOf(p.surrogateCol);
+    let linearContribution = 0;
+    if (fIdx >= 0) {
+      const { linearVec } = evaluateSurrogateVector(sur, input, eng);
+      linearContribution = Number(((linearVec[fIdx] ?? 0) * (sur.weights[fIdx] ?? 0)).toFixed(3));
+    }
+
+    const direction: 'risk_up' | 'risk_down' | 'neutral' =
+      shapleyDeltaPct > 0.25 ? 'risk_up' : shapleyDeltaPct < -0.25 ? 'risk_down' : 'neutral';
+
+    return {
+      key: p.key,
+      label: p.label,
+      shapleyDeltaPct,
+      linearContribution,
+      direction,
+    };
+  });
+
+  rows.sort((a, b) => Math.abs(b.shapleyDeltaPct) - Math.abs(a.shapleyDeltaPct));
+  const top5 = rows.slice(0, 5);
+  let agreementCount = 0;
+  for (const r of top5) {
+    const sameSign =
+      (r.shapleyDeltaPct >= 0 && r.linearContribution >= 0) ||
+      (r.shapleyDeltaPct <= 0 && r.linearContribution <= 0) ||
+      Math.abs(r.shapleyDeltaPct) < 0.3;
+    if (sameSign) agreementCount += 1;
+  }
+
+  return {
+    rows,
+    agreementCount,
+    totalChecked: top5.length,
+    isConsistent: agreementCount >= 3,
+  };
 }

@@ -119,6 +119,32 @@ export const LecturerXaiExplainabilitySuite: React.FC<LecturerXaiExplainabilityS
     });
   }, [artifacts, fallbackUmkIdr, formInput]);
 
+  const sensitivityCurve = useMemo(() => {
+    const inc = Math.max(500_000, Number(formInput.Income_Est ?? fallbackUmkIdr));
+    const ratios = [0.1, 0.2, 0.3, 0.35, 0.45, 0.55, 0.65, 0.8];
+    const points = ratios.map((r) => {
+      const amount = Math.round(inc * r);
+      const res = predictEdgeCalibrated(
+        { ...formInput, Monthly_Rent: amount },
+        artifacts,
+        fallbackUmkIdr
+      );
+      return {
+        ratio: r,
+        ratioPct: Math.round(r * 100),
+        amount,
+        probPct: res.prob_default_pct,
+        tierBadge: res.tier_badge,
+      };
+    });
+    const curRent = Number(formInput.Monthly_Rent ?? 0);
+    const curRatio = Math.max(0.05, Math.min(0.85, curRent / inc));
+    const warnPct = Number(((artifacts.primary_model.warning_threshold ?? 0.38) * 100).toFixed(1));
+    const critPct = Number(((artifacts.primary_model.calibrated_threshold ?? 0.8) * 100).toFixed(1));
+    const maxSafePoint = [...points].reverse().find((p) => p.probPct < warnPct) ?? null;
+    return { inc, points, curRent, curRatio, warnPct, critPct, maxSafePoint };
+  }, [artifacts, fallbackUmkIdr, formInput]);
+
   const handleCopyWhatsApp = async () => {
     const inc = Number(formInput.Income_Est ?? fallbackUmkIdr);
     const rent = Number(formInput.Monthly_Rent ?? 0);
@@ -188,6 +214,12 @@ export const LecturerXaiExplainabilitySuite: React.FC<LecturerXaiExplainabilityS
           }</td></tr>`
       )
       .join('');
+    const iceRows = sensitivityCurve.points
+      .map(
+        (p) =>
+          `<tr><td>${p.ratioPct}% gaji (${formatIdr(p.amount)})</td><td>${p.probPct.toFixed(1)}%</td><td>${p.tierBadge.toUpperCase()}</td></tr>`
+      )
+      .join('');
     const dsrNote =
       obligationDomain === 'utang'
         ? `<p><b>Debt Service Ratio (DSR):</b> ${(
@@ -212,7 +244,9 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#
 <div class="card"><h2>Periksa silang dengan nilai Shapley (${shapleyCheck.agreementCount}/${shapleyCheck.totalChecked} fitur konsisten)</h2>
 <table><tr><th>Fitur</th><th>Shapley Delta</th><th>Z-Score Linear</th></tr>${shapRows}</table></div>
 <div class="card"><h2>Macro Shock Stress-Test (Pakar Lingkungan &amp; Makro 20%)</h2>
-<table><tr><th>Skenario Kejutan</th><th>Probabilitas</th><th>Delta</th></tr>${macroRows}</table></div></body></html>`;
+<table><tr><th>Skenario Kejutan</th><th>Probabilitas</th><th>Delta</th></tr>${macroRows}</table></div>
+<div class="card"><h2>Kurva Sensitivitas Risiko (ICE / PDP vs Nominal ${billLabel})</h2>
+<table><tr><th>Rasio ${billLabel} / Gaji</th><th>Probabilitas Risiko</th><th>Zona</th></tr>${iceRows}</table></div></body></html>`;
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -516,6 +550,92 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:14px;margin:0 0 8px}.muted{color:#
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Live ICE / PDP Sensitivity Curve */}
+      <div className="bg-white border border-[#E5E5E0] rounded-lg p-4 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h4 className="text-xs font-semibold text-[#161615]">
+              Kurva Sensitivitas Risiko (ICE / PDP) vs Nominal {billLabel}
+            </h4>
+            <p className="text-[11px] text-[#787774]">
+              Sapuan 8 titik beban {billLabel.toLowerCase()} (10%–80% dari pendapatan {formatIdr(sensitivityCurve.inc)}) dengan seluruh fitur lain tetap konstan.
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] shrink-0">
+            {sensitivityCurve.maxSafePoint
+              ? `Batas Hijau ≤ ${sensitivityCurve.maxSafePoint.ratioPct}% (${formatIdr(sensitivityCurve.maxSafePoint.amount)})`
+              : 'Perlu Turunkan Beban / Tambah Buffer'}
+          </span>
+        </div>
+
+        <div className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-2.5">
+          {(() => {
+            const W = 540;
+            const H = 175;
+            const PAD_L = 38;
+            const PAD_R = 16;
+            const PAD_T = 14;
+            const PAD_B = 26;
+            const innerW = W - PAD_L - PAD_R;
+            const innerH = H - PAD_T - PAD_B;
+            const toX = (ratio: number) => PAD_L + ((ratio - 0.1) / 0.7) * innerW;
+            const toY = (pct: number) => PAD_T + (1 - Math.max(0, Math.min(100, pct)) / 100) * innerH;
+            const polyPts = sensitivityCurve.points
+              .map((p) => `${toX(p.ratio).toFixed(1)},${toY(p.probPct).toFixed(1)}`)
+              .join(' ');
+            const curX = toX(Math.max(0.1, Math.min(0.8, sensitivityCurve.curRatio)));
+            const curY = toY(prediction.prob_default_pct);
+            const warnY = toY(sensitivityCurve.warnPct);
+            const critY = toY(sensitivityCurve.critPct);
+
+            return (
+              <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-44">
+                <line x1={PAD_L} y1={PAD_T + innerH} x2={W - PAD_R} y2={PAD_T + innerH} stroke="#D8D7D2" strokeWidth="1" />
+                <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={PAD_T + innerH} stroke="#D8D7D2" strokeWidth="1" />
+                <line x1={PAD_L} y1={warnY} x2={W - PAD_R} y2={warnY} stroke="#346538" strokeDasharray="4 4" strokeWidth="1" />
+                <text x={W - PAD_R - 2} y={warnY - 3} textAnchor="end" fontSize="8.5" fill="#346538">
+                  Batas Hijau ({sensitivityCurve.warnPct}%)
+                </text>
+                <line x1={PAD_L} y1={critY} x2={W - PAD_R} y2={critY} stroke="#B44332" strokeDasharray="4 4" strokeWidth="1" />
+                <text x={W - PAD_R - 2} y={critY - 3} textAnchor="end" fontSize="8.5" fill="#B44332">
+                  Kritis ({sensitivityCurve.critPct}%)
+                </text>
+                <polyline fill="none" stroke="#161615" strokeWidth="2.2" points={polyPts} />
+                {sensitivityCurve.points.map((p) => (
+                  <circle
+                    key={p.ratioPct}
+                    cx={toX(p.ratio)}
+                    cy={toY(p.probPct)}
+                    r="3.2"
+                    fill="#161615"
+                  >
+                    <title>{`${p.ratioPct}% gaji (${formatIdr(p.amount)}): ${p.probPct.toFixed(1)}%`}</title>
+                  </circle>
+                ))}
+                <circle cx={curX} cy={curY} r="5.5" fill="#F5C542" stroke="#161615" strokeWidth="1.5">
+                  <title>{`Posisi Saat Ini: ${formatIdr(sensitivityCurve.curRent)} -> ${prediction.prob_default_pct.toFixed(1)}%`}</title>
+                </circle>
+                {[10, 20, 35, 50, 65, 80].map((pct) => (
+                  <text
+                    key={pct}
+                    x={toX(pct / 100)}
+                    y={H - 6}
+                    textAnchor="middle"
+                    fontSize="8.5"
+                    fill="#5C5B57"
+                  >
+                    {pct}%
+                  </text>
+                ))}
+                <text x="12" y={PAD_T + innerH / 2} transform={`rotate(-90 12,${PAD_T + innerH / 2})`} textAnchor="middle" fontSize="8.5" fill="#5C5B57">
+                  Risiko (%)
+                </text>
+              </svg>
+            );
+          })()}
         </div>
       </div>
     </div>

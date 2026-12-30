@@ -835,5 +835,16 @@ describe('Lecturer XAI Helpers (Counterfactuals, K-NN Similar Cases, Tree Rules,
     assert.equal(shap.rows.length, 6);
     assert.equal(shap.totalChecked, 5);
     assert.ok(shap.agreementCount >= 3);
+
+    // ICE / PDP sweep monotonicity: 80% obligation/income yields higher risk than 10%
+    const lowObl = predictEdgeCalibrated(
+      { ...riskyInput, Income_Est: 4_000_000, Monthly_Rent: 400_000, Late_History_Count: 0, Days_Past_Due: 0 },
+      artifacts
+    );
+    const highObl = predictEdgeCalibrated(
+      { ...riskyInput, Income_Est: 4_000_000, Monthly_Rent: 3_200_000, Late_History_Count: 0, Days_Past_Due: 0 },
+      artifacts
+    );
+    assert.ok(highObl.prob_default_pct > lowObl.prob_default_pct);
   });
 });

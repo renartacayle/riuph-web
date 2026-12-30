@@ -74,6 +74,11 @@ const ReliabilityCalibrationCard = lazy(() =>
     default: m.ReliabilityCalibrationCard,
   }))
 );
+const ThresholdCostBenefitCard = lazy(() =>
+  import('./datamining/ThresholdCostBenefitCard').then((m) => ({
+    default: m.ThresholdCostBenefitCard,
+  }))
+);
 const ProjectAssistantPanel = lazy(() =>
   import('./datamining/ProjectAssistantPanel').then((m) => ({
     default: m.ProjectAssistantPanel,
@@ -1583,6 +1588,77 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     const a = document.createElement('a');
     a.href = url;
     a.download = 'template_kostku_datamining_real.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadMultiDomainCsvTemplate = () => {
+    const header = ['Tenant_ID', ...TEMPLATE_CSV_COLUMNS, 'Payment_Status'].join(',');
+    const liveKhl = livingBenchmark?.monthly_kost_living_idr ?? 1045000;
+    const liveRice =
+      livingBenchmark?.commodities?.find((c) => c.id === 28)?.price_today_idr ?? 13450;
+    const liveEgg =
+      livingBenchmark?.commodities?.find((c) => c.id === 36)?.price_today_idr ?? 28600;
+    const liveCpi = livingBenchmark?.worldbank_cpi_pct ?? 2.35;
+    const liveTemp = weather?.temperature_c ?? 29.4;
+    const liveHum = weather?.humidity_pct ?? 76;
+    const baseCommon = {
+      Contract_Duration_Months: 6,
+      Contract_Signed: 1,
+      Daily_Late_Fee_IDR: 5000,
+      PLN_Tariff_Group: '1300VA_R1',
+      Basic_Living_Cost: liveKhl,
+      DXY_Index: macro.DXY_Index,
+      USD_IDR_Rate: macro.USD_IDR_Rate,
+      JPY_Vol_Idx: macro.JPY_Vol_Idx,
+      IHSG_Composite: macro.IHSG_Composite,
+      Local_Temp_C: liveTemp,
+      Local_Humidity_Pct: liveHum,
+      Rice_Price_IDR: liveRice,
+      Egg_Price_IDR: liveEgg,
+      Inflation_CPI_Pct: liveCpi,
+    };
+    const mk = (id: string, overrides: Record<string, string | number>, status: number) => {
+      const merged: Record<string, string | number> = { ...baseCommon, ...overrides };
+      return [id, ...TEMPLATE_CSV_COLUMNS.map((c) => merged[c] ?? ''), status].join(',');
+    };
+    const rows = [
+      mk('KOST-AMAN-01', { Monthly_Rent: 950000, Deposit_IDR: 950000, Income_Est: 4200000, Paid_Invoices_Count: 10, Late_History_Count: 0, Days_Past_Due: 0, Tenure_Months: 10, Occupation_Status: 'Pekerja Tetap', Room_Type: 'Non-AC', Room_Size_Sqm: 12, Electricity_Model: 'All-in Tagihan Pemilik', Monthly_Kwh_Estimate: 70, Declared_Appliances_Count: 0, Appliance_Extra_Fee_IDR: 0, Open_Complaints_Count: 0, Facility_Review_Score: 4.8, SmartLock_Access_Count: 42, Overnight_Guest_Nights: 0, Inspection_Damage_Est_IDR: 0, Payment_Channel: 'QRIS', Kantin_Tx_Count: 4, Kantin_Spend_IDR: 90000 }, 0),
+      mk('KOST-RISIKO-02', { Monthly_Rent: 1650000, Deposit_IDR: 0, Income_Est: 2300000, Paid_Invoices_Count: 1, Late_History_Count: 3, Days_Past_Due: 10, Tenure_Months: 3, Occupation_Status: 'Mahasiswa', Room_Type: 'Kamar AC', Room_Size_Sqm: 14, Electricity_Model: 'Token Mandiri', Monthly_Kwh_Estimate: 220, Declared_Appliances_Count: 2, Appliance_Extra_Fee_IDR: 90000, Open_Complaints_Count: 2, Facility_Review_Score: 3.4, SmartLock_Access_Count: 12, Overnight_Guest_Nights: 2, Inspection_Damage_Est_IDR: 150000, Payment_Channel: 'Tunai / Kasir', Kantin_Tx_Count: 1, Kantin_Spend_IDR: 40000 }, 1),
+      mk('IURAN-SPP-01', { Monthly_Rent: 750000, Deposit_IDR: 1000000, Income_Est: 3800000, Paid_Invoices_Count: 12, Late_History_Count: 0, Days_Past_Due: 0, Tenure_Months: 12, Occupation_Status: 'Mahasiswa', Room_Type: 'Non-AC', Room_Size_Sqm: 0, Electricity_Model: 'Included', Monthly_Kwh_Estimate: 0, Declared_Appliances_Count: 0, Appliance_Extra_Fee_IDR: 0, Open_Complaints_Count: 0, Facility_Review_Score: 4.5, SmartLock_Access_Count: 0, Overnight_Guest_Nights: 0, Inspection_Damage_Est_IDR: 0, Payment_Channel: 'VA', Kantin_Tx_Count: 0, Kantin_Spend_IDR: 0 }, 0),
+      mk('IURAN-IPL-02', { Monthly_Rent: 1200000, Deposit_IDR: 0, Income_Est: 2200000, Paid_Invoices_Count: 2, Late_History_Count: 2, Days_Past_Due: 7, Tenure_Months: 4, Occupation_Status: 'Freelance / Gig', Room_Type: 'Non-AC', Room_Size_Sqm: 0, Electricity_Model: 'Included', Monthly_Kwh_Estimate: 0, Declared_Appliances_Count: 0, Appliance_Extra_Fee_IDR: 0, Open_Complaints_Count: 0, Facility_Review_Score: 4.0, SmartLock_Access_Count: 0, Overnight_Guest_Nights: 0, Inspection_Damage_Est_IDR: 0, Payment_Channel: 'Tunai / Kasir', Kantin_Tx_Count: 0, Kantin_Spend_IDR: 0 }, 1),
+      mk('UTANG-CICIL-01', { Monthly_Rent: 900000, Deposit_IDR: 1500000, Income_Est: 5000000, Paid_Invoices_Count: 15, Late_History_Count: 0, Days_Past_Due: 0, Tenure_Months: 15, Occupation_Status: 'Pekerja Tetap', Room_Type: 'Non-AC', Room_Size_Sqm: 0, Electricity_Model: 'Included', Monthly_Kwh_Estimate: 0, Declared_Appliances_Count: 0, Appliance_Extra_Fee_IDR: 0, Open_Complaints_Count: 0, Facility_Review_Score: 4.7, SmartLock_Access_Count: 0, Overnight_Guest_Nights: 0, Inspection_Damage_Est_IDR: 0, Payment_Channel: 'QRIS', Kantin_Tx_Count: 0, Kantin_Spend_IDR: 0 }, 0),
+      mk('UTANG-CICIL-02', { Monthly_Rent: 2200000, Deposit_IDR: 200000, Income_Est: 3900000, Paid_Invoices_Count: 1, Late_History_Count: 2, Days_Past_Due: 9, Tenure_Months: 3, Occupation_Status: 'Wirausaha', Room_Type: 'Non-AC', Room_Size_Sqm: 0, Electricity_Model: 'Included', Monthly_Kwh_Estimate: 0, Declared_Appliances_Count: 0, Appliance_Extra_Fee_IDR: 0, Open_Complaints_Count: 0, Facility_Review_Score: 3.8, SmartLock_Access_Count: 0, Overnight_Guest_Nights: 0, Inspection_Damage_Est_IDR: 0, Payment_Channel: 'Tunai / Kasir', Kantin_Tx_Count: 0, Kantin_Spend_IDR: 0 }, 1),
+    ];
+    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'template_multidomain_kost_iuran_utang.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportCsvEvaluationResults = () => {
+    if (!csvEval || !csvEval.sampleRows.length) return;
+    const header = 'ID_Baris,Tipe_Kamar_Mode,Tagihan_Bulanan_IDR,Histori_Telat,DPD_Hari,Probabilitas_Risiko_Pct,Zona_Tier,Label_Aktual';
+    const lines = csvEval.sampleRows.map((r) =>
+      [
+        r.tenantId,
+        r.roomType,
+        r.monthlyRent,
+        r.lateHistory,
+        r.daysPastDue,
+        r.probDefaultPct,
+        r.tier.toUpperCase(),
+        typeof r.actual === 'number' ? r.actual : '',
+      ].join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hasil_prediksi_${csvEval.filename.replace(/\.csv$/i, '')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -5561,6 +5637,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             {artifacts.calibration_audit && (
               <Suspense fallback={null}>
                 <ReliabilityCalibrationCard calibrationAudit={artifacts.calibration_audit} />
+                <ThresholdCostBenefitCard calibrationAudit={artifacts.calibration_audit} />
               </Suspense>
             )}
 
@@ -6062,6 +6139,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                     <Download className="w-3.5 h-3.5" />
                     <span>Template CSV</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={downloadMultiDomainCsvTemplate}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-xs font-mono text-[#1E3A8A] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Template Multi-Domain (6 Baris)</span>
+                  </button>
                 </div>
               </div>
 
@@ -6112,9 +6197,19 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   <h3 className="text-sm font-semibold text-[#161615]">
                     Hasil Cohort: {csvEval.filename} ({csvEval.totalRows} baris)
                   </h3>
-                  <span className="text-xs font-mono text-[#5C5B57]">
-                    Rata-rata Probabilitas Risiko: {csvEval.avgProbPct}%
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-mono text-[#5C5B57]">
+                      Rata-rata Probabilitas Risiko: {csvEval.avgProbPct}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={exportCsvEvaluationResults}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#161615] hover:bg-[#2F3437] text-white text-[11px] font-mono cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Unduh Hasil Prediksi CSV</span>
+                    </button>
+                  </div>
                 </div>
 
                 {typeof csvEval.skippedRows === 'number' && csvEval.skippedRows > 0 && (

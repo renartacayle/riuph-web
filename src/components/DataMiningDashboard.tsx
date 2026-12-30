@@ -198,6 +198,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     rawArtifacts as unknown as DataminingArtifacts
   );
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [obligationDomain, setObligationDomain] = useState<'kost' | 'iuran' | 'utang'>('kost');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
   const [regulationModalOpen, setRegulationModalOpen] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
@@ -2647,7 +2648,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </span>
               </div>
               <span className="text-xs font-mono text-[#787774]">
-                {formInput.Monthly_Rent <= 0
+                {obligationDomain === 'iuran'
+                  ? 'Mode Iuran Rutin'
+                  : obligationDomain === 'utang'
+                  ? 'Mode Cicilan / Utang'
+                  : formInput.Monthly_Rent <= 0
                   ? 'Mode Non-Kost'
                   : formInput.scoring_mode === 'cold_start' || prediction.scoring_mode_used === 'cold_start'
                   ? 'Mode Calon Baru'
@@ -2655,10 +2660,73 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </span>
             </div>
 
+            <div className="rounded-md bg-[#FBFBFA] border border-[#E5E5E0] p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-[#5C5B57] font-semibold">
+                  Profil Kewajiban (Multi-Domain)
+                </span>
+                {obligationDomain === 'utang' && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#EEF2FF] text-[#1E3A8A] border border-[#C7D2FE]">
+                    DSR (Cicilan/Gaji):{' '}
+                    {(
+                      ((formInput.Monthly_Rent || 0) /
+                        Math.max(1, formInput.Income_Est || activeUmkInfo.umk_semarang_idr)) *
+                      100
+                    ).toFixed(1)}
+                    % (Ideal OJK ≤ 35%)
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'kost', label: 'Sewa Kost (KostKu)' },
+                    { id: 'iuran', label: 'Iuran Rutin (SPP/IPL/BPJS)' },
+                    { id: 'utang', label: 'Cicilan / Utang Mikro' },
+                  ] as const
+                ).map((dom) => (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    onClick={() => {
+                      setObligationDomain(dom.id);
+                      if (dom.id === 'iuran' || dom.id === 'utang') {
+                        updateFormInput((p) => ({
+                          ...p,
+                          Room_Type: 'Non-AC',
+                          Electricity_Model: 'Included',
+                          Monthly_Kwh_Estimate: 0,
+                          Appliance_Extra_Fee_IDR: 0,
+                        }));
+                      }
+                    }}
+                    className={`px-2.5 py-1.5 rounded text-[11px] font-mono border text-left cursor-pointer transition-colors ${
+                      obligationDomain === dom.id
+                        ? 'bg-[#161615] text-white border-[#161615] font-semibold'
+                        : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615] hover:text-[#161615]'
+                    }`}
+                  >
+                    {dom.label}
+                  </button>
+                ))}
+              </div>
+              {obligationDomain !== 'kost' && (
+                <div className="text-[10px] text-[#5C5B57] leading-relaxed">
+                  {obligationDomain === 'iuran'
+                    ? 'Mode Iuran Rutin: beban listrik & perangkat kamar otomatis dinolkan agar fokus pada rasio iuran terhadap pendapatan, KHL pangan, dan dana cadangan.'
+                    : 'Mode Cicilan / Utang: menggunakan rasio Debt Service Ratio (DSR) & penjangkaran empiris 30.000 debitur UCI Credit Default tanpa distorsi beban listrik kamar.'}
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col">
                 <label className="block text-xs font-medium text-[#161615] mb-1">
-                  Tarif Sewa Kamar / Bulan (Rp)
+                  {obligationDomain === 'iuran'
+                    ? 'Nominal Iuran Bulanan (Rp)'
+                    : obligationDomain === 'utang'
+                    ? 'Cicilan / Angsuran Bulanan (Rp)'
+                    : 'Tarif Sewa Kamar / Bulan (Rp)'}
                 </label>
                 <ThousandNumberInput
                   ariaLabel="Tarif Sewa per Bulan (Rp)"
@@ -2675,7 +2743,9 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   }}
                   className="w-full px-3 py-2 rounded-md bg-[#FBFBFA] border border-[#D8D7D2] text-xs font-mono text-[#161615] focus:border-[#161615] outline-none"
                 />
-                <span className="text-[10px] font-mono text-[#787774] mt-1">Isi 0 = Mode Non-Kost</span>
+                <span className="text-[10px] font-mono text-[#787774] mt-1">
+                  {obligationDomain === 'kost' ? 'Isi 0 = Mode Non-Kost' : 'Isi nominal tagihan rutin/cicilan per bulan'}
+                </span>
               </div>
 
               <div className="flex flex-col">
@@ -2707,7 +2777,11 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
 
               <div className="flex flex-col">
                 <label className="block text-xs font-medium text-[#161615] mb-1">
-                  Uang Jaminan / Deposit Kamar (Rp)
+                  {obligationDomain === 'iuran'
+                    ? 'Dana Cadangan / Saldo Buffer (Rp)'
+                    : obligationDomain === 'utang'
+                    ? 'Agunan / Dana Darurat (Rp)'
+                    : 'Uang Jaminan / Deposit Kamar (Rp)'}
                 </label>
                 <ThousandNumberInput
                   ariaLabel="Uang Jaminan atau Deposit Kamar (Rp)"

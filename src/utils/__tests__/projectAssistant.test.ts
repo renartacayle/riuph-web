@@ -306,5 +306,20 @@ describe('answerProjectQuestionDetailed (30-intent Grounded RAG + Live Edge What
     const bm = answerProjectQuestionDetailed('Bandingkan LightGBM, HistGradientBoosting, dan Hierarchy ML', artifacts, sampleCtx);
     assert.equal(bm.intent, 'model_comparison_eval');
     assert.match(bm.answer, /LightGBM[\s\S]*HistGradientBoosting/);
+
+    // Multi-Domain: iuran & cicilan/utang mikro
+    const cfCicilan = answerProjectQuestionDetailed('Berapa cicilan maksimal biar gaji 5jt aman?', artifacts, sampleCtx);
+    assert.equal(cfCicilan.intent, 'whatif_counterfactual');
+    assert.ok(cfCicilan.apply_payload);
+    assert.equal(cfCicilan.apply_payload!.Income_Est, 5_000_000);
+
+    const wiIuran = answerProjectQuestionDetailed('Kalau gaji 4jt iuran 800rb tanpa agunan aman gak?', artifacts, sampleCtx);
+    assert.equal(wiIuran.intent, 'whatif_simulation');
+    assert.equal(wiIuran.apply_payload?.Monthly_Rent, 800_000);
+    assert.equal(wiIuran.apply_payload?.Deposit_IDR, 0);
+
+    const mdInfo = answerProjectQuestionDetailed('Bisa dipakai buat gagal bayar utang atau iuran SPP?', artifacts, sampleCtx);
+    assert.equal(mdInfo.intent, 'multi_domain_generalization');
+    assert.match(mdInfo.answer, /Multi-Domain[\s\S]*DSR/);
   });
 });

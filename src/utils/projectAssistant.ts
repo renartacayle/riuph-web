@@ -236,6 +236,7 @@ function isOutOfDomain(qClean: string): boolean {
   const strongAnchors = [
     'kost', 'kostku', 'sewa', 'kamar', 'penghuni', 'hierarchy', 'xgboost',
     'kmeans', 'bapanas', 'coldstart', 'cold start', 'udinus', 'dunning', 'smartlock', 'open-meteo',
+    'iuran', 'spp', 'ipl', 'bpjs', 'utang', 'hutang', 'cicilan', 'angsuran', 'kredit', 'pinjaman', 'paylater', 'dsr',
   ];
   return !strongAnchors.some((a) =>
     a.includes(' ') ? qClean.includes(a) : new RegExp(`\\b${escapeRegExp(a)}\\b`).test(qClean)
@@ -325,9 +326,12 @@ interface ParsedWhatIf {
 function parseInlineWhatIf(questionRaw: string): ParsedWhatIf | null {
   const qLow = questionRaw.toLowerCase();
   let inc = extractLabeledAmount(qLow, 'gaji|pendapatan|penghasilan|uang\\s+saku|income|salary');
-  let rent = extractLabeledAmount(qLow, 'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent');
-  let dep = extractLabeledAmount(qLow, 'deposit|depo|jaminan');
-  const noDep = /\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan)\b|\b(?:deposit|depo)\s*(?:0|nol)\b/.test(qLow);
+  let rent = extractLabeledAmount(
+    qLow,
+    'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater'
+  );
+  let dep = extractLabeledAmount(qLow, 'deposit|depo|jaminan|uang\\s+muka|agunan|cadangan|tabungan|buffer');
+  const noDep = /\b(?:tanpa|no|0|nol)\s*(?:deposit|depo|jaminan|agunan|cadangan)\b|\b(?:deposit|depo|agunan|cadangan)\s*(?:0|nol)\b/.test(qLow);
   if (noDep) dep = 0;
 
   let clampedFrom: number | undefined;
@@ -384,10 +388,13 @@ function parseWhatIfComparison(questionRaw: string): { kind: string; a: Comparis
   const qLow = questionRaw.toLowerCase();
   if (!/\b(?:atau|vs\.?|dibanding|bedanya|lebih\s+aman|pilih)\b/.test(qLow)) return null;
   const inc = extractLabeledAmount(qLow, 'gaji|pendapatan|penghasilan|uang\\s+saku|income|salary');
-  const rents = extractAllLabeledAmounts(qLow, 'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent').filter(
-    (r) => r >= 50_000 && r <= 30_000_000
+  const rents = extractAllLabeledAmounts(
+    qLow,
+    'sewa|kost|kosan|harga\\s+kamar|bayar\\s+kamar|rent|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater'
+  ).filter((r) => r >= 50_000 && r <= 30_000_000);
+  const deps = extractAllLabeledAmounts(qLow, 'deposit|depo|jaminan|uang\\s+muka|agunan|cadangan|tabungan|buffer').filter(
+    (d) => d >= 0 && d <= 50_000_000
   );
-  const deps = extractAllLabeledAmounts(qLow, 'deposit|depo|jaminan').filter((d) => d >= 0 && d <= 50_000_000);
   if (/\b(?:deposit|depo)\s*(?:0|nol)\b|\btanpa\s+(?:deposit|depo)\b/.test(qLow) && !deps.includes(0)) {
     deps.unshift(0);
   }
@@ -543,13 +550,13 @@ function parseCounterfactualQuery(
   const region = parsedNums.region ?? base.region ?? 'semarang';
   const roomType = parsedNums.Room_Type ?? base.Room_Type ?? simCtx.Room_Type ?? 'Kamar AC';
 
-  if (/(?:sewa|kost|harga\s+kamar)\s*(?:maksimal|maks|tertinggi|paling\s+mahal)|maksimal\s+(?:sewa|kost)/.test(qLow) && inc) {
+  if (/(?:sewa|kost|harga\s+kamar|iuran|spp|ipl|bpjs|cicilan|angsuran|utang|hutang|kredit|pinjaman|paylater)\s*(?:maksimal|maks|tertinggi|paling\s+mahal|paling\s+besar)|maksimal\s+(?:sewa|kost|iuran|cicilan|angsuran|utang|hutang)/.test(qLow) && inc) {
     return { target: 'max_rent', Income_Est: inc, Deposit_IDR: dep, region, Room_Type: roomType };
   }
   if (/(?:gaji|pendapatan|penghasilan)\s*(?:minimal|min|paling\s+kecil)|minimal\s+(?:gaji|pendapatan)/.test(qLow) && rent) {
     return { target: 'min_income', Monthly_Rent: rent, Deposit_IDR: dep ?? Math.round(rent * 0.5), region, Room_Type: roomType };
   }
-  if (/(?:deposit|depo)\s*(?:minimal|min)|minimal\s+(?:deposit|depo)/.test(qLow) && inc && rent) {
+  if (/(?:deposit|depo|agunan|cadangan)\s*(?:minimal|min)|minimal\s+(?:deposit|depo|agunan|cadangan)/.test(qLow) && inc && rent) {
     return { target: 'min_deposit', Income_Est: inc, Monthly_Rent: rent, region, Room_Type: roomType };
   }
   return null;
@@ -1577,6 +1584,24 @@ export function answerProjectQuestionDetailed(
         'Kenapa tidak pakai Deep Learning atau single XGBoost?',
         'Kenapa perlu kalibrasi Platt Sigmoid?',
         'Berapa rasio train/test split dan pencegahan leakage?',
+      ],
+    },
+    {
+      name: 'multi_domain_generalization',
+      terms: [
+        ['iuran', 4], ['spp', 4], ['ipl', 4], ['bpjs', 4],
+        ['utang', 4], ['hutang', 4], ['cicilan', 4], ['angsuran', 4],
+        ['paylater', 4], ['kredit', 3], ['pinjaman', 3], ['dsr', 4], ['multi domain', 4],
+      ],
+      build: () =>
+        'Ya! Selain sewa kost, engine AI KostKu juga mendukung **Mode Multi-Domain** untuk memprediksi risiko gagal bayar **Iuran Rutin (SPP / IPL / BPJS)** maupun **Cicilan / Utang Mikro & PayLater**:\n' +
+        '- **Mengapa Valid Secara Ilmiah:** Model utama memang dijangkarkan ke **30.000 data kredit riil UCI Default Credit Card Clients** (*Yeh & Lien, 2009*), sehingga struktur *Debt Service Ratio* (DSR = kewajiban/pendapatan), sisa kas bebas (*Discretionary Cash*), riwayat telat (`Late_History_Count`), dan `Days_Past_Due` identik dengan risiko gagal bayar cicilan/iuran.\n' +
+        '- **Cara Pakai di Dashboard:** Di panel `FILL MANUAL · UTAMA`, pilih tombol **Iuran Rutin (SPP/IPL/BPJS)** atau **Cicilan / Utang Mikro** — beban listrik & perangkat kamar otomatis dinolkan (`0`) dan indikator **DSR (ideal ≤ 35%)** aktif otomatis.\n' +
+        '- **Coba di Chat:** Ketik langsung `"Berapa cicilan maksimal biar gaji 5jt aman?"` atau `"Kalau gaji 4jt cicilan 1,5jt tanpa agunan aman gak?"`.',
+      suggestions: [
+        'Berapa cicilan maksimal biar gaji 5jt aman?',
+        'Kalau gaji 4jt iuran 800rb aman gak?',
+        'Kenapa pakai Hierarchy ML?',
       ],
     },
     {

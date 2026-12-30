@@ -79,6 +79,11 @@ const ThresholdCostBenefitCard = lazy(() =>
     default: m.ThresholdCostBenefitCard,
   }))
 );
+const UasPresenterBar = lazy(() =>
+  import('./datamining/UasPresenterBar').then((m) => ({
+    default: m.UasPresenterBar,
+  }))
+);
 const ProjectAssistantPanel = lazy(() =>
   import('./datamining/ProjectAssistantPanel').then((m) => ({
     default: m.ProjectAssistantPanel,
@@ -205,6 +210,8 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [obligationDomain, setObligationDomain] = useState<'kost' | 'iuran' | 'utang'>('kost');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
+  const [uasPresenterOpen, setUasPresenterOpen] = useState<boolean>(false);
+  const [uasPresenterStep, setUasPresenterStep] = useState<number>(0);
   const [regulationModalOpen, setRegulationModalOpen] = useState<boolean>(false);
   const [simulatorOpen, setSimulatorOpen] = useState<boolean>(false);
   const [selectedTenantLabel, setSelectedTenantLabel] = useState<string>(
@@ -2567,6 +2574,27 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             <button
               type="button"
               onClick={() => {
+                const nextOpen = !uasPresenterOpen;
+                setUasPresenterOpen(nextOpen);
+                if (nextOpen) {
+                  setUasPresenterStep(0);
+                  setActiveTab('overview');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
+                uasPresenterOpen
+                  ? 'bg-[#F5C542] text-[#161615] border-[#D9A726] font-semibold'
+                  : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E] hover:border-[#956400]'
+              }`}
+              title="Aktifkan panduan presenter interaktif 5 langkah untuk Sidang UAS"
+            >
+              <span>{uasPresenterOpen ? '✓ Mode Sidang UAS' : 'Mode Sidang UAS'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setAutoSyncLive(true);
                 autoSyncLiveRef.current = true;
                 updateFormInput((p) => ({
@@ -3822,6 +3850,27 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               />
               <span className="hidden sm:inline">{engineLabel}</span>
               <span className="sm:hidden">{pythonOnline ? 'Python Live' : 'Edge'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const nextOpen = !uasPresenterOpen;
+                setUasPresenterOpen(nextOpen);
+                if (nextOpen) {
+                  setUasPresenterStep(0);
+                  setActiveTab('overview');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono border cursor-pointer transition-colors ${
+                uasPresenterOpen
+                  ? 'bg-[#F5C542] text-[#161615] border-[#D9A726] font-semibold'
+                  : 'bg-[#FBF3DB] text-[#956400] border-[#EDD99E] hover:border-[#956400]'
+              }`}
+              title="Aktifkan panduan presenter interaktif 5 langkah untuk Sidang UAS"
+            >
+              <span>{uasPresenterOpen ? '✓ Mode Sidang UAS' : 'Mode Sidang UAS'}</span>
             </button>
 
             <button
@@ -6394,6 +6443,50 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             {regulatoryBenchmarksPanel}
           </div>
         </div>
+      )}
+
+      {uasPresenterOpen && (
+        <Suspense fallback={null}>
+          <UasPresenterBar
+            open={uasPresenterOpen}
+            activeStep={uasPresenterStep}
+            onClose={() => setUasPresenterOpen(false)}
+            onSelectStep={(stepIdx) => {
+              const clamped = Math.max(0, Math.min(4, stepIdx));
+              setUasPresenterStep(clamped);
+              if (clamped === 0) {
+                setActiveTab('overview');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else if (clamped === 1) {
+                setActiveTab('simulator');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else if (clamped === 2) {
+                setAdvancedMode(true);
+                setActiveTab('diagnostics');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else if (clamped === 3) {
+                setActiveTab('overview');
+                setObligationDomain('kost');
+                const demoInput: PredictionInput = {
+                  ...formInput,
+                  Income_Est: 2_000_000,
+                  Monthly_Rent: 1_100_000,
+                  Deposit_IDR: 500_000,
+                  Late_History_Count: 0,
+                  Days_Past_Due: 0,
+                  Room_Type: 'Kamar AC',
+                };
+                setCustomIncomeInput('2000000');
+                setFormInput(demoInput);
+                void runPrediction(demoInput, { skipDelay: true, recordLog: false });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                setActiveTab('overview');
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+              }
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

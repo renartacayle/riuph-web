@@ -335,15 +335,15 @@ export const ProjectAssistantPanel: React.FC<ProjectAssistantPanelProps> = ({
             : chatCategory === 'whatif'
             ? [
                 'Berapa sewa maksimal biar gaji 4jt aman?',
+                'Berapa cicilan maksimal biar gaji 5jt aman?',
                 'Mending gaji 4jt ambil sewa 1jt atau sewa 1,8jt ya?',
                 'Kalau gaji 5jt sewa 1jt deposit 1jt aman gak?',
-                'Kenapa skor simulasi saya seperti ini?',
               ]
             : [
                 'Kenapa pakai Hierarchy ML?',
+                'Apa sitasi riset internasional yang mendukung proyek ini?',
                 'Berapa nilai ECE kalibrasi Platt Sigmoid?',
                 'Bandingkan LightGBM, HistGradientBoosting, dan Hierarchy ML',
-                'Kenapa Silhouette Score K-Means cuma 0.1778?',
               ]
           ).map((q) => (
             <button

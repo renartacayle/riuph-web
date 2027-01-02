@@ -7,6 +7,7 @@ import { predictEdgeCalibrated, type DataminingArtifacts, type PredictionInput }
 import { LecturerXaiExplainabilitySuite } from '../../components/datamining/LecturerXaiExplainabilitySuite.tsx';
 import { ThresholdCostBenefitCard } from '../../components/datamining/ThresholdCostBenefitCard.tsx';
 import { UasPresenterBar } from '../../components/datamining/UasPresenterBar.tsx';
+import { DataminingFooterCitations } from '../../components/datamining/DataminingFooterCitations.tsx';
 
 const artifacts = rawArtifacts as unknown as DataminingArtifacts;
 
@@ -71,5 +72,28 @@ describe('React UI Components (XAI Suite, Cost-Benefit Simulator, UAS Presenter)
     assert.match(html, /Mode Sidang UAS/);
     assert.match(html, /00:00/);
     assert.match(html, /Berg et al\./);
+  });
+
+  it('renders DataminingFooterCitations with 11 verified DOI/arXiv research links and summaries', () => {
+    const html = renderToStaticMarkup(React.createElement(DataminingFooterCitations));
+    const expectedUrls = [
+      'https://doi.org/10.1016/S0893-6080(05)80023-1',
+      'https://doi.org/10.1145/2939672.2939785',
+      'https://doi.org/10.1023/A:1010933404324',
+      'https://doi.org/10.1016/j.ejor.2015.05.030',
+      'https://arxiv.org/abs/2207.08815',
+      'https://doi.org/10.1093/rfs/hhz099',
+      'https://doi.org/10.1016/j.eswa.2007.12.020',
+      'https://arxiv.org/abs/1706.04599',
+      'https://doi.org/10.1007/s10614-020-10042-0',
+      'https://doi.org/10.48550/arXiv.1705.07874',
+      'https://doi.org/10.48550/arXiv.1711.00399',
+    ];
+    for (const url of expectedUrls) {
+      assert.ok(html.includes(url), `Missing research paper URL: ${url}`);
+    }
+    assert.match(html, /panelharga\.badanpangan\.go\.id/);
+    assert.match(html, /archive\.ics\.uci\.edu/);
+    assert.match(html, /Stacked Generalization/);
   });
 });

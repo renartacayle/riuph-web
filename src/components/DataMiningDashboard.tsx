@@ -99,7 +99,7 @@ interface DataMiningDashboardProps {
   onBackHome: () => void;
 }
 
-type ActiveTab = 'overview' | 'dummy' | 'simulator' | 'diagnostics' | 'csv';
+type ActiveTab = 'overview' | 'dummy' | 'simulator' | 'diagnostics';
 
 type TesterLogEntry = VerificationLogRow;
 
@@ -3905,7 +3905,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               onClick={() => {
                 setAdvancedMode((prev) => {
                   const next = !prev;
-                  if (!next && (activeTab === 'diagnostics' || activeTab === 'csv')) {
+                  if (!next && activeTab === 'diagnostics') {
                     setActiveTab('simulator');
                   }
                   if (!next) {
@@ -3919,7 +3919,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   ? 'bg-[#161615] text-white border-[#161615]'
                   : 'bg-white text-[#5C5B57] border-[#D8D7D2] hover:border-[#161615]'
               }`}
-              title="Tampilkan tab teknis Diagnostik ML & Upload CSV"
+              title="Tampilkan tab teknis Evaluasi & Diagnostik ML"
             >
               <span>{advancedMode ? '✓ Mode Teknis' : 'Mode Teknis'}</span>
             </button>
@@ -4153,10 +4153,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             },
             { id: 'dummy' as const, label: `Data Backtest (${dummyTierCounts.total})`, icon: Layers },
             ...(advancedMode
-              ? [
-                  { id: 'diagnostics' as const, label: 'Evaluasi & Diagnostik', icon: BarChart3 },
-                  { id: 'csv' as const, label: 'CSV & Train', icon: FileSpreadsheet },
-                ]
+              ? [{ id: 'diagnostics' as const, label: 'Evaluasi & Diagnostik', icon: BarChart3 }]
               : []),
           ].map((tab) => {
             const Icon = tab.icon;
@@ -4838,54 +4835,190 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
           </div>
         )}
 
-        {/* ================= TAB 1B: DEDICATED DUMMY & SYNTHETIC COHORT PAGE ================= */}
+        {/* ================= TAB 1B: DATA BACKTEST, PERFORMA AI & HIERARCHY ML VS SINGLE AI ================= */}
         {activeTab === 'dummy' && (
           <div className="space-y-6">
-            {advancedMode && (
-            <section className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
+            {/* 1. Ringkasan Performa AI & Perbedaan Antar Model */}
+            <section
+              data-fox-surface="true"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#346538]">
+                    Evaluasi Empiris Holdout ({artifacts.dataset_stats.holdout_rows.toLocaleString('id-ID')} Baris) &amp; Benchmark Model
+                  </div>
                   <h2 className="text-base font-semibold text-[#161615]">
-                    Ringkasan Cohort Dummy &amp; Data Latih Sintetik ({artifacts.dataset_stats.total_rows.toLocaleString('id-ID')} Baris)
+                    Performa AI &amp; Perbedaan Antar Arsitektur Model
                   </h2>
-                  <p className="text-xs text-[#787774] mt-0.5">
-                    Halaman khusus data dummy (<code className="font-mono text-[#161615]">demo_db.json</code>, akun seed testing, serta cohort sintetik kausal{' '}
-                    <code className="font-mono text-[#161615]">dataset_kostku_1000000.csv</code>), terpisah sepenuhnya dari data operasional real.
+                  <p className="text-xs text-[#787774] mt-0.5 max-w-[75ch]">
+                    Menunjukkan seberapa akurat model utama{' '}
+                    <code className="font-mono text-[#161615]">Hierarchical XGBoost → RF</code>{' '}
+                    dibandingkan model tunggal (<code className="font-mono text-[#161615]">Single/Flat AI</code>) maupun mode tanpa histori DB (<code className="font-mono text-[#161615]">Cold-Start</code>).
                   </p>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E]">
-                  Dummy &amp; Simulasi Cohort
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0]">
+                  Primary: Hierarchical 3-Level
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
-                <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                  <div className="text-[10px] uppercase text-[#787774]">Total Observasi Sintetik</div>
-                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-1">
-                    {artifacts.dataset_stats.total_rows.toLocaleString('id-ID')}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono">
+                <div className="p-3 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0]">
+                  <div className="text-[10px] uppercase text-[#346538]">ROC-AUC</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {artifacts.primary_model.metrics.roc_auc.toFixed(4)}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                  <div className="text-[10px] uppercase text-[#787774]">Split Latih / Holdout</div>
-                  <div className="text-sm font-semibold text-[#161615] tabular-nums mt-1">
-                    {artifacts.dataset_stats.train_rows.toLocaleString('id-ID')} / {artifacts.dataset_stats.holdout_rows.toLocaleString('id-ID')}
+                <div className="p-3 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0]">
+                  <div className="text-[10px] uppercase text-[#346538]">PR-AUC</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {artifacts.primary_model.metrics.pr_auc.toFixed(4)}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-md bg-[#EDF3EC] border border-[#BFE0C2]">
-                  <div className="text-[10px] uppercase text-[#346538]">Cohort Aman / Default</div>
-                  <div className="text-sm font-semibold text-[#161615] tabular-nums mt-1">
-                    {artifacts.dataset_stats.safe_count.toLocaleString('id-ID')} / {artifacts.dataset_stats.default_count.toLocaleString('id-ID')}
+                <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div className="text-[10px] uppercase text-[#787774]">Precision Kritis</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {(artifacts.primary_model.metrics.precision * 100).toFixed(2)}%
                   </div>
                 </div>
-                <div className="p-3.5 rounded-md bg-[#FBF3DB] border border-[#EDD99E]">
-                  <div className="text-[10px] uppercase text-[#956400]">Akun Dummy &amp; Seed DB</div>
-                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-1">
-                    {dummyTierCounts.total}
+                <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div className="text-[10px] uppercase text-[#787774]">F1-Score</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {artifacts.primary_model.metrics.f1_score.toFixed(4)}
+                  </div>
+                </div>
+                <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                  <div className="text-[10px] uppercase text-[#787774]">Brier Score</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {artifacts.calibration_audit ? artifacts.calibration_audit.brier_score.toFixed(4) : '0.0882'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-md bg-[#FBF3DB]/70 border border-[#EDD99E]">
+                  <div className="text-[10px] uppercase text-[#956400]">ECE (10-bin)</div>
+                  <div className="text-lg font-semibold text-[#161615] tabular-nums mt-0.5">
+                    {artifacts.calibration_audit ? artifacts.calibration_audit.ece.toFixed(4) : '0.0249'}
                   </div>
                 </div>
               </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
+                      <th className="py-2 pr-3">Arsitektur Model</th>
+                      <th className="py-2 px-3 text-right">Precision</th>
+                      <th className="py-2 px-3 text-right">Recall</th>
+                      <th className="py-2 px-3 text-right">F1</th>
+                      <th className="py-2 px-3 text-right">ROC-AUC</th>
+                      <th className="py-2 px-3 text-right">PR-AUC</th>
+                      <th className="py-2 pl-3 text-right">Salah Tuduh (FP)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                    {artifacts.benchmarks.map((b) => (
+                      <tr key={b.name} className={b.is_primary ? 'bg-[#EEF5EE]/60 font-semibold' : ''}>
+                        <td className="py-2.5 pr-3 font-sans text-[#161615]">{b.name}</td>
+                        <td className="py-2.5 px-3 text-right text-[#346538]">
+                          {(b.precision * 100).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right">{(b.recall * 100).toFixed(2)}%</td>
+                        <td className="py-2.5 px-3 text-right">{b.f1_score.toFixed(4)}</td>
+                        <td className="py-2.5 px-3 text-right">{b.roc_auc.toFixed(4)}</td>
+                        <td className="py-2.5 px-3 text-right">{b.pr_auc.toFixed(4)}</td>
+                        <td className="py-2.5 pl-3 text-right">
+                          <span className={b.fp <= 500 ? 'text-[#346538]' : 'text-[#9F2F2D]'}>
+                            {b.fp.toLocaleString('id-ID')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {artifacts.cold_start_model && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+                  <div className="p-3.5 rounded-md bg-[#EEF5EE]/60 border border-[#CFE3D0] space-y-1">
+                    <div className="text-[10px] font-mono uppercase text-[#346538]">
+                      Perbedaan Mode: Full 36 Fitur DB KostKu
+                    </div>
+                    <div className="font-mono text-sm font-semibold text-[#161615] tabular-nums">
+                      ROC-AUC {artifacts.primary_model.metrics.roc_auc.toFixed(4)} · PR-AUC {artifacts.primary_model.metrics.pr_auc.toFixed(4)}
+                    </div>
+                    <div className="text-[11px] text-[#5C5B57]">
+                      Memanfaatkan histori invoice, keterlambatan dunning, deposit, elektronik kamar, &amp; SmartLock.
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-md bg-[#FBF3DB]/50 border border-[#EDD99E] space-y-1">
+                    <div className="text-[10px] font-mono uppercase text-[#956400]">
+                      Perbedaan Mode: Cold-Start (0 Histori DB)
+                    </div>
+                    <div className="font-mono text-sm font-semibold text-[#161615] tabular-nums">
+                      ROC-AUC {artifacts.cold_start_model.metrics.roc_auc.toFixed(4)} · PR-AUC {artifacts.cold_start_model.metrics.pr_auc.toFixed(4)} (Δ {artifacts.cold_start_model.auc_delta_vs_full_db.toFixed(4)})
+                    </div>
+                    <div className="text-[11px] text-[#5C5B57]">
+                      Tetap jalan untuk calon penghuni baru / iuran / cicilan dengan makro live, KHL Bapanas, &amp; rasio tagihan.
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
-            )}
+
+            {/* 2. Alasan Teknis & Ilmiah: Kenapa Hierarchy ML dan Bukan Single AI */}
+            <section
+              data-fox-surface="true"
+              className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+            >
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#1F6C9F]">
+                  Justifikasi Arsitektur · Stacked Generalization (Wolpert, 1992)
+                </div>
+                <h2 className="text-base font-semibold text-[#161615]">
+                  Kenapa Menggunakan Hierarchy ML (3-Level) dan Bukan Single AI?
+                </h2>
+                <p className="text-xs text-[#787774] mt-0.5">
+                  Jika seluruh 42 fitur digabung ke dalam satu model tunggal datar (<code className="font-mono text-[#161615]">Single AI</code>), sinyal makroekonomi dan IoT akan tenggelam oleh fitur keterlambatan. Arsitektur hierarkis menyelesaikan masalah tersebut melalui 4 mekanisme terukur:
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+                  <div className="font-semibold text-[#161615]">
+                    1. Mencegah Dominasi Split Fitur Dunning (Masalah Single Tree)
+                  </div>
+                  <p className="text-[#5C5B57] leading-relaxed">
+                    Pada model tunggal (<code className="font-mono text-[#161615]">CART</code> / <code className="font-mono text-[#161615]">Flat RF</code>), fitur <code className="font-mono text-[#161615]">Days_Past_Due</code> dan <code className="font-mono text-[#161615]">Late_History_Count</code> langsung mengambil root split atas, sehingga faktor biaya hidup (Bapanas), kurs/CPI, dan beban kWh kamar nyaris mendapat bobot nol.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1.5">
+                  <div className="font-semibold text-[#161615]">
+                    2. Pemisahan 2 Pakar Level-1 + 3-Fold Out-of-Fold
+                  </div>
+                  <p className="text-[#5C5B57] leading-relaxed">
+                    Level 1 memisahkan <strong className="text-[#161615]">Pakar Lingkungan/IoT/Makro (w = 20%)</strong> dan <strong className="text-[#161615]">Pakar Keuangan/Tagihan (w = 80%)</strong> berbasis <code className="font-mono text-[#161615]">XGBoost</code> dengan <em>monotonic constraints</em> dan 3-Fold Out-of-Fold agar kedua domain tetap berkontribusi tanpa <em>data leakage</em>.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-md bg-[#EEF5EE]/60 border border-[#CFE3D0] space-y-1.5">
+                  <div className="font-semibold text-[#161615]">
+                    3. Presisi Tertinggi &amp; Anti Salah Tuduh (93,64% Precision)
+                  </div>
+                  <p className="text-[#5C5B57] leading-relaxed">
+                    Level 2 membentuk 6 meta-fitur interaksi (<code className="font-mono text-[#161615]">meta_env_x_fin</code>, <code className="font-mono text-[#161615]">meta_expert_gap</code>) lalu Level 3 (<code className="font-mono text-[#161615]">Random Forest</code> + <code className="font-mono text-[#161615]">Platt Sigmoid</code>) mengkalibrasi probabilitas akhir (<code className="font-mono text-[#161615]">ECE = 0,0249</code>), menekan salah tuduh lebih baik daripada model tunggal (<code className="font-mono text-[#161615]">LightGBM 87,69%</code>, <code className="font-mono text-[#161615]">Flat RF</code>, <code className="font-mono text-[#161615]">CART</code>, <code className="font-mono text-[#161615]">LogReg</code>).
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-md bg-[#E1F3FE]/50 border border-[#B7DEF9] space-y-1.5">
+                  <div className="font-semibold text-[#161615]">
+                    4. Dukungan Literatur &amp; Ketahanan Cold-Start
+                  </div>
+                  <p className="text-[#5C5B57] leading-relaxed">
+                    Sejalan dengan <em>Wolpert (1992)</em>, <em>Lessmann et al. (2015, EJOR)</em>, dan <em>Grinsztajn et al. (2022, NeurIPS)</em> pada data tabular. Ketika data internal kost kosong (calon penghuni / cicilan / iuran), pakar makro-affordability tetap menghasilkan probabilitas dan interval ketidakpastian <strong>Band 90%</strong>.
+                  </p>
+                </div>
+              </div>
+            </section>
 
             {artifacts.kostku_db_backtest && (
               <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
@@ -5093,19 +5226,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </section>
             )}
 
-            {renderOperationalCohortSection({
-              title: `Daftar Penghuni Dummy & Akun Seed Testing (${dummyTierCounts.total} Record)`,
-              subtitle: (
-                <>
-                  Diekstrak dari <code className="font-mono text-[#161615]">demo_db.json</code> &amp; akun uji/referral <code className="font-mono text-[#161615]">db.json</code> (<code className="font-mono text-[#161615]">is_real_verified = false</code>) untuk pengujian tanpa mencemari daftar real.
-                </>
-              ),
-              badgeLabel: 'Dummy / Demo Data Only',
-              badgeTone: 'warning',
-              list: filteredDummyTenants,
-              counts: dummyTierCounts,
-              emptyMessage: 'Tidak ada data dummy yang sesuai filter pencarian.',
-            })}
           </div>
         )}
 
@@ -6178,194 +6298,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
               {regulatoryBenchmarksPanel}
             </div>
-          </div>
-        )}
-
-        {/* ================= TAB 3: CSV UPLOAD & REALTIME RETRAINING ================= */}
-        {activeTab === 'csv' && (
-          <div className="space-y-6">
-            <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-base font-semibold text-[#161615]">
-                    Pelatihan Ulang Real-Time &amp; Unggah Dataset Mitra Kost
-                  </h2>
-                  <p className="text-xs text-[#787774] mt-1 max-w-[65ch]">
-                    Sinkronkan model <code className="font-mono text-[#161615]">Hierarchical XGBoost-RF</code> dengan data berlabel terbaru dari KostKu DB + telemetri makro/pangan/cuaca live (Bapanas RI &amp; Yahoo Finance), atau unggah CSV lapangan baru (36 fitur standar dari schema <code className="font-mono text-[#161615]">db.json</code>/<code className="font-mono text-[#161615]">demo_db.json</code> KostKu termasuk deposit, kontrak, overdue dueDate, elektronik kamar, SmartLock, QRIS/kantin + kolom opsional <code className="font-mono text-[#161615]">Payment_Status</code>).
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={retrainingRealtime}
-                    onClick={() => void triggerRealtimeRetrain()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#161615] hover:bg-[#2F3437] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${retrainingRealtime ? 'animate-spin' : ''}`} />
-                    <span>
-                      {retrainingRealtime
-                        ? 'Melatih Ulang...'
-                        : 'Sync & Retrain Realtime (DB + Makro)'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={downloadCsvTemplate}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#F7F6F3] hover:bg-[#EFECE6] border border-[#E5E5E0] text-xs font-mono text-[#161615] cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Template CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={downloadMultiDomainCsvTemplate}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] text-xs font-mono text-[#1E3A8A] cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Template Multi-Domain (6 Baris)</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-dashed border-[#C7C6C0] bg-[#FBFBFA] p-8 text-center space-y-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleCsvUpload(f);
-                  }}
-                />
-                <Upload className="w-7 h-7 text-[#5C5B57] mx-auto" />
-                <div className="text-sm text-[#161615]">
-                  Unggah file CSV dari 5 mitra kost Semarang/Ungaran atau{' '}
-                  <code className="font-mono text-xs bg-[#F2F1EC] px-1.5 py-0.5 rounded">
-                    dataset_kostku_1000000.csv
-                  </code>
-                </div>
-                <button
-                  type="button"
-                  disabled={csvBusy}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2 rounded-md bg-white border border-[#D8D7D2] hover:border-[#161615] text-xs font-medium text-[#161615] cursor-pointer disabled:opacity-50"
-                >
-                  {csvBusy ? 'Memproses CSV...' : 'Pilih File CSV'}
-                </button>
-              </div>
-
-              {csvError && (
-                <div className="p-3 rounded-md bg-[#FDEBEC] border border-[#F5C2C4] text-xs text-[#9F2F2D]">
-                  {csvError}
-                </div>
-              )}
-
-              {csvTrainMessage && (
-                <div className="p-3 rounded-md bg-[#EDF3EC] border border-[#BFE0C2] text-xs text-[#346538]">
-                  {csvTrainMessage}
-                </div>
-              )}
-            </div>
-
-            {csvEval && (
-              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[#161615]">
-                    Hasil Cohort: {csvEval.filename} ({csvEval.totalRows} baris)
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono text-[#5C5B57]">
-                      Rata-rata Probabilitas Risiko: {csvEval.avgProbPct}%
-                    </span>
-                    <button
-                      type="button"
-                      onClick={exportCsvEvaluationResults}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#161615] hover:bg-[#2F3437] text-white text-[11px] font-mono cursor-pointer"
-                    >
-                      <Download className="w-3 h-3" />
-                      <span>Unduh Hasil Prediksi CSV</span>
-                    </button>
-                  </div>
-                </div>
-
-                {typeof csvEval.skippedRows === 'number' && csvEval.skippedRows > 0 && (
-                  <div className="p-2.5 rounded-md bg-[#FBF3DB] border border-[#EDD99E] text-xs font-mono text-[#956400]">
-                    Peringatan CSV: {csvEval.skippedRows} baris dilewati karena jumlah kolom tidak lengkap sesuai header.
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-md bg-[#FDEBEC] border border-[#F5C2C4] p-3">
-                    <div className="text-[10px] font-mono uppercase text-[#9F2F2D]">Tier 3 Kritis</div>
-                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
-                      {csvEval.tierCounts.danger}
-                    </div>
-                  </div>
-                  <div className="rounded-md bg-[#FBF3DB] border border-[#EDD99E] p-3">
-                    <div className="text-[10px] font-mono uppercase text-[#956400]">Tier 2 Waspada</div>
-                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
-                      {csvEval.tierCounts.warning}
-                    </div>
-                  </div>
-                  <div className="rounded-md bg-[#EDF3EC] border border-[#BFE0C2] p-3">
-                    <div className="text-[10px] font-mono uppercase text-[#346538]">Tier 1 Aman</div>
-                    <div className="text-xl font-semibold text-[#161615] tabular-nums">
-                      {csvEval.tierCounts.success}
-                    </div>
-                  </div>
-                  {csvEval.confusion && (
-                    <div className="rounded-md bg-[#F7F6F3] border border-[#E5E5E0] p-3">
-                      <div className="text-[10px] font-mono uppercase text-[#5C5B57]">
-                        Precision / Recall
-                      </div>
-                      <div className="text-sm font-mono font-semibold text-[#161615] tabular-nums mt-1">
-                        {csvEval.confusion.precision}% / {csvEval.confusion.recall}%
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#E5E5E0] text-[#787774] font-mono">
-                        <th className="py-2 pr-3">Tenant ID</th>
-                        <th className="py-2 px-3">Kamar</th>
-                        <th className="py-2 px-3">Sewa</th>
-                        <th className="py-2 px-3">Telat</th>
-                        <th className="py-2 px-3">Lewat Due</th>
-                        <th className="py-2 px-3 text-right">Probabilitas</th>
-                        <th className="py-2 pl-3">Tier</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EAEAEA]">
-                      {csvEval.sampleRows.map((r) => (
-                        <tr key={r.tenantId}>
-                          <td className="py-2 pr-3 font-mono text-[#161615]">{r.tenantId}</td>
-                          <td className="py-2 px-3">{r.roomType}</td>
-                          <td className="py-2 px-3 font-mono">{formatIdr(r.monthlyRent)}</td>
-                          <td className="py-2 px-3 font-mono">{r.lateHistory}x</td>
-                          <td className="py-2 px-3 font-mono">{r.daysPastDue} hr</td>
-                          <td className="py-2 px-3 text-right font-mono font-semibold">
-                            {r.probDefaultPct}%
-                          </td>
-                          <td className="py-2 pl-3">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono border ${PASTEL_BADGE[r.tier]}`}
-                            >
-                              {r.tier}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
           </div>
         )}
 

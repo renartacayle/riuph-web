@@ -207,7 +207,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
   const [artifacts, setArtifacts] = useState<DataminingArtifacts>(
     rawArtifacts as unknown as DataminingArtifacts
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('simulator');
   const [obligationDomain, setObligationDomain] = useState<'kost' | 'iuran' | 'utang'>('kost');
   const [advancedMode, setAdvancedMode] = useState<boolean>(false);
   const [uasPresenterOpen, setUasPresenterOpen] = useState<boolean>(false);
@@ -3843,7 +3843,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
     <div className="min-h-[100dvh] bg-[#FBFBFA] text-[#161615] font-sans antialiased selection:bg-[#161615] selection:text-white">
       {/* Top Editorial Navigation Bar */}
       <header className="sticky top-0 z-30 bg-[#FBFBFA]/95 backdrop-blur-sm border-b border-[#E5E5E0]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -3906,7 +3906,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 setAdvancedMode((prev) => {
                   const next = !prev;
                   if (!next && (activeTab === 'diagnostics' || activeTab === 'csv')) {
-                    setActiveTab('overview');
+                    setActiveTab('simulator');
                   }
                   if (!next) {
                     setRegulationModalOpen(false);
@@ -4154,7 +4154,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
             { id: 'dummy' as const, label: `Data Backtest (${dummyTierCounts.total})`, icon: Layers },
             ...(advancedMode
               ? [
-                  { id: 'diagnostics' as const, label: 'Diagnostik', icon: BarChart3 },
+                  { id: 'diagnostics' as const, label: 'Evaluasi & Diagnostik', icon: BarChart3 },
                   { id: 'csv' as const, label: 'CSV & Train', icon: FileSpreadsheet },
                 ]
               : []),
@@ -4414,108 +4414,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             </section>
 
-            {advancedMode && (
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Technical Model Comparison + Ablation Visual */}
-              <div className="lg:col-span-12 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-[#161615]">
-                      Perbandingan Performa 5 Arsitektur (Holdout Test)
-                    </h2>
-                    <p className="text-xs text-[#787774] mt-0.5">
-                      Perbandingan Presisi Kelas Kritis vs ROC-AUC — menegaskan eliminasi salah tuduh (FP = 0).
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('diagnostics')}
-                    className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
-                  >
-                    Lihat Matriks Lengkap →
-                  </button>
-                </div>
-
-                <div className="space-y-3.5">
-                  {artifacts.benchmarks.map((b) => (
-                    <div key={b.name} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={b.is_primary ? 'font-semibold text-[#161615]' : 'text-[#5C5B57]'}>
-                          {b.name}
-                        </span>
-                        <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
-                          <span className={b.fp === 0 ? 'text-[#346538] font-semibold' : 'text-[#9F2F2D]'}>
-                            FP: {b.fp}
-                          </span>
-                          <span className="text-[#161615] font-medium">
-                            Prec {(b.precision * 100).toFixed(1)}%
-                          </span>
-                          <span className="text-[#787774]">AUC {b.roc_auc.toFixed(3)}</span>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="Precision">
-                          <div
-                            className={`h-full ${b.is_primary ? 'bg-[#346538]' : 'bg-[#8E8D88]'}`}
-                            style={{ width: `${Math.min(100, b.precision * 100)}%` }}
-                          />
-                        </div>
-                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="ROC-AUC">
-                          <div
-                            className={`h-full ${b.is_primary ? 'bg-[#161615]' : 'bg-[#C4C3BD]'}`}
-                            style={{ width: `${Math.min(100, b.roc_auc * 100)}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-[#787774]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#346538] inline-block rounded-sm" />
-                      Bar Kiri: Precision (%)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#161615] inline-block rounded-sm" />
-                      Bar Kanan: ROC-AUC
-                    </span>
-                  </div>
-                </div>
-
-                {/* Inline Ablation Strip */}
-                <div className="pt-4 border-t border-[#E5E5E0]">
-                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774] mb-3">
-                    Ablation Study · Kontribusi Fitur Bertahap
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {artifacts.ablation.map((a) => (
-                      <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                        <div className="text-xs font-medium text-[#161615] leading-snug">{a.stage}</div>
-                        <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
-                          AUC {a.roc_auc.toFixed(4)}
-                        </div>
-                        <div className="text-[11px] font-mono text-[#787774]">
-                          PR-AUC {a.pr_auc.toFixed(4)} · {a.feature_count} fitur
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-[#E5E5E0] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[#5C5B57]">
-                      Seluruh parameter dikalibrasi ke standar resmi Indonesia (UMK 2026, Permen ESDM 7/2024) &amp; kebijakan asli KostKu DB (dunningSettings &amp; applianceCatalog).
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setRegulationModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EEF5EE] hover:bg-[#E1EFE2] text-[#346538] border border-[#CFE3D0] font-mono text-[11px] cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Buka Modal Sumber Regulasi</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-            )}
 
             {/* Aggregate Public Real Cohort Summary (zero individual row/arrears exposure) OR Detailed Admin Audit Table in Mode Teknis */}
             {!advancedMode ? (
@@ -4628,161 +4526,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                   })()}
                 </section>
 
-                {/* Pure Real-Data Benchmark on 30,000 UCI Credit Borrowers (Zero Synthetic Rows) */}
-                {artifacts.empirical_provenance?.uci_benchmark && (
-                  <section
-                    data-fox-surface="true"
-                    className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
-                          Benchmark Empiris Eksternal · Zero Baris Sintetis
-                        </div>
-                        <h2 className="text-base font-semibold text-[#161615]">
-                          Validasi Murni pada{' '}
-                          {artifacts.empirical_provenance.uci_benchmark.total_rows.toLocaleString('id-ID')}{' '}
-                          Debitur Manusia Asli (UCI Default Credit)
-                        </h2>
-                        <p className="text-xs text-[#787774] mt-0.5">
-                          Diuji langsung pada{' '}
-                          {artifacts.empirical_provenance.uci_benchmark.holdout_rows.toLocaleString('id-ID')}{' '}
-                          debitur uji yang belum pernah dilihat model ({artifacts.empirical_provenance.uci_benchmark.default_rate_pct}% tingkat gagal bayar historis). Menegaskan keunggulan presisi kalibrasi Hierarchical XGBoost → RF vs model standar agar tidak salah tuduh penagihan.
-                        </p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] shrink-0">
-                        UCI OpenML #42477 · 100% Real
-                      </span>
-                    </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
-                            <th className="py-2 pr-3">Model (Evaluasi Data Manusia Asli)</th>
-                            <th className="py-2 px-3 text-right">Threshold</th>
-                            <th className="py-2 px-3 text-right">Precision</th>
-                            <th className="py-2 px-3 text-right">Salah Tuduh (FP)</th>
-                            <th className="py-2 px-3 text-right">ROC-AUC</th>
-                            <th className="py-2 pl-3 text-right">PR-AUC</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#EAEAEA] font-mono">
-                          {artifacts.empirical_provenance.uci_benchmark.baseline_benchmarks.map((row, idx) => (
-                            <tr key={row.name} className={idx === 0 ? 'bg-[#EEF5EE]/60 font-semibold' : ''}>
-                              <td className="py-2.5 pr-3 font-sans text-[#161615]">{row.name}</td>
-                              <td className="py-2.5 px-3 text-right tabular-nums">τ ≥ {row.threshold}</td>
-                              <td className="py-2.5 px-3 text-right tabular-nums text-[#346538]">
-                                {(row.precision * 100).toFixed(2)}%
-                              </td>
-                              <td className="py-2.5 px-3 text-right tabular-nums">
-                                <span className={row.fp <= 5 ? 'text-[#346538] font-bold' : 'text-[#9F2F2D]'}>
-                                  {row.fp.toLocaleString('id-ID')}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 text-right tabular-nums">{row.roc_auc.toFixed(4)}</td>
-                              <td className="py-2.5 pl-3 text-right tabular-nums">{row.pr_auc.toFixed(4)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {artifacts.empirical_provenance.uci_vs_bootstrap_comparison && (
-                      <div className="pt-4 border-t border-[#E5E5E0] space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#5C5B57] font-semibold">
-                            Laporan Stress Validation · 30.000 Manusia Asli (UCI) vs 1.000.000 Cohort Bootstrap
-                          </span>
-                          <span className="text-[11px] font-mono text-[#956400]">
-                            Gap ROC-AUC: {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.roc_auc_gap.toFixed(4)}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                          <div className="p-3.5 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1">
-                            <div className="text-[10px] font-mono uppercase text-[#346538]">
-                              Validasi Manusia Asli (UCI OpenML #42477 · Primary Human Report)
-                            </div>
-                            <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
-                              ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_roc_auc.toFixed(4)} · Top |r|{' '}
-                              {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_top_corr_r.toFixed(4)}
-                            </div>
-                            <div className="text-[11px] text-[#5C5B57]">
-                              Presisi Kalibrasi {(artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_precision_calibrated * 100).toFixed(2)}% ({artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_fp_out_of_holdout} FP dari {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_holdout_rows.toLocaleString('id-ID')} debitur uji)
-                            </div>
-                          </div>
-                          <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1">
-                            <div className="text-[10px] font-mono uppercase text-[#787774]">
-                              Cohort Bootstrap 1.000.000 Baris (Kalibrasi Domain KostKu)
-                            </div>
-                            <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
-                              ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_roc_auc.toFixed(4)} · Top r{' '}
-                              +{artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_top_corr_r.toFixed(4)}
-                            </div>
-                            <div className="text-[11px] text-[#5C5B57]">
-                              Korelasi lebih tinggi karena struktur dunning &amp; tagihan kost termodelkan eksplisit (36 fitur DB).
-                            </div>
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-[#5C5B57]">
-                          {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.summary}
-                        </p>
-                      </div>
-                    )}
-                  </section>
-                )}
-
-                {artifacts.cold_start_model && (
-                  <section
-                    data-fox-surface="true"
-                    className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
-                          Uji Skenario Tanpa Data KostKu (0 Riwayat DB) · Cold-Start Fallback
-                        </div>
-                        <h2 className="text-base font-semibold text-[#161615]">
-                          Performa Model Penuh (36 Fitur DB) vs Fallback Makro &amp; Affordability Only
-                        </h2>
-                        <p className="text-xs text-[#787774] mt-0.5">
-                          Menunjukkan secara empiris bagaimana sistem tetap berjalan saat belum ada histori DB KostKu (calon penghuni baru / properti non-aplikasi), sekaligus membuktikan kenaikan akurasi dari data operasional KostKu.
-                        </p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
-                        Δ ROC-AUC {artifacts.cold_start_model.auc_delta_vs_full_db >= 0 ? '+' : ''}
-                        {artifacts.cold_start_model.auc_delta_vs_full_db.toFixed(4)}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                      <div className="p-4 rounded-md bg-[#FBF3DB]/40 border border-[#EDD99E] space-y-1.5">
-                        <div className="text-[10px] font-mono uppercase text-[#956400]">
-                          Stage 0 · Tanpa Data KostKu ({artifacts.cold_start_model.feature_count} Kolom Matriks)
-                        </div>
-                        <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
-                          ROC-AUC {artifacts.cold_start_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
-                          {artifacts.cold_start_model.metrics.pr_auc.toFixed(4)}
-                        </div>
-                        <div className="text-[11px] text-[#5C5B57]">
-                          Hanya tarif sewa, deposit awal, KHL Bapanas, status kerja &amp; makro live (0 invoice, 0 SmartLock, 0 dunning).
-                        </div>
-                      </div>
-                      <div className="p-4 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1.5">
-                        <div className="text-[10px] font-mono uppercase text-[#346538]">
-                          Full 36 Fitur DB KostKu (Hierarchical XGBoost → RF)
-                        </div>
-                        <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
-                          ROC-AUC {artifacts.primary_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
-                          {artifacts.primary_model.metrics.pr_auc.toFixed(4)}
-                        </div>
-                        <div className="text-[11px] text-[#5C5B57]">
-                          Kontribusi sinyal invoice, keterlambatan jatuh tempo dunning, deposit, elektronik kamar &amp; SmartLock meningkatkan separasi risiko secara signifikan.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-                )}
               </div>
             ) : (
               renderOperationalCohortSection({
@@ -5141,6 +4885,212 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 </div>
               </div>
             </section>
+            )}
+
+            {artifacts.kostku_db_backtest && (
+              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
+                      Transparansi Ilmiah · Porsi Data Dummy/Bootstrap vs Backtest Empiris
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Backtest Khusus DB Nyata KostKu (db.json + demo_db.json) &amp; Rasio Komposisi Data
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      {artifacts.kostku_db_backtest.caveat}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
+                    {artifacts.kostku_db_backtest.out_of_sample ? 'Out-of-Sample DB Backtest' : 'In-Sample Realtime Mix'}
+                  </span>
+                </div>
+
+                {artifacts.correlation_audit?.data_provenance_ratio && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774] uppercase">Bootstrap Sintetis (Latih+Uji)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.synthetic_bootstrap_rows.toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                      <div className="text-[10px] text-[#346538] uppercase">Backtest Manusia Asli (UCI)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.uci_real_human_rows.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">
+                        Holdout {artifacts.correlation_audit.data_provenance_ratio.uci_holdout_rows.toLocaleString('id-ID')} baris
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
+                      <div className="text-[10px] text-[#346538] uppercase">Ledger DB KostKu (TX+POS+Inv)</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.kostku_ledger_records.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">
+                        {artifacts.correlation_audit.data_provenance_ratio.kostku_labeled_tenants} berlabel · {artifacts.correlation_audit.data_provenance_ratio.kostku_real_verified_tenants} prod
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                      <div className="text-[10px] text-[#787774] uppercase">Seri Historis 5 Tahun</div>
+                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
+                        {artifacts.correlation_audit.data_provenance_ratio.historical_daily_series.toLocaleString('id-ID')}
+                      </div>
+                      <div className="text-[10px] text-[#5C5B57]">Hari Yahoo + Open-Meteo</div>
+                    </div>
+                  </div>
+                )}
+
+                {artifacts.kostku_db_backtest.records_masked.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono text-[#787774] uppercase">
+                          <th className="py-2 pr-3">ID DB (Disensor)</th>
+                          <th className="py-2 px-3">Sumber Tabel</th>
+                          <th className="py-2 px-3 text-right">Due Date / Telat</th>
+                          <th className="py-2 px-3 text-right">Label Asli DB</th>
+                          <th className="py-2 px-3 text-right">Skor Full 36 Fitur</th>
+                          <th className="py-2 pl-3 text-right">Skor Cold-Start (0 DB)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
+                        {artifacts.kostku_db_backtest.records_masked.map((rec) => (
+                          <tr key={rec.tenant_ref} className={rec.is_real_verified ? 'bg-[#EEF5EE]/50' : ''}>
+                            <td className="py-2.5 pr-3 font-semibold text-[#161615]">{rec.tenant_ref}</td>
+                            <td className="py-2.5 px-3 font-sans text-[#5C5B57]">{rec.db_source}</td>
+                            <td className="py-2.5 px-3 text-right">
+                              {rec.days_past_due}hr · {rec.late_history_count}x
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] ${
+                                  rec.observed_label === 1
+                                    ? 'bg-[#FDEBEC] text-[#9F2F2D]'
+                                    : 'bg-[#EDF3EC] text-[#346538]'
+                                }`}
+                              >
+                                {rec.observed_label === 1 ? 'Nunggak (1)' : 'Lunas (0)'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-[#161615]">
+                              {rec.full_prob_pct.toFixed(2)}%
+                            </td>
+                            <td className="py-2.5 pl-3 text-right text-[#787774]">
+                              {rec.cold_prob_pct.toFixed(2)}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Pure Real-Data Benchmark on 30,000 UCI Credit Borrowers (Zero Synthetic Rows) */}
+            {artifacts.empirical_provenance?.uci_benchmark && (
+              <section
+                data-fox-surface="true"
+                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#787774]">
+                      Benchmark Empiris Eksternal · Zero Baris Sintetis
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Validasi Murni pada{' '}
+                      {artifacts.empirical_provenance.uci_benchmark.total_rows.toLocaleString('id-ID')}{' '}
+                      Debitur Manusia Asli (UCI Default Credit)
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Diuji langsung pada{' '}
+                      {artifacts.empirical_provenance.uci_benchmark.holdout_rows.toLocaleString('id-ID')}{' '}
+                      debitur uji yang belum pernah dilihat model ({artifacts.empirical_provenance.uci_benchmark.default_rate_pct}% tingkat gagal bayar historis). Menegaskan keunggulan presisi kalibrasi Hierarchical XGBoost → RF vs model standar agar tidak salah tuduh penagihan.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#EEF5EE] text-[#346538] border border-[#CFE3D0] shrink-0">
+                    UCI OpenML #42477 · 100% Real
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] text-[10px] font-mono uppercase text-[#787774]">
+                        <th className="py-2 pr-3">Model (Evaluasi Data Manusia Asli)</th>
+                        <th className="py-2 px-3 text-right">Threshold</th>
+                        <th className="py-2 px-3 text-right">Precision</th>
+                        <th className="py-2 px-3 text-right">Salah Tuduh (FP)</th>
+                        <th className="py-2 px-3 text-right">ROC-AUC</th>
+                        <th className="py-2 pl-3 text-right">PR-AUC</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAEAEA] font-mono">
+                      {artifacts.empirical_provenance.uci_benchmark.baseline_benchmarks.map((row, idx) => (
+                        <tr key={row.name} className={idx === 0 ? 'bg-[#EEF5EE]/60 font-semibold' : ''}>
+                          <td className="py-2.5 pr-3 font-sans text-[#161615]">{row.name}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">τ ≥ {row.threshold}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums text-[#346538]">
+                            {(row.precision * 100).toFixed(2)}%
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">
+                            <span className={row.fp <= 5 ? 'text-[#346538] font-bold' : 'text-[#9F2F2D]'}>
+                              {row.fp.toLocaleString('id-ID')}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">{row.roc_auc.toFixed(4)}</td>
+                          <td className="py-2.5 pl-3 text-right tabular-nums">{row.pr_auc.toFixed(4)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {artifacts.empirical_provenance.uci_vs_bootstrap_comparison && (
+                  <div className="pt-4 border-t border-[#E5E5E0] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#5C5B57] font-semibold">
+                        Laporan Stress Validation · 30.000 Manusia Asli (UCI) vs 1.000.000 Cohort Bootstrap
+                      </span>
+                      <span className="text-[11px] font-mono text-[#956400]">
+                        Gap ROC-AUC: {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.roc_auc_gap.toFixed(4)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3.5 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1">
+                        <div className="text-[10px] font-mono uppercase text-[#346538]">
+                          Validasi Manusia Asli (UCI OpenML #42477 · Primary Human Report)
+                        </div>
+                        <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
+                          ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_roc_auc.toFixed(4)} · Top |r|{' '}
+                          {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_top_corr_r.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] text-[#5C5B57]">
+                          Presisi Kalibrasi {(artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_precision_calibrated * 100).toFixed(2)}% ({artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_fp_out_of_holdout} FP dari {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.uci_holdout_rows.toLocaleString('id-ID')} debitur uji)
+                        </div>
+                      </div>
+                      <div className="p-3.5 rounded-md bg-[#F7F6F3] border border-[#E5E5E0] space-y-1">
+                        <div className="text-[10px] font-mono uppercase text-[#787774]">
+                          Cohort Bootstrap 1.000.000 Baris (Kalibrasi Domain KostKu)
+                        </div>
+                        <div className="font-mono text-base font-semibold text-[#161615] tabular-nums">
+                          ROC-AUC {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_roc_auc.toFixed(4)} · Top r{' '}
+                          +{artifacts.empirical_provenance.uci_vs_bootstrap_comparison.bootstrap_top_corr_r.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] text-[#5C5B57]">
+                          Korelasi lebih tinggi karena struktur dunning &amp; tagihan kost termodelkan eksplisit (36 fitur DB).
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#5C5B57]">
+                      {artifacts.empirical_provenance.uci_vs_bootstrap_comparison.summary}
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
 
             {renderOperationalCohortSection({
@@ -5717,6 +5667,159 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </Suspense>
             )}
 
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Technical Model Comparison + Ablation Visual */}
+              <div className="lg:col-span-12 bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Perbandingan Performa 5 Arsitektur (Holdout Test)
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Perbandingan Presisi Kelas Kritis vs ROC-AUC — menegaskan eliminasi salah tuduh (FP = 0).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('diagnostics')}
+                    className="text-xs font-mono text-[#5C5B57] hover:text-[#161615] underline cursor-pointer"
+                  >
+                    Lihat Matriks Lengkap →
+                  </button>
+                </div>
+
+                <div className="space-y-3.5">
+                  {artifacts.benchmarks.map((b) => (
+                    <div key={b.name} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={b.is_primary ? 'font-semibold text-[#161615]' : 'text-[#5C5B57]'}>
+                          {b.name}
+                        </span>
+                        <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
+                          <span className={b.fp === 0 ? 'text-[#346538] font-semibold' : 'text-[#9F2F2D]'}>
+                            FP: {b.fp}
+                          </span>
+                          <span className="text-[#161615] font-medium">
+                            Prec {(b.precision * 100).toFixed(1)}%
+                          </span>
+                          <span className="text-[#787774]">AUC {b.roc_auc.toFixed(3)}</span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="Precision">
+                          <div
+                            className={`h-full ${b.is_primary ? 'bg-[#346538]' : 'bg-[#8E8D88]'}`}
+                            style={{ width: `${Math.min(100, b.precision * 100)}%` }}
+                          />
+                        </div>
+                        <div className="h-2 rounded-sm bg-[#F2F1EC] overflow-hidden" title="ROC-AUC">
+                          <div
+                            className={`h-full ${b.is_primary ? 'bg-[#161615]' : 'bg-[#C4C3BD]'}`}
+                            style={{ width: `${Math.min(100, b.roc_auc * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-[#787774]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#346538] inline-block rounded-sm" />
+                      Bar Kiri: Precision (%)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 bg-[#161615] inline-block rounded-sm" />
+                      Bar Kanan: ROC-AUC
+                    </span>
+                  </div>
+                </div>
+
+                {/* Inline Ablation Strip */}
+                <div className="pt-4 border-t border-[#E5E5E0]">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#787774] mb-3">
+                    Ablation Study · Kontribusi Fitur Bertahap
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {artifacts.ablation.map((a) => (
+                      <div key={a.stage} className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
+                        <div className="text-xs font-medium text-[#161615] leading-snug">{a.stage}</div>
+                        <div className="mt-1 font-mono text-sm font-semibold text-[#161615] tabular-nums">
+                          AUC {a.roc_auc.toFixed(4)}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#787774]">
+                          PR-AUC {a.pr_auc.toFixed(4)} · {a.feature_count} fitur
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#E5E5E0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[#5C5B57]">
+                      Seluruh parameter dikalibrasi ke standar resmi Indonesia (UMK 2026, Permen ESDM 7/2024) &amp; kebijakan asli KostKu DB (dunningSettings &amp; applianceCatalog).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRegulationModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#EEF5EE] hover:bg-[#E1EFE2] text-[#346538] border border-[#CFE3D0] font-mono text-[11px] cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Buka Modal Sumber Regulasi</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {artifacts.cold_start_model && (
+              <section
+                data-fox-surface="true"
+                className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
+                      Uji Skenario Tanpa Data KostKu (0 Riwayat DB) · Cold-Start Fallback
+                    </div>
+                    <h2 className="text-base font-semibold text-[#161615]">
+                      Performa Model Penuh (36 Fitur DB) vs Fallback Makro &amp; Affordability Only
+                    </h2>
+                    <p className="text-xs text-[#787774] mt-0.5">
+                      Menunjukkan secara empiris bagaimana sistem tetap berjalan saat belum ada histori DB KostKu (calon penghuni baru / properti non-aplikasi), sekaligus membuktikan kenaikan akurasi dari data operasional KostKu.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
+                    Δ ROC-AUC {artifacts.cold_start_model.auc_delta_vs_full_db >= 0 ? '+' : ''}
+                    {artifacts.cold_start_model.auc_delta_vs_full_db.toFixed(4)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="p-4 rounded-md bg-[#FBF3DB]/40 border border-[#EDD99E] space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase text-[#956400]">
+                      Stage 0 · Tanpa Data KostKu ({artifacts.cold_start_model.feature_count} Kolom Matriks)
+                    </div>
+                    <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
+                      ROC-AUC {artifacts.cold_start_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
+                      {artifacts.cold_start_model.metrics.pr_auc.toFixed(4)}
+                    </div>
+                    <div className="text-[11px] text-[#5C5B57]">
+                      Hanya tarif sewa, deposit awal, KHL Bapanas, status kerja &amp; makro live (0 invoice, 0 SmartLock, 0 dunning).
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-md bg-[#EEF5EE]/70 border border-[#CFE3D0] space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase text-[#346538]">
+                      Full 36 Fitur DB KostKu (Hierarchical XGBoost → RF)
+                    </div>
+                    <div className="font-mono text-xl font-semibold text-[#161615] tabular-nums">
+                      ROC-AUC {artifacts.primary_model.metrics.roc_auc.toFixed(4)} · PR-AUC{' '}
+                      {artifacts.primary_model.metrics.pr_auc.toFixed(4)}
+                    </div>
+                    <div className="text-[11px] text-[#5C5B57]">
+                      Kontribusi sinyal invoice, keterlambatan jatuh tempo dunning, deposit, elektronik kamar &amp; SmartLock meningkatkan separasi risiko secara signifikan.
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
             {(artifacts.tier2_evaluation || (artifacts.learning_curve && artifacts.learning_curve.length > 0)) && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {artifacts.tier2_evaluation && (
@@ -5852,107 +5955,6 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
               </div>
             )}
 
-            {artifacts.kostku_db_backtest && (
-              <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[#956400]">
-                      Transparansi Ilmiah · Porsi Data Dummy/Bootstrap vs Backtest Empiris
-                    </div>
-                    <h2 className="text-base font-semibold text-[#161615]">
-                      Backtest Khusus DB Nyata KostKu (db.json + demo_db.json) &amp; Rasio Komposisi Data
-                    </h2>
-                    <p className="text-xs text-[#787774] mt-0.5">
-                      {artifacts.kostku_db_backtest.caveat}
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FBF3DB] text-[#956400] border border-[#EDD99E] shrink-0">
-                    {artifacts.kostku_db_backtest.out_of_sample ? 'Out-of-Sample DB Backtest' : 'In-Sample Realtime Mix'}
-                  </span>
-                </div>
-
-                {artifacts.correlation_audit?.data_provenance_ratio && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                      <div className="text-[10px] text-[#787774] uppercase">Bootstrap Sintetis (Latih+Uji)</div>
-                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
-                        {artifacts.correlation_audit.data_provenance_ratio.synthetic_bootstrap_rows.toLocaleString('id-ID')}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
-                      <div className="text-[10px] text-[#346538] uppercase">Backtest Manusia Asli (UCI)</div>
-                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
-                        {artifacts.correlation_audit.data_provenance_ratio.uci_real_human_rows.toLocaleString('id-ID')}
-                      </div>
-                      <div className="text-[10px] text-[#5C5B57]">
-                        Holdout {artifacts.correlation_audit.data_provenance_ratio.uci_holdout_rows.toLocaleString('id-ID')} baris
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-md bg-[#EEF5EE] border border-[#CFE3D0]">
-                      <div className="text-[10px] text-[#346538] uppercase">Ledger DB KostKu (TX+POS+Inv)</div>
-                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
-                        {artifacts.correlation_audit.data_provenance_ratio.kostku_ledger_records.toLocaleString('id-ID')}
-                      </div>
-                      <div className="text-[10px] text-[#5C5B57]">
-                        {artifacts.correlation_audit.data_provenance_ratio.kostku_labeled_tenants} berlabel · {artifacts.correlation_audit.data_provenance_ratio.kostku_real_verified_tenants} prod
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-md bg-[#F7F6F3] border border-[#E5E5E0]">
-                      <div className="text-[10px] text-[#787774] uppercase">Seri Historis 5 Tahun</div>
-                      <div className="text-lg font-semibold text-[#161615] tabular-nums">
-                        {artifacts.correlation_audit.data_provenance_ratio.historical_daily_series.toLocaleString('id-ID')}
-                      </div>
-                      <div className="text-[10px] text-[#5C5B57]">Hari Yahoo + Open-Meteo</div>
-                    </div>
-                  </div>
-                )}
-
-                {artifacts.kostku_db_backtest.records_masked.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#E5E5E0] text-[10px] font-mono text-[#787774] uppercase">
-                          <th className="py-2 pr-3">ID DB (Disensor)</th>
-                          <th className="py-2 px-3">Sumber Tabel</th>
-                          <th className="py-2 px-3 text-right">Due Date / Telat</th>
-                          <th className="py-2 px-3 text-right">Label Asli DB</th>
-                          <th className="py-2 px-3 text-right">Skor Full 36 Fitur</th>
-                          <th className="py-2 pl-3 text-right">Skor Cold-Start (0 DB)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EAEAEA] font-mono tabular-nums">
-                        {artifacts.kostku_db_backtest.records_masked.map((rec) => (
-                          <tr key={rec.tenant_ref} className={rec.is_real_verified ? 'bg-[#EEF5EE]/50' : ''}>
-                            <td className="py-2.5 pr-3 font-semibold text-[#161615]">{rec.tenant_ref}</td>
-                            <td className="py-2.5 px-3 font-sans text-[#5C5B57]">{rec.db_source}</td>
-                            <td className="py-2.5 px-3 text-right">
-                              {rec.days_past_due}hr · {rec.late_history_count}x
-                            </td>
-                            <td className="py-2.5 px-3 text-right">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] ${
-                                  rec.observed_label === 1
-                                    ? 'bg-[#FDEBEC] text-[#9F2F2D]'
-                                    : 'bg-[#EDF3EC] text-[#346538]'
-                                }`}
-                              >
-                                {rec.observed_label === 1 ? 'Nunggak (1)' : 'Lunas (0)'}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-[#161615]">
-                              {rec.full_prob_pct.toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 pl-3 text-right text-[#787774]">
-                              {rec.cold_prob_pct.toFixed(2)}%
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
 
             {artifacts.correlation_audit && (
               <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-5">
@@ -6485,14 +6487,14 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 setActiveTab('overview');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else if (clamped === 1) {
-                setActiveTab('simulator');
+                setActiveTab('overview');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else if (clamped === 2) {
                 setAdvancedMode(true);
                 setActiveTab('diagnostics');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else if (clamped === 3) {
-                setActiveTab('overview');
+                setActiveTab('simulator');
                 setObligationDomain('kost');
                 const demoInput: PredictionInput = {
                   ...formInput,
@@ -6508,7 +6510,7 @@ export const DataMiningDashboard: React.FC<DataMiningDashboardProps> = ({ onBack
                 void runPrediction(demoInput, { skipDelay: true, recordLog: false });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else {
-                setActiveTab('overview');
+                setActiveTab('simulator');
                 window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
               }
             }}
